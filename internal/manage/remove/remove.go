@@ -19,15 +19,15 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"skillhub/internal/data"
-	"skillhub/internal/graph"
-	"skillhub/internal/inventory"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/orderedjson"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // Planner starts a plan; *engine.Engine satisfies it.
@@ -717,16 +717,10 @@ func (o *observation) removeLock(name string) (Plan, error) {
 }
 
 func (o *observation) removeGit(rel string) (Plan, error) {
-	entry, err := o.r.d.Paths.Join(filepath.FromSlash(rel))
+	id := domain.GitID(rel)
+	entry, _, err := o.globalRemovalEntry(rel, id)
 	if err != nil {
-		return Plan{}, fmt.Errorf("%w: git:%s", ErrInvalidKey, rel)
-	}
-	if err := o.checkForeignBoundary(entry); err != nil {
 		return Plan{}, err
-	}
-	root := o.enclosingRoot(entry)
-	if root == "" {
-		return Plan{}, fmt.Errorf("%w: git:%s", ErrNotFound, rel)
 	}
 	if !o.allowProvider {
 		exists, err := o.r.d.Files.Exists(entry)
@@ -734,53 +728,50 @@ func (o *observation) removeGit(rel string) (Plan, error) {
 			return Plan{}, fmt.Errorf("look at %s: %w", entry, err)
 		}
 		if !exists {
-			return Plan{}, fmt.Errorf("%w: git:%s", ErrNotFound, rel)
+			return Plan{}, fmt.Errorf("%w: %s", ErrNotFound, id)
 		}
 		return Plan{}, fmt.Errorf("%w: %s is a git clone", engine.ErrUnsupportedTree, entry)
 	}
 
-	mode, err := o.r.d.Files.Mode(entry)
-	if errors.Is(err, iofs.ErrNotExist) {
-		return Plan{}, fmt.Errorf("%w: git:%s", ErrNotFound, rel)
-	}
-	if err != nil {
-		return Plan{}, fmt.Errorf("look at %s: %w", entry, err)
-	}
-	if mode&iofs.ModeSymlink != 0 {
-		return Plan{}, fmt.Errorf("%w: %s is a symlink", ErrAlias, entry)
-	}
-	if !mode.IsDir() {
-		return Plan{}, fmt.Errorf("%w: git:%s", ErrNotFound, rel)
-	}
-
-	phys, err := o.resolved(entry)
+	phys, physRoot, err := o.resolveRemovalDirectory(entry, id)
 	if err != nil {
 		return Plan{}, err
 	}
-	if err := o.checkForeignBoundary(phys); err != nil {
+	skill, err := o.providerCloneSkill(entry, id)
+	if err != nil {
 		return Plan{}, err
 	}
-	physRoot := o.enclosingRoot(phys)
-	if physRoot == "" {
-		return Plan{}, fmt.Errorf("%w: %s resolves outside global skill directories", ErrForeignZone, entry)
+	cloneRoot, physClone, err := o.removableCloneRoot(entry, phys, physRoot)
+	if err != nil {
+		return Plan{}, err
 	}
+	pv, err := o.providerClonePreview(skill, entry, cloneRoot, physClone)
+	if err != nil {
+		return Plan{}, err
+	}
+	return o.build(pv, engine.Effect{})
+}
 
-	id := domain.GitID(rel)
+func (o *observation) providerCloneSkill(entry, id string) (graph.Skill, error) {
 	si := slices.IndexFunc(o.g.Skills, func(s graph.Skill) bool { return s.ID == id })
 	if si < 0 {
-		return Plan{}, fmt.Errorf("%w: %s", ErrNotFound, id)
+		return graph.Skill{}, fmt.Errorf("%w: %s", ErrNotFound, id)
 	}
 	skill := o.g.Skills[si]
 	if len(skill.SharedWith) > 0 {
-		return Plan{}, fmt.Errorf("%w: several skills claim %s", ErrAmbiguous, id)
+		return graph.Skill{}, fmt.Errorf("%w: several skills claim %s", ErrAmbiguous, id)
 	}
 	if skill.Zone == graph.ZoneNone {
-		return Plan{}, fmt.Errorf("%w: %s is a git clone", engine.ErrUnsupportedTree, entry)
+		return graph.Skill{}, fmt.Errorf("%w: %s is a git clone", engine.ErrUnsupportedTree, entry)
 	}
 	if !isAllowedProviderZone(skill.Zone) {
-		return Plan{}, fmt.Errorf("%w: %s is %s", ErrForeignZone, id, skill.Zone)
+		return graph.Skill{}, fmt.Errorf("%w: %s is %s", ErrForeignZone, id, skill.Zone)
 	}
 
+	return skill, nil
+}
+
+func (o *observation) removableCloneRoot(entry, phys, physRoot string) (string, string, error) {
 	var cloneRoot string
 	for dir := phys; within(dir, physRoot) && dir != physRoot; dir = filepath.Dir(dir) {
 		gitPath := filepath.Join(dir, ".git")
@@ -789,50 +780,54 @@ func (o *observation) removeGit(rel string) (Plan, error) {
 			continue
 		}
 		if err != nil {
-			return Plan{}, fmt.Errorf("look at %s: %w", gitPath, err)
+			return "", "", fmt.Errorf("look at %s: %w", gitPath, err)
 		}
 		if gitMode&iofs.ModeSymlink != 0 || !gitMode.IsDir() {
-			return Plan{}, fmt.Errorf("%w: %s has unsupported .git entry", engine.ErrUnsupportedTree, dir)
+			return "", "", fmt.Errorf("%w: %s has unsupported .git entry", engine.ErrUnsupportedTree, dir)
 		}
 		cloneRoot = dir
 		break
 	}
 	if cloneRoot == "" {
-		return Plan{}, fmt.Errorf("%w: %s is not inside a git clone", engine.ErrUnsupportedTree, entry)
+		return "", "", fmt.Errorf("%w: %s is not inside a git clone", engine.ErrUnsupportedTree, entry)
 	}
 	if cloneRoot == o.r.d.Paths.StoreDir() || cloneRoot == o.offDir() {
-		return Plan{}, fmt.Errorf("%w: %s is not a removable clone root", ErrForeignZone, cloneRoot)
+		return "", "", fmt.Errorf("%w: %s is not a removable clone root", ErrForeignZone, cloneRoot)
 	}
 	if err := o.checkForeignBoundary(cloneRoot); err != nil {
-		return Plan{}, err
+		return "", "", err
 	}
 	cloneMode, err := o.r.d.Files.Mode(cloneRoot)
 	if errors.Is(err, iofs.ErrNotExist) {
-		return Plan{}, fmt.Errorf("%w: %s", ErrNotFound, cloneRoot)
+		return "", "", fmt.Errorf("%w: %s", ErrNotFound, cloneRoot)
 	}
 	if err != nil {
-		return Plan{}, fmt.Errorf("look at %s: %w", cloneRoot, err)
+		return "", "", fmt.Errorf("look at %s: %w", cloneRoot, err)
 	}
 	if cloneMode&iofs.ModeSymlink != 0 {
-		return Plan{}, fmt.Errorf("%w: %s is a symlink", ErrAlias, cloneRoot)
+		return "", "", fmt.Errorf("%w: %s is a symlink", ErrAlias, cloneRoot)
 	}
 	if !cloneMode.IsDir() {
-		return Plan{}, fmt.Errorf("%w: %s is not a directory", engine.ErrUnsupportedTree, cloneRoot)
+		return "", "", fmt.Errorf("%w: %s is not a directory", engine.ErrUnsupportedTree, cloneRoot)
 	}
 	physClone, err := o.resolved(cloneRoot)
 	if err != nil {
-		return Plan{}, err
+		return "", "", err
 	}
 	if physClone != cloneRoot {
 		if err := o.checkForeignBoundary(physClone); err != nil {
-			return Plan{}, err
+			return "", "", err
 		}
 		clonePhysRoot := o.enclosingRoot(physClone)
 		if clonePhysRoot == "" || physClone == clonePhysRoot {
-			return Plan{}, fmt.Errorf("%w: %s resolves outside global skill directories", ErrForeignZone, cloneRoot)
+			return "", "", fmt.Errorf("%w: %s resolves outside global skill directories", ErrForeignZone, cloneRoot)
 		}
 	}
 
+	return cloneRoot, physClone, nil
+}
+
+func (o *observation) providerClonePreview(skill graph.Skill, entry, cloneRoot, physClone string) (Preview, error) {
 	inClone := func(p string) bool {
 		return p != "" && (within(p, cloneRoot) || within(p, physClone))
 	}
@@ -879,56 +874,31 @@ func (o *observation) removeGit(rel string) (Plan, error) {
 		ProviderZone:      skill.Zone,
 		ProviderEntry:     entry,
 	}
+	var err error
 	pv.Links, pv.KeptLinks, err = o.links(func(l graph.Link) bool {
 		return l.Status == graph.LinkOK && !inClone(l.Path) && (inClone(l.Folder) || inClone(l.Final))
 	}, combinedFolder)
 	if err != nil {
-		return Plan{}, err
+		return Preview{}, err
 	}
 	if err := o.keepZoneLinksWithin(&pv, cloneRoot, physClone); err != nil {
-		return Plan{}, err
+		return Preview{}, err
 	}
-	return o.build(pv, engine.Effect{})
+	return pv, nil
 }
 
 func (o *observation) removeDir(rel string) (Plan, error) {
-	entry, err := o.r.d.Paths.Join(filepath.FromSlash(rel))
+	id := domain.DirID(rel)
+	entry, root, err := o.globalRemovalEntry(rel, id)
 	if err != nil {
-		return Plan{}, fmt.Errorf("%w: dir:%s", ErrInvalidKey, rel)
-	}
-	if err := o.checkForeignBoundary(entry); err != nil {
 		return Plan{}, err
-	}
-	root := o.enclosingRoot(entry)
-	if root == "" {
-		return Plan{}, fmt.Errorf("%w: dir:%s", ErrNotFound, rel)
 	}
 	if slices.ContainsFunc(o.g.Links, func(l graph.Link) bool { return l.Path == entry }) {
 		return Plan{}, fmt.Errorf("%w: %s is a symlink", ErrAlias, entry)
 	}
-	mode, err := o.r.d.Files.Mode(entry)
-	if errors.Is(err, iofs.ErrNotExist) {
-		return Plan{}, fmt.Errorf("%w: dir:%s", ErrNotFound, rel)
-	}
-	if err != nil {
-		return Plan{}, fmt.Errorf("look at %s: %w", entry, err)
-	}
-	if mode&iofs.ModeSymlink != 0 {
-		return Plan{}, fmt.Errorf("%w: %s is a symlink", ErrAlias, entry)
-	}
-	if !mode.IsDir() {
-		return Plan{}, fmt.Errorf("%w: dir:%s", ErrNotFound, rel)
-	}
-	phys, err := o.resolved(entry)
+	phys, physRoot, err := o.resolveRemovalDirectory(entry, id)
 	if err != nil {
 		return Plan{}, err
-	}
-	if err := o.checkForeignBoundary(phys); err != nil {
-		return Plan{}, err
-	}
-	physRoot := o.enclosingRoot(phys)
-	if physRoot == "" {
-		return Plan{}, fmt.Errorf("%w: %s resolves outside global skill directories", ErrForeignZone, entry)
 	}
 	if err := o.checkGitBoundary(entry, root); err != nil {
 		return Plan{}, err
@@ -939,6 +909,75 @@ func (o *observation) removeDir(rel string) (Plan, error) {
 		}
 	}
 
+	location, err := o.directoryLocation(entry, phys, id)
+	if err != nil {
+		return Plan{}, err
+	}
+	f, err := o.observedRemovalFolder(entry, phys, id)
+	if err != nil {
+		return Plan{}, err
+	}
+	owners, err := o.removalOwners(entry, f)
+	if err != nil {
+		return Plan{}, err
+	}
+	return o.planDirectoryRemoval(location, entry, phys, f, owners)
+}
+
+func (o *observation) globalRemovalEntry(rel, id string) (entry, root string, err error) {
+	entry, err = o.r.d.Paths.Join(filepath.FromSlash(rel))
+	if err != nil {
+		return "", "", fmt.Errorf("%w: %s", ErrInvalidKey, id)
+	}
+	if err := o.checkForeignBoundary(entry); err != nil {
+		return "", "", err
+	}
+	root = o.enclosingRoot(entry)
+	if root == "" {
+		return "", "", fmt.Errorf("%w: %s", ErrNotFound, id)
+	}
+	return entry, root, nil
+}
+
+func (o *observation) resolveRemovalDirectory(entry, id string) (string, string, error) {
+	mode, err := o.r.d.Files.Mode(entry)
+	if errors.Is(err, iofs.ErrNotExist) {
+		return "", "", fmt.Errorf("%w: %s", ErrNotFound, id)
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("look at %s: %w", entry, err)
+	}
+	if mode&iofs.ModeSymlink != 0 {
+		return "", "", fmt.Errorf("%w: %s is a symlink", ErrAlias, entry)
+	}
+	if !mode.IsDir() {
+		return "", "", fmt.Errorf("%w: %s", ErrNotFound, id)
+	}
+
+	phys, err := o.resolved(entry)
+	if err != nil {
+		return "", "", err
+	}
+	if err := o.checkForeignBoundary(phys); err != nil {
+		return "", "", err
+	}
+	physRoot := o.enclosingRoot(phys)
+	if physRoot == "" {
+		return "", "", fmt.Errorf("%w: %s resolves outside global skill directories", ErrForeignZone, entry)
+	}
+
+	return phys, physRoot, nil
+}
+
+type removalLocation uint8
+
+const (
+	removeFromHarness removalLocation = iota
+	removeFromStore
+	removeFromOff
+)
+
+func (o *observation) directoryLocation(entry, phys, id string) (removalLocation, error) {
 	parent := filepath.Dir(entry)
 	physParent := filepath.Dir(phys)
 	store := o.r.d.Paths.StoreDir()
@@ -948,73 +987,79 @@ func (o *observation) removeDir(rel string) (Plan, error) {
 	isHarness := slices.Contains(o.harnesses, parent)
 	isProvider := o.allowProvider && o.enclosingProviderRoot(entry) != ""
 	if !isStore && !isOff && !isHarness && !isProvider {
-		return Plan{}, fmt.Errorf("%w: dir:%s", ErrNotFound, rel)
+		return removeFromHarness, fmt.Errorf("%w: %s", ErrNotFound, id)
 	}
 	switch {
 	case isStore && physParent != store:
-		return Plan{}, fmt.Errorf("%w: %s resolves outside the store", ErrForeignZone, entry)
+		return removeFromHarness, fmt.Errorf("%w: %s resolves outside the store", ErrForeignZone, entry)
 	case isOff && physParent != off:
-		return Plan{}, fmt.Errorf("%w: %s resolves outside OFF", ErrForeignZone, entry)
+		return removeFromHarness, fmt.Errorf("%w: %s resolves outside OFF", ErrForeignZone, entry)
 	case isHarness && !slices.Contains(o.harnesses, physParent) && (!o.allowProvider || o.enclosingProviderRoot(phys) == ""):
-		return Plan{}, fmt.Errorf("%w: %s resolves outside configured harness directories", ErrForeignZone, entry)
+		return removeFromHarness, fmt.Errorf("%w: %s resolves outside configured harness directories", ErrForeignZone, entry)
 	case isProvider && o.enclosingProviderRoot(phys) == "":
-		return Plan{}, fmt.Errorf("%w: %s resolves outside provider directories", ErrForeignZone, entry)
+		return removeFromHarness, fmt.Errorf("%w: %s resolves outside provider directories", ErrForeignZone, entry)
 	}
 
-	var f graph.Folder
+	switch {
+	case isStore:
+		return removeFromStore, nil
+	case isOff:
+		return removeFromOff, nil
+	default:
+		return removeFromHarness, nil
+	}
+}
+
+func (o *observation) observedRemovalFolder(entry, phys, id string) (graph.Folder, error) {
 	fi := slices.IndexFunc(o.g.Folders, func(f graph.Folder) bool { return slices.Contains(f.Entries, entry) })
 	if fi >= 0 {
-		f = o.g.Folders[fi]
+		f := o.g.Folders[fi]
 		if err := o.checkForeignBoundary(f.Path); err != nil {
-			return Plan{}, err
+			return graph.Folder{}, err
 		}
 		fRoot := o.enclosingRoot(f.Path)
 		if fRoot == "" {
-			return Plan{}, fmt.Errorf("%w: %s resolves outside global skill directories", ErrForeignZone, entry)
+			return graph.Folder{}, fmt.Errorf("%w: %s resolves outside global skill directories", ErrForeignZone, entry)
 		}
 		if f.Path != entry && f.Path != phys {
 			if err := o.checkGitBoundary(f.Path, fRoot); err != nil {
-				return Plan{}, err
+				return graph.Folder{}, err
 			}
 		}
-	} else {
-		if !o.allowProvider {
-			return Plan{}, fmt.Errorf("%w: dir:%s", ErrNotFound, rel)
-		}
-		if !isAllowedProviderZone(o.boundaryZone(entry)) && o.enclosingProviderRoot(entry) == "" {
-			return Plan{}, fmt.Errorf("%w: dir:%s", ErrNotFound, rel)
-		}
-		tree, err := o.r.d.HashDir(phys)
-		if err != nil {
-			return Plan{}, fmt.Errorf("hash %s: %w", phys, err)
-		}
-		f = graph.Folder{
-			Path:    phys,
-			Entry:   entry,
-			Entries: []string{entry},
-			Name:    filepath.Base(entry),
-			TreeSHA: tree.SHA,
-		}
+		return f, nil
 	}
 
+	if !o.allowProvider || (!isAllowedProviderZone(o.boundaryZone(entry)) && o.enclosingProviderRoot(entry) == "") {
+		return graph.Folder{}, fmt.Errorf("%w: %s", ErrNotFound, id)
+	}
+	tree, err := o.r.d.HashDir(phys)
+	if err != nil {
+		return graph.Folder{}, fmt.Errorf("hash %s: %w", phys, err)
+	}
+	return graph.Folder{
+		Path: phys, Entry: entry, Entries: []string{entry}, Name: filepath.Base(entry), TreeSHA: tree.SHA,
+	}, nil
+}
+
+func (o *observation) removalOwners(entry string, f graph.Folder) ([]graph.Skill, error) {
+	var owners []graph.Skill
 	for _, s := range o.g.Skills {
 		claims := s.Canonical == f.Path || slices.Contains(s.Folders, f.Path)
 		if claims && s.Zone != graph.ZoneNone && s.Zone != graph.ZoneProfile && !(o.allowProvider && isAllowedProviderZone(s.Zone)) {
-			return Plan{}, fmt.Errorf("%w: %s is %s", ErrForeignZone, entry, s.Zone)
+			return nil, fmt.Errorf("%w: %s is %s", ErrForeignZone, entry, s.Zone)
 		}
-	}
-
-	var owners []graph.Skill
-	for _, s := range o.g.Skills {
 		if s.Canonical == f.Path {
 			owners = append(owners, s)
 		}
 	}
+	return owners, nil
+}
 
+func (o *observation) planDirectoryRemoval(location removalLocation, entry, phys string, f graph.Folder, owners []graph.Skill) (Plan, error) {
 	providerZone, providerEntry := o.providerInfo(entry, phys, owners)
 
-	switch {
-	case isStore:
+	switch location {
+	case removeFromStore:
 		switch {
 		case len(owners) == 0:
 			if o.allowProvider && isAllowedProviderZone(providerZone) {
@@ -1032,7 +1077,7 @@ func (o *observation) removeDir(rel string) (Plan, error) {
 			plan.Preview.ProviderEntry = providerEntry
 		}
 		return plan, err
-	case isOff:
+	case removeFromOff:
 		switch {
 		case len(owners) > 1 || (len(owners) == 1 && len(owners[0].SharedWith) > 0):
 			return Plan{}, fmt.Errorf("%w: several skills claim %s", ErrAmbiguous, entry)
@@ -1053,14 +1098,13 @@ func (o *observation) removeDir(rel string) (Plan, error) {
 		if len(owners) > 1 || (len(owners) == 1 && len(owners[0].SharedWith) > 0) {
 			return Plan{}, fmt.Errorf("%w: several skills claim %s", ErrAmbiguous, entry)
 		}
-		if len(owners) > 0 {
-			for _, s := range owners {
-				if s.Origin == domain.OriginGitClone {
-					return Plan{}, fmt.Errorf("%w: %s is a git clone", engine.ErrUnsupportedTree, entry)
-				}
-				if s.LockKey != "" {
-					return Plan{}, fmt.Errorf("%w: %s is claimed by lock entry %s", ErrAmbiguous, entry, s.LockKey)
-				}
+		if len(owners) == 1 {
+			owner := owners[0]
+			if owner.Origin == domain.OriginGitClone {
+				return Plan{}, fmt.Errorf("%w: %s is a git clone", engine.ErrUnsupportedTree, entry)
+			}
+			if owner.LockKey != "" {
+				return Plan{}, fmt.Errorf("%w: %s is claimed by lock entry %s", ErrAmbiguous, entry, owner.LockKey)
 			}
 		}
 		return o.planHarnessWithProvider(entry, f, providerZone, providerEntry)

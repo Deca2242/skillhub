@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/graph"
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/manage/remove"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/remove"
 )
 
 // A link inside a foreign zone that resolves to the folder is never

@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // TestInstallUnderALinkedAncestorResolves: with ~/.claude a symlink to

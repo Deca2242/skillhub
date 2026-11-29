@@ -9,13 +9,13 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/adapters/skillslock"
-	"skillhub/internal/adapters/statefile"
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/entrypoints/tui"
-	"skillhub/internal/manage/engine"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
+	"github.com/Deca2242/skillhub/internal/adapters/statefile"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/tui"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // The texts of the polish of version 2's TUI, as the user reads them.

@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"slices"
 
-	"skillhub/internal/graph"
-	"skillhub/internal/inventory"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // AdoptOff plans adopting the skills parked by hand in ~/.agents/skills/OFF/

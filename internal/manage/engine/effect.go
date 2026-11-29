@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"slices"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // Effect is the change to skillhub's own state that an operation makes when

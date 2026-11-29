@@ -9,9 +9,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/teatest/v2"
 
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/entrypoints/tui"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/tui"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 func typeQuery(m *tui.Model, query string) {

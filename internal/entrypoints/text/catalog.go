@@ -8,7 +8,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/app"
 )
 
 // The skills.sh catalog (S14): commands, table and errors, in Spanish.

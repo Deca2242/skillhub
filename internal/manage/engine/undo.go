@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // UndoPlan builds the plan that undoes the version 2 operation of snapshot

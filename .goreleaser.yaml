@@ -1,0 +1,32 @@
+version: 2
+
+project_name: skillhub
+
+builds:
+  - main: ./cmd/skillhub
+    binary: skillhub
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/Deca2242/skillhub/internal/version.Version={{ .Version }}
+      - -X github.com/Deca2242/skillhub/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/Deca2242/skillhub/internal/version.Date={{ .CommitDate }}
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - CHANGELOG.md
+
+checksum:
+  name_template: checksums.txt

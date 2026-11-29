@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/teatest/v2"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/tui"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/tui"
 )
 
 func waitForText(t *testing.T, tm *teatest.TestModel, substr string) {
@@ -461,28 +462,34 @@ func renderDiffGolden(t *testing.T, publishRegistered bool, keys ...string) []by
 	}
 	m := tui.NewModel(a)
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	var drain func(tea.Cmd)
+	drain = func(cmd tea.Cmd) {
+		if cmd == nil {
+			return
+		}
+		msg := cmd()
+		if msg == nil {
+			return
+		}
+		if batch, ok := msg.(tea.BatchMsg); ok {
+			for _, c := range batch {
+				drain(c)
+			}
+			return
+		}
+		if _, ok := msg.(spinner.TickMsg); ok {
+			return
+		}
+		next, nextCmd := m.Update(msg)
+		m = next.(*tui.Model)
+		drain(nextCmd)
+	}
 	press := func(msg tea.Msg) {
 		next, cmd := m.Update(msg)
 		m = next.(*tui.Model)
-		for cmd != nil {
-			out := cmd()
-			if out == nil {
-				break
-			}
-			next, cmd = m.Update(out)
-			m = next.(*tui.Model)
-		}
+		drain(cmd)
 	}
-	cmd := m.Init()
-	for cmd != nil {
-		msg := cmd()
-		if msg == nil {
-			break
-		}
-		var next tea.Model
-		next, cmd = m.Update(msg)
-		m = next.(*tui.Model)
-	}
+	drain(m.Init())
 	press(tea.KeyPressMsg{Code: '2', Text: "2"})
 	press(tea.KeyPressMsg{Code: tea.KeyEnter})
 	for _, k := range keys {
@@ -516,6 +523,15 @@ func TestGoldenScreenUpdates(t *testing.T) {
 func TestGoldenScreenHistory(t *testing.T) {
 	a := setupGoldenFixture(t)
 	teatest.RequireEqualOutput(t, renderScreenGolden(t, a, "h"))
+}
+
+func TestViewUsesAltScreen(t *testing.T) {
+	f := newFixture(t)
+	a := f.newApp()
+	m := tui.NewModel(a)
+	if !m.View().AltScreen {
+		t.Fatal("Model.View().AltScreen = false, want true")
+	}
 }
 
 func TestGoldenScreenSettings(t *testing.T) {

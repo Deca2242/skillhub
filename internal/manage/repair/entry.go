@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"slices"
 
-	"skillhub/internal/doctor"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/doctor"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // lockEntry reads the lock entry of a lock_entry_without_folder finding.

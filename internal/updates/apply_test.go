@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/testsupport/fakes"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // appliedLock is the lock before with the entry's hash moved from one SHA to

@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/data"
-	"skillhub/internal/manage/remove"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/orderedjson"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/manage/remove"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
 )
 
 // npxMachineLock is the lock npx skills 1.9.0 wrote on this machine, kept as

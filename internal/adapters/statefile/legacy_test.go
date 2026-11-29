@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // legacyTemps lists the .tmp-v1-* names next to state.json.

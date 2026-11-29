@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // chmodExact sets mode on path, special bits included, and fails the test

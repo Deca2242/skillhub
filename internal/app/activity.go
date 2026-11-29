@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // ActivityEntry is one journal event that touched a skill, ordered newest

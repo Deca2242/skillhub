@@ -9,8 +9,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 type catalogLoadedMsg struct {
@@ -42,13 +42,15 @@ func (m *Model) catalogAfterDataLoad() tea.Cmd {
 }
 
 func (m *Model) loadCatalog(refresh bool) tea.Cmd {
+	m.cancelCatalog()
 	m.catalogSeq++
 	m.catalogLoading = true
 	m.catalogErr = nil
+	ctx, cancel := context.WithCancel(context.Background())
+	m.catalogCancel = cancel
 	a, seq, q := m.app, m.catalogSeq, m.catalogQuery
 	return func() tea.Msg {
 		opts := app.CatalogOptions{Refresh: refresh}
-		ctx := context.Background()
 		if q == "" {
 			res, err := a.PopularCatalog(ctx, opts)
 			return catalogLoadedMsg{seq: seq, result: res, err: err}
@@ -62,12 +64,17 @@ func (m *Model) handleCatalogLoaded(msg catalogLoadedMsg) {
 	if msg.seq != m.catalogSeq {
 		return
 	}
+	m.cancelCatalog()
 	m.catalogLoading = false
+	if msg.err != nil && msg.err == context.Canceled {
+		return
+	}
 	m.catalogLoaded = true
 	m.catalogErr = msg.err
 	m.catalogResult = msg.result
 	m.catalogCursor = min(m.catalogCursor, max(0, len(msg.result.Entries)-1))
 	m.catalogTop = min(m.catalogTop, m.catalogCursor)
+	m.syncCatalogScroll()
 }
 
 func (m *Model) changeCatalogQuery(query string) tea.Cmd {
@@ -76,6 +83,7 @@ func (m *Model) changeCatalogQuery(query string) tea.Cmd {
 		m.catalogCursor, m.catalogTop = 0, 0
 		m.catalogResult = app.CatalogResult{}
 	}
+	m.syncCatalogScroll()
 	m.clearCatalogStatus()
 	return m.loadCatalog(false)
 }
@@ -83,7 +91,7 @@ func (m *Model) changeCatalogQuery(query string) tea.Cmd {
 func (m *Model) clearCatalogStatus() {
 	// A catalog key must not clear the status of a running install or plan.
 	if !m.busy {
-		m.status = ""
+		m.clearStatus()
 	}
 }
 
@@ -94,7 +102,8 @@ func (m *Model) handleCatalogSearchKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd)
 		m.catalogInput.Blur()
 		m.mode = modeNormal
 		if q != "" && utf8.RuneCountInString(q) < 2 {
-			m.status = text.TUICatalogError(&app.CatalogError{Kind: app.ErrCatalogQueryTooShort})
+			m.syncCatalogScroll()
+			m.setStatus(statusError, text.TUICatalogError(&app.CatalogError{Kind: app.ErrCatalogQueryTooShort}))
 			return m, nil
 		}
 		return m, m.changeCatalogQuery(q)
@@ -102,6 +111,7 @@ func (m *Model) handleCatalogSearchKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd)
 		m.catalogInput.SetValue(m.catalogQuery)
 		m.catalogInput.Blur()
 		m.mode = modeNormal
+		m.syncCatalogScroll()
 		return m, nil
 	}
 	var cmd tea.Cmd
@@ -140,16 +150,16 @@ func (m *Model) handleCatalogKey(k string) tea.Cmd {
 		switch {
 		case !ok:
 		case entry.Installed:
-			m.status = text.TUICatalogAlreadyInstalled(entry)
+			m.setStatus(statusInfo, text.TUICatalogAlreadyInstalled(entry))
 		case !entry.Installable:
-			m.status = text.TUICatalogUnsupported
+			m.setStatus(statusWarn, text.TUICatalogUnsupported)
 		default:
-			m.busy = true
-			m.status = text.TUIResolving
-			return resolveCmd(m.app, entry.InstallSource, m.ask())
+			return m.startResolve(entry.InstallSource)
 		}
 	case "up", "k", "down", "j", "pgup", "pgdown", "home", "end":
-		m.clearCatalogStatus()
+		if m.statusKind != statusError {
+			m.clearCatalogStatus()
+		}
 		m.moveCatalogCursor(k)
 	}
 	return nil
@@ -164,6 +174,10 @@ func (m *Model) selectedCatalogEntry() (app.CatalogEntry, bool) {
 
 func (m *Model) moveCatalogCursor(key string) {
 	last := len(m.catalogResult.Entries) - 1
+	if last < 0 {
+		m.catalogCursor, m.catalogTop = 0, 0
+		return
+	}
 	page := max(1, m.catalogPage)
 	cursor := m.catalogCursor
 	switch key {
@@ -181,19 +195,45 @@ func (m *Model) moveCatalogCursor(key string) {
 		cursor = last
 	}
 	m.catalogCursor = max(0, min(cursor, last))
-	m.catalogTop = max(0, min(m.catalogTop, m.catalogCursor))
-	m.catalogTop = max(m.catalogTop, m.catalogCursor-page+1)
+	m.syncCatalogScroll()
+}
+
+func (m *Model) catalogPrefix(boxW int) string {
+	entries := m.catalogResult.Entries
+	prefix := ansi.Truncate(text.TUICatalogHeading(m.catalogQuery, len(entries)), boxW, "…") + "\n"
+	if m.mode == modeCatalogSearch {
+		return m.catalogInputView() + "\n"
+	}
+	if m.catalogResult.Stale != nil {
+		stale := text.CatalogStale(m.catalogResult.Stale, m.catalogResult.CachedAt)
+		prefix += strings.TrimSuffix(stale, "\n") + "\n"
+	}
+	return prefix
+}
+
+func (m *Model) catalogListPage() int {
+	boxW := max(20, m.width)
+	if len(m.catalogResult.Entries) == 0 {
+		return max(1, m.height-10)
+	}
+	return m.splitListRows(m.catalogPrefix(boxW), boxW >= wideLayout, m.catalogPanel)
+}
+
+func (m *Model) syncCatalogScroll() {
+	m.catalogPage = m.catalogListPage()
+	n := len(m.catalogResult.Entries)
+	if n == 0 {
+		m.catalogCursor = 0
+		m.catalogTop = 0
+		return
+	}
+	m.catalogCursor = min(max(0, m.catalogCursor), n-1)
+	m.catalogTop = clampListTop(m.catalogTop, m.catalogCursor, n, m.catalogPage)
 }
 
 func (m *Model) renderCatalog(boxW int) string {
 	entries := m.catalogResult.Entries
-	prefix := ansi.Truncate(text.TUICatalogHeading(m.catalogQuery, len(entries)), boxW, "…") + "\n"
-	if m.mode == modeCatalogSearch {
-		prefix = m.catalogInputView() + "\n"
-	} else if m.catalogResult.Stale != nil {
-		stale := text.CatalogStale(m.catalogResult.Stale, m.catalogResult.CachedAt)
-		prefix += strings.TrimSuffix(stale, "\n") + "\n"
-	}
+	prefix := m.catalogPrefix(boxW)
 	if len(entries) == 0 {
 		return prefix + m.styles.box.Width(boxW).Render(m.catalogEmpty())
 	}
@@ -211,8 +251,7 @@ func (m *Model) renderCatalog(boxW int) string {
 		items = append(items, it)
 	}
 	list := func(width, height int) []string {
-		m.catalogPage = max(1, height-1)
-		return m.listLines(text.TUICatalogResults, items, m.catalogCursor, &m.catalogTop, width, height)
+		return m.listLines(text.TUICatalogResults, items, m.catalogCursor, m.catalogTop, width, height)
 	}
 	return m.split(prefix, max(20, m.width) >= wideLayout, list, m.catalogPanel)
 }
@@ -252,7 +291,7 @@ func (m *Model) catalogPanel(width int) []string {
 		return nil
 	}
 	lines := []string{m.styles.title.Render(ansi.Truncate(text.TUICatalogName(e), width, "…"))}
-	wrap := wrapper(width)
+	wrap := m.wrapLines(width)
 	for _, line := range text.TUICatalogDetails(e) {
 		// Prefer moving the final value to its own line over splitting an
 		// origin or install source at a hyphen when the value fits intact.

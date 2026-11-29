@@ -7,9 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 func (r *runner) historyCmd() *cobra.Command {
@@ -19,7 +19,7 @@ func (r *runner) historyCmd() *cobra.Command {
 		Short: historyShort,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -53,10 +53,12 @@ func (r *runner) undoCmd() *cobra.Command {
 	var dryRun, yes bool
 	var plan string
 	c := &cobra.Command{
-		Use:   "undo <skill> [--to <snapshot>] [--dry-run] [--yes --plan <id>]",
-		Short: undoShort,
-		Long:  text.UndoLong,
-		Args:  exactArgs(1),
+		Use:               "undo <skill> [--to <snapshot>] [--dry-run] [--yes --plan <id>]",
+		Short:             undoShort,
+		Long:              text.UndoLong,
+		Example:           undoExample,
+		Args:              exactArgs(1),
+		ValidArgsFunction: r.completeUndoTargets,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if strings.HasPrefix(args[0], "v2:") {
 				return r.undoV2(cmd, approval{yes: yes, plan: plan, dryRun: dryRun}, args[0], to, cmd.Flags().Changed("to"))
@@ -64,7 +66,7 @@ func (r *runner) undoCmd() *cobra.Command {
 			if yes || plan != "" {
 				return fail(text.UndoFlagsV2Only)
 			}
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -126,6 +128,7 @@ func (r *runner) undoCmd() *cobra.Command {
 	c.Flags().BoolVar(&dryRun, "dry-run", false, flagDryRun)
 	c.Flags().BoolVar(&yes, "yes", false, text.FlagUndoYes)
 	c.Flags().StringVar(&plan, "plan", "", text.FlagUndoPlan)
+	_ = c.RegisterFlagCompletionFunc("to", r.completeUndoSnapshots)
 	return c
 }
 
@@ -137,7 +140,7 @@ func (r *runner) recoverCmd() *cobra.Command {
 		Long:  recoverLong,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			a, err := r.facade(false)
+			a, err := r.facade(cmd.ErrOrStderr(), false)
 			if err != nil {
 				return err
 			}

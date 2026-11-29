@@ -6,11 +6,10 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 func (m *Model) openCompareAgents(first, second string, single bool) {
@@ -22,21 +21,22 @@ func (m *Model) openCompareAgents(first, second string, single bool) {
 }
 
 func (m *Model) handleCompareKey(k string) (tea.Model, tea.Cmd) {
+	maxScroll := m.compareMaxScroll()
 	switch k {
-	case "esc":
+	case "esc", "q":
 		m.mode = modeAgentFilter
 	case "up", "k":
-		m.compareScroll = max(0, m.compareScroll-1)
+		m.compareScroll = max(0, min(m.compareScroll, maxScroll)-1)
 	case "down", "j":
-		m.compareScroll++
+		m.compareScroll = min(maxScroll, m.compareScroll+1)
 	case "pgup":
-		m.compareScroll = max(0, m.compareScroll-10)
+		m.compareScroll = max(0, min(m.compareScroll, maxScroll)-10)
 	case "pgdown":
-		m.compareScroll += 10
+		m.compareScroll = min(maxScroll, m.compareScroll+10)
 	case "home":
 		m.compareScroll = 0
 	case "end":
-		m.compareScroll = 1_000_000
+		m.compareScroll = maxScroll
 	}
 	return m, nil
 }
@@ -53,10 +53,10 @@ func (m *Model) skillDisplayName(id string) string {
 	return id
 }
 
-func (m *Model) renderCompareAgents(boxW int) string {
+func (m *Model) compareAgentsLines(boxW int) []string {
 	comp := app.CompareAgents(m.sightings, m.compareA, m.compareB)
 	innerW := max(20, boxW-6)
-	lines := buildCompareLines(
+	return buildCompareLines(
 		m.styles,
 		comp,
 		m.agentDisplayName,
@@ -64,19 +64,36 @@ func (m *Model) renderCompareAgents(boxW int) string {
 		innerW,
 		m.compareSingle,
 	)
+}
+
+func (m *Model) compareMaxScroll() int {
+	lines := m.compareAgentsLines(max(20, m.width))
+	maxH := max(6, m.height-6)
+	if len(lines) <= maxH {
+		return 0
+	}
+	viewH := max(1, maxH-1)
+	return len(lines) - viewH
+}
+
+func (m *Model) clampCompareScroll() {
+	m.compareScroll = min(max(0, m.compareScroll), m.compareMaxScroll())
+}
+
+func (m *Model) renderCompareAgents(boxW int) string {
+	innerW := max(20, boxW-6)
+	lines := m.compareAgentsLines(boxW)
 
 	maxH := max(6, m.height-6)
 	if len(lines) <= maxH {
-		m.compareScroll = 0
 		return m.styles.box.Width(boxW).Render(strings.Join(lines, "\n"))
 	}
 
 	viewH := max(1, maxH-1)
-	maxScroll := len(lines) - viewH
-	m.compareScroll = min(max(0, m.compareScroll), maxScroll)
-	end := min(len(lines), m.compareScroll+viewH)
-	visible := append(slices.Clone(lines[m.compareScroll:end]),
-		m.styles.muted.Render(clipCompareLine(text.TUICompareScrollHint(m.compareScroll+1, end, len(lines)), innerW)),
+	scroll := min(max(0, m.compareScroll), len(lines)-viewH)
+	end := min(len(lines), scroll+viewH)
+	visible := append(slices.Clone(lines[scroll:end]),
+		m.styles.muted.Render(clipCompareLine(text.TUICompareScrollHint(scroll+1, end, len(lines)), innerW)),
 	)
 	return m.styles.box.Width(boxW).Render(strings.Join(visible, "\n"))
 }
@@ -180,17 +197,13 @@ func formatCompareSection(st styles, label string, ids []string, skillName func(
 }
 
 func clipCompareLine(s string, maxW int) string {
-	if maxW <= 0 || lipgloss.Width(s) <= maxW {
+	if maxW <= 0 {
 		return s
 	}
-	runes := []rune(s)
-	if maxW <= 1 {
-		return string(runes[:maxW])
+	if maxW == 1 {
+		return ansi.Truncate(s, maxW, "")
 	}
-	for len(runes) > 0 && lipgloss.Width(string(runes)) > maxW-1 {
-		runes = runes[:len(runes)-1]
-	}
-	return string(runes) + "…"
+	return ansi.Truncate(s, maxW, "…")
 }
 
 func (m *Model) homonymPair(skillID string) (string, string, bool) {
@@ -223,37 +236,82 @@ func (m *Model) homonymPair(skillID string) (string, string, bool) {
 	return "", "", false
 }
 
+type compareSkillsLoadedMsg struct {
+	id         int
+	comp       app.SkillComparison
+	returnMode viewMode
+	err        error
+}
+
+func compareSkillsCmd(a *app.App, firstID, secondID string, returnMode viewMode, id int) tea.Cmd {
+	return func() tea.Msg {
+		comp, err := a.CompareSkills(context.Background(), firstID, secondID)
+		return compareSkillsLoadedMsg{id: id, comp: comp, returnMode: returnMode, err: err}
+	}
+}
+
 func (m *Model) openCompareSkills(firstID, secondID string, returnMode viewMode) (tea.Model, tea.Cmd) {
-	comp, err := m.app.CompareSkills(context.Background(), firstID, secondID)
-	if err != nil {
-		m.status = text.SafeLine(err.Error())
+	if m.busy {
 		return m, nil
 	}
-	m.skillComp = comp
+	m.busy = true
+	return m, compareSkillsCmd(m.app, firstID, secondID, returnMode, m.ask())
+}
+
+func (m *Model) handleCompareSkillsLoaded(msg compareSkillsLoadedMsg) {
+	if msg.id == m.v2.asked.id {
+		m.busy = false
+	}
+	if !m.fresh(msg.id) {
+		if !m.busy {
+			m.dropStale()
+		}
+		return
+	}
+	if msg.err != nil {
+		m.status = text.SafeLine(msg.err.Error())
+		return
+	}
+	m.skillComp = msg.comp
 	m.skillCompScroll = 0
-	m.skillCompReturnMode = returnMode
+	m.skillCompReturnMode = msg.returnMode
 	m.mode = modeCompareSkills
-	return m, nil
 }
 
 func (m *Model) handleCompareSkillsKey(k string) (tea.Model, tea.Cmd) {
+	maxScroll := m.skillCompMaxScroll()
 	switch k {
 	case "esc", "q":
 		m.mode = m.skillCompReturnMode
 	case "up", "k":
-		m.skillCompScroll = max(0, m.skillCompScroll-1)
+		m.skillCompScroll = max(0, min(m.skillCompScroll, maxScroll)-1)
 	case "down", "j":
-		m.skillCompScroll++
+		m.skillCompScroll = min(maxScroll, m.skillCompScroll+1)
 	case "pgup":
-		m.skillCompScroll = max(0, m.skillCompScroll-10)
+		m.skillCompScroll = max(0, min(m.skillCompScroll, maxScroll)-10)
 	case "pgdown":
-		m.skillCompScroll += 10
+		m.skillCompScroll = min(maxScroll, m.skillCompScroll+10)
 	case "home":
 		m.skillCompScroll = 0
 	case "end":
-		m.skillCompScroll = 1_000_000
+		m.skillCompScroll = maxScroll
 	}
 	return m, nil
+}
+
+func (m *Model) skillCompMaxScroll() int {
+	innerW := max(20, max(20, m.width)-6)
+	lines := m.buildSkillCompareLines(innerW)
+	maxH := max(6, m.height-6)
+	if len(lines) <= maxH {
+		return 0
+	}
+	viewH := max(1, maxH-1)
+	return len(lines) - viewH
+}
+
+func (m *Model) clampSkillCompScroll() {
+	m.skillCompScroll = min(max(0, m.skillCompScroll), m.skillCompMaxScroll())
 }
 
 func (m *Model) renderCompareSkills(boxW int) string {
@@ -262,21 +320,19 @@ func (m *Model) renderCompareSkills(boxW int) string {
 
 	maxH := max(6, m.height-6)
 	if len(lines) <= maxH {
-		m.skillCompScroll = 0
 		return m.styles.box.Width(boxW).Render(strings.Join(lines, "\n"))
 	}
 
 	viewH := max(1, maxH-1)
-	maxScroll := len(lines) - viewH
-	m.skillCompScroll = min(max(0, m.skillCompScroll), maxScroll)
-	end := min(len(lines), m.skillCompScroll+viewH)
-	hint := ansi.Truncate(text.TUICompareScrollHint(m.skillCompScroll+1, end, len(lines)), innerW, "…")
-	visible := append(slices.Clone(lines[m.skillCompScroll:end]), m.styles.muted.Render(hint))
+	scroll := min(max(0, m.skillCompScroll), len(lines)-viewH)
+	end := min(len(lines), scroll+viewH)
+	hint := ansi.Truncate(text.TUICompareScrollHint(scroll+1, end, len(lines)), innerW, "…")
+	visible := append(slices.Clone(lines[scroll:end]), m.styles.muted.Render(hint))
 	return m.styles.box.Width(boxW).Render(strings.Join(visible, "\n"))
 }
 
 func (m *Model) buildSkillCompareLines(innerW int) []string {
-	wrap := lipgloss.NewStyle().Width(innerW)
+	wrap := m.styles.plain.Width(innerW)
 	addWrapped := func(lines []string, s string) []string {
 		rendered := wrap.Render(s)
 		return append(lines, strings.Split(rendered, "\n")...)

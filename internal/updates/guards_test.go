@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"skillhub/internal/adapters/statefile"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport/fakes"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/adapters/statefile"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // trickyKey is the line every fixture entry carries: an unknown key and a

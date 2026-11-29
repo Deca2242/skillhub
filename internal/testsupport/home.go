@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
 // Home is a fake home directory for one test, inside t.TempDir(). Every

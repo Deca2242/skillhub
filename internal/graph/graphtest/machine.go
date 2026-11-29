@@ -8,8 +8,8 @@ package graphtest
 import (
 	"fmt"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // Home is the part of testsupport.Home the fixture writes through. Every

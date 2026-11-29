@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"skillhub/internal/graph"
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // RemovedFolder is one eligible global folder removed by RemoveGroup.
@@ -75,115 +75,113 @@ func (o *observation) removeGroup(skillID string) (Plan, error) {
 		return Plan{}, fmt.Errorf("%w: several skills claim %s", ErrAmbiguous, skillID)
 	}
 
-	candidates := groupCandidatePaths(skill)
-	if len(candidates) == 0 {
-		return Plan{}, fmt.Errorf("%w: %s", ErrNotFound, skillID)
+	folders, err := o.eligibleGroupFolders(skill)
+	if err != nil {
+		return Plan{}, err
 	}
-
-	store := o.r.d.Paths.StoreDir()
-	off := o.offDir()
-
-	var eligible []graph.Folder
-	var keptCopies []KeptCopy
-	var firstRefusal error
-	setRefusal := func(err error) {
-		if firstRefusal == nil {
-			firstRefusal = err
-		}
+	pv := o.groupPreview(skill, folders)
+	changes, err := o.collectGroupChanges(&pv, folders.eligible)
+	if err != nil {
+		return Plan{}, err
 	}
+	if err := o.addGroupLockPreview(&pv, skill, folders.eligible, changes.removedPaths); err != nil {
+		return Plan{}, err
+	}
+	pv.Homonyms = o.groupHomonyms(folders, changes.removedPaths)
+	pv.Targets, pv.RetainedTargets = groupTargets(pv, changes.harnesses)
+	return o.buildGroup(pv, changes.effect)
+}
 
-	seenFolders := map[string]bool{}
-	for _, folderPath := range candidates {
-		fi := slices.IndexFunc(o.g.Folders, func(f graph.Folder) bool { return f.Path == folderPath })
-		if fi < 0 {
+type groupFolders struct {
+	eligible []graph.Folder
+	kept     []KeptCopy
+	seen     map[string]bool
+	refusal  error
+}
+
+func (g *groupFolders) refuse(err error) {
+	if g.refusal == nil {
+		g.refusal = err
+	}
+}
+
+func (o *observation) eligibleGroupFolders(skill graph.Skill) (groupFolders, error) {
+	g := groupFolders{seen: make(map[string]bool)}
+	for _, path := range groupCandidatePaths(skill) {
+		i := slices.IndexFunc(o.g.Folders, func(f graph.Folder) bool { return f.Path == path })
+		if i < 0 || g.seen[path] {
 			continue
 		}
-		f := o.g.Folders[fi]
-		if seenFolders[f.Path] {
+		f := o.g.Folders[i]
+		g.seen[path] = true
+		if reason, err := o.checkGroupFolderEligibility(skill, f); err != nil {
+			g.refuse(err)
+			g.kept = append(g.kept, o.keptGroupCopy(f, reason))
 			continue
 		}
-		seenFolders[f.Path] = true
-
-		reason, err := o.checkGroupFolderEligibility(skill, f)
-		if err != nil {
-			setRefusal(err)
-			keptCopies = append(keptCopies, KeptCopy{
-				Path:      f.Entry,
-				Name:      f.Name,
-				TreeSHA:   f.TreeSHA,
-				Harnesses: o.harnessesList(f.Sightings, ""),
-				Profile:   o.profileOf(f.Entry),
-				Reason:    reason,
-			})
-			continue
+		g.eligible = append(g.eligible, f)
+	}
+	if len(g.eligible) == 0 {
+		if g.refusal == nil {
+			g.refuse(fmt.Errorf("%w: %s", ErrNotFound, skill.ID))
 		}
-		eligible = append(eligible, f)
+		return groupFolders{}, g.refusal
 	}
 
-	if len(eligible) == 0 {
-		if firstRefusal != nil {
-			return Plan{}, firstRefusal
-		}
-		return Plan{}, fmt.Errorf("%w: %s", ErrNotFound, skillID)
+	o.checkGroupLockOwnership(skill, &g)
+	if len(g.eligible) == 0 {
+		return groupFolders{}, g.refusal
 	}
+	slices.SortFunc(g.eligible, func(a, b graph.Folder) int { return strings.Compare(a.Entry, b.Entry) })
+	slices.SortFunc(g.kept, func(a, b KeptCopy) int { return strings.Compare(a.Path, b.Path) })
+	return g, nil
+}
 
-	// For a lock-backed skill, any non-canonical harness copy is eligible only
-	// when the canonical folder itself is eligible and lock ownership is proven.
-	if skill.LockKey != "" {
-		canonicalEligible := skill.Canonical != "" && slices.ContainsFunc(eligible, func(f graph.Folder) bool { return f.Path == skill.Canonical })
-		var lockProven bool
-		if canonicalEligible {
-			if _, _, lerr := o.lockEntry(skill.LockKey); lerr != nil {
-				setRefusal(lerr)
-			} else {
-				lockProven = true
-			}
-		}
-		if !canonicalEligible || !lockProven {
-			var filtered []graph.Folder
-			for _, f := range eligible {
-				if f.Path != skill.Canonical {
-					keptCopies = append(keptCopies, KeptCopy{
-						Path:      f.Entry,
-						Name:      f.Name,
-						TreeSHA:   f.TreeSHA,
-						Harnesses: o.harnessesList(f.Sightings, ""),
-						Profile:   o.profileOf(f.Entry),
-						Reason:    "ambiguous",
-					})
-					setRefusal(fmt.Errorf("%w: %s is claimed by lock entry %s without an eligible canonical folder", ErrAmbiguous, f.Entry, skill.LockKey))
-					continue
-				}
-				filtered = append(filtered, f)
-			}
-			eligible = filtered
-			if len(eligible) == 0 {
-				return Plan{}, firstRefusal
-			}
+func (o *observation) keptGroupCopy(f graph.Folder, reason string) KeptCopy {
+	return KeptCopy{
+		Path: f.Entry, Name: f.Name, TreeSHA: f.TreeSHA,
+		Harnesses: o.harnessesList(f.Sightings, ""), Profile: o.profileOf(f.Entry), Reason: reason,
+	}
+}
+
+// Non-canonical copies of a lock-backed skill require an eligible canonical
+// folder and proven lock ownership.
+func (o *observation) checkGroupLockOwnership(skill graph.Skill, g *groupFolders) {
+	if skill.LockKey == "" {
+		return
+	}
+	if skill.Canonical != "" && slices.ContainsFunc(g.eligible, func(f graph.Folder) bool { return f.Path == skill.Canonical }) {
+		if _, _, err := o.lockEntry(skill.LockKey); err == nil {
+			return
+		} else {
+			g.refuse(err)
 		}
 	}
-
-	slices.SortFunc(eligible, func(a, b graph.Folder) int {
-		return strings.Compare(a.Entry, b.Entry)
+	g.eligible = slices.DeleteFunc(g.eligible, func(f graph.Folder) bool {
+		if f.Path == skill.Canonical {
+			return false
+		}
+		g.kept = append(g.kept, o.keptGroupCopy(f, "ambiguous"))
+		g.refuse(fmt.Errorf("%w: %s is claimed by lock entry %s without an eligible canonical folder", ErrAmbiguous, f.Entry, skill.LockKey))
+		return true
 	})
-	slices.SortFunc(keptCopies, func(a, b KeptCopy) int {
-		return strings.Compare(a.Path, b.Path)
-	})
+}
 
+func (o *observation) groupPreview(skill graph.Skill, folders groupFolders) Preview {
 	keyName := skill.Name
 	if keyName == "" {
-		keyName = filepath.Base(eligible[0].Entry)
+		keyName = filepath.Base(folders.eligible[0].Entry)
 	}
 	pv := Preview{
 		Key:        keyName,
 		SkillName:  keyName,
 		Group:      true,
-		SkillID:    skillID,
-		KeptCopies: keptCopies,
-		Modified:   Modification{State: ModifiedUnknown, Actual: eligible[0].TreeSHA},
+		SkillID:    skill.ID,
+		KeptCopies: folders.kept,
+		Modified:   Modification{State: ModifiedUnknown, Actual: folders.eligible[0].TreeSHA},
 	}
 	if o.allowProvider {
-		for _, f := range eligible {
+		for _, f := range folders.eligible {
 			pz, pe := o.providerInfo(f.Entry, f.Path, []graph.Skill{skill})
 			if isAllowedProviderZone(pz) {
 				pv.ProviderZone = pz
@@ -193,6 +191,17 @@ func (o *observation) removeGroup(skillID string) (Plan, error) {
 		}
 	}
 
+	return pv
+}
+
+type groupChanges struct {
+	effect       engine.Effect
+	removedPaths map[string]bool
+	harnesses    []string
+}
+
+func (o *observation) collectGroupChanges(pv *Preview, eligible []graph.Folder) (groupChanges, error) {
+	store, off := o.r.d.Paths.StoreDir(), o.offDir()
 	var eff engine.Effect
 	seenLinks := map[string]Link{}
 	seenKeptLinks := map[string]KeptLink{}
@@ -221,7 +230,7 @@ func (o *observation) removeGroup(skillID string) (Plan, error) {
 
 		links, kept, err := o.links(func(l graph.Link) bool { return l.Status == graph.LinkOK && l.Folder == f.Path }, f)
 		if err != nil {
-			return Plan{}, err
+			return groupChanges{}, err
 		}
 		for _, l := range links {
 			if prev, ok := seenLinks[l.Path]; ok {
@@ -246,7 +255,7 @@ func (o *observation) removeGroup(skillID string) (Plan, error) {
 		}
 		var tmp Preview
 		if err := o.keepZoneLinks(&tmp, f.Path); err != nil {
-			return Plan{}, err
+			return groupChanges{}, err
 		}
 		for _, k := range tmp.KeptLinks {
 			seenKeptLinks[k.Path] = k
@@ -268,13 +277,16 @@ func (o *observation) removeGroup(skillID string) (Plan, error) {
 		pv.KeptLinks = append(pv.KeptLinks, k)
 	}
 	slices.SortFunc(pv.KeptLinks, func(a, b KeptLink) int { return strings.Compare(a.Path, b.Path) })
+	return groupChanges{effect: eff, removedPaths: removedPaths, harnesses: removedHarnesses}, nil
+}
 
+func (o *observation) addGroupLockPreview(pv *Preview, skill graph.Skill, eligible []graph.Folder, removedPaths map[string]bool) error {
 	// Lock entry and open update candidates apply only when the canonical folder
 	// itself is among the eligible removed folders.
 	if skill.LockKey != "" && skill.Canonical != "" && removedPaths[skill.Canonical] {
 		lockEnt, last, err := o.lockEntry(skill.LockKey)
 		if err != nil {
-			return Plan{}, err
+			return err
 		}
 		pv.LockEntry = &LockEntry{Name: lockEnt.Name, Raw: slices.Clone(lockEnt.Raw), DeletesLock: last}
 		for _, f := range eligible {
@@ -285,27 +297,33 @@ func (o *observation) removeGroup(skillID string) (Plan, error) {
 		}
 		pv.PendingCandidates = o.openCandidates(skill.ID)
 	}
+	return nil
+}
 
+func (o *observation) groupHomonyms(folders groupFolders, removedPaths map[string]bool) []Homonym {
+	var homonyms []Homonym
 	// Collect independent same-name homonyms that were not attributed to this group.
 	seenHomonyms := map[string]bool{}
-	for _, f := range eligible {
+	for _, f := range folders.eligible {
 		for _, h := range o.homonyms(f.Path, f.Name, f.TreeSHA, filepath.Base(f.Entry)) {
-			if seenFolders[h.Path] || removedPaths[h.Path] || seenHomonyms[h.Path] {
+			if folders.seen[h.Path] || removedPaths[h.Path] || seenHomonyms[h.Path] {
 				continue
 			}
 			// Also skip if h.Path is the entry of any folder in seenFolders.
-			if slices.ContainsFunc(o.g.Folders, func(gf graph.Folder) bool { return seenFolders[gf.Path] && gf.Entry == h.Path }) {
+			if slices.ContainsFunc(o.g.Folders, func(gf graph.Folder) bool { return folders.seen[gf.Path] && gf.Entry == h.Path }) {
 				continue
 			}
 			seenHomonyms[h.Path] = true
-			pv.Homonyms = append(pv.Homonyms, h)
+			homonyms = append(homonyms, h)
 		}
 	}
-	slices.SortFunc(pv.Homonyms, func(a, b Homonym) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(homonyms, func(a, b Homonym) int { return strings.Compare(a.Path, b.Path) })
+	return homonyms
+}
 
+func groupTargets(pv Preview, removedHarnesses []string) (lost, retained []string) {
 	// Harnesses that still see the skill via a retained copy or global homonym
 	// do not lose access.
-	var retained []string
 	for _, c := range pv.KeptCopies {
 		for _, h := range c.Harnesses {
 			if !slices.Contains(retained, h) {
@@ -321,18 +339,13 @@ func (o *observation) removeGroup(skillID string) (Plan, error) {
 		}
 	}
 	slices.Sort(retained)
-	pv.RetainedTargets = retained
-
-	var lost []string
 	for _, h := range removedHarnesses {
 		if !slices.Contains(retained, h) {
 			lost = append(lost, h)
 		}
 	}
 	slices.Sort(lost)
-	pv.Targets = lost
-
-	return o.buildGroup(pv, eff)
+	return lost, retained
 }
 
 func groupCandidatePaths(skill graph.Skill) []string {

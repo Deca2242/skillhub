@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/app"
 )
 
 // The texts only the TUI shows for the version 2 operations, in neutral
@@ -14,9 +14,9 @@ import (
 
 // Tabs, help and prompts of the version 2 screens.
 const (
-	TUIHelpGlobal  = "En todas: 1-4 pestañas • tab siguiente • h historial • c ajustes • z deshacer lo último • r revisar ahora • ? ayuda • q salir"
+	TUIHelpGlobal  = "En todas: 1-4 pestañas • tab siguiente • shift+tab anterior • h historial • c ajustes • z deshacer lo último • r revisar ahora • ? ayuda • q salir"
 	TUIHelpLists   = "Listas: ↑/↓ mover • PgUp/PgDn una página • home/end inicio y fin"
-	TUIHelpSkills  = "1 Skills: / buscar • f filtrar • g ver por agente • l elegir agentes • d desactivar • a activar • e eliminar"
+	TUIHelpSkills  = "1 Skills: / buscar • f filtrar • g ver por agente • v ver SKILL.md • l elegir agentes • d desactivar • a activar • e eliminar"
 	TUIHelpSkills2 = "1 Skills: o desactivarla de verdad (OFF/) • p arreglar el enlace roto • x ignorar o dejar de ignorar (filtro ignoradas) • enter ver todo"
 	TUIHelpUpdates = "2 Actualizar: enter ver cambios • a aplicar esta • o omitir esta versión • t aplicar todas"
 	TUIHelpDiff    = "Cambios: ↑/↓ desplazar • v cambiar vista (si la modificaste) • esc volver"

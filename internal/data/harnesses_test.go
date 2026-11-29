@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/adapters/fs"
-	"skillhub/internal/data"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func findHarness(t *testing.T, hs []data.Harness, id string) data.Harness {

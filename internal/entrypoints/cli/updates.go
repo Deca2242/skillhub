@@ -7,10 +7,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 func (r *runner) updatesCmd() *cobra.Command {
@@ -48,7 +48,7 @@ func (r *runner) listCmd() *cobra.Command {
 		Short: listShort,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -83,12 +83,13 @@ func (r *runner) listCmd() *cobra.Command {
 func (r *runner) showCmd() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
-		Use:   "show <skill> [--json]",
-		Short: showShort,
-		Long:  showLong,
-		Args:  exactArgs(1),
+		Use:               "show <skill> [--json]",
+		Short:             showShort,
+		Long:              showLong,
+		Args:              exactArgs(1),
+		ValidArgsFunction: r.completeCandidates(false),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -195,9 +196,10 @@ func fileDiffsJSON(diffs []app.FileDiff) []fileDiffJSON {
 func (r *runner) applyCmd() *cobra.Command {
 	var yes, dryRun, all bool
 	c := &cobra.Command{
-		Use:   "apply <skill>... | --all [--yes] [--dry-run]",
-		Short: applyShort,
-		Long:  applyLong,
+		Use:               "apply <skill>... | --all [--yes] [--dry-run]",
+		Short:             applyShort,
+		Long:              applyLong,
+		ValidArgsFunction: r.completeCandidates(true),
 		Args: func(_ *cobra.Command, args []string) error {
 			switch {
 			case all && len(args) > 0:
@@ -208,7 +210,7 @@ func (r *runner) applyCmd() *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -355,11 +357,12 @@ func reportApply(out io.Writer, plan []domain.UpdateCandidate, results []updates
 func (r *runner) skipCmd() *cobra.Command {
 	var dryRun bool
 	c := &cobra.Command{
-		Use:   "skip <skill> [--dry-run]",
-		Short: skipShort,
-		Args:  exactArgs(1),
+		Use:               "skip <skill> [--dry-run]",
+		Short:             skipShort,
+		Args:              exactArgs(1),
+		ValidArgsFunction: r.completeCandidates(false),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}

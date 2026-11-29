@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 func TestTUIChecksQuestionEscapesKeyAndPreservesSpanish(t *testing.T) {

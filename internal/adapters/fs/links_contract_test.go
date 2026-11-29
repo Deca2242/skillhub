@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport/fakes"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 // linkWorld is the disk layout every LinkOps contract case starts from:

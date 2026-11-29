@@ -8,20 +8,21 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 func (r *runner) skillsShowCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
-		Use:   text.SkillShowUse,
-		Short: text.SkillShowShort,
-		Long:  text.SkillShowLong,
-		Args:  exactArgs(1),
+		Use:               text.SkillShowUse,
+		Short:             text.SkillShowShort,
+		Long:              text.SkillShowLong,
+		Args:              exactArgs(1),
+		ValidArgsFunction: r.completeSkills(true, true, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}

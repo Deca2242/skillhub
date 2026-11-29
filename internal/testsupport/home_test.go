@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"testing"
 
-	"skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
 func TestNewHomeBuildsAnIsolatedHome(t *testing.T) {

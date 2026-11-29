@@ -10,9 +10,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // The screens S13 gives the Skills treatment in UX2: Actualizaciones,
@@ -30,6 +30,24 @@ func updateState(c domain.UpdateCandidate) (text.Risk, string) {
 	return risk, risk.Word()
 }
 
+func (m *Model) updatesItems() []listItem {
+	items := make([]listItem, 0, len(m.candidates))
+	for _, c := range m.candidates {
+		risk, short := updateState(c)
+		items = append(items, listItem{icon: risk.Icon(), style: m.styles.risks[risk], name: text.SafeLine(targetName(c.Target)), short: short})
+	}
+	return items
+}
+
+func (m *Model) syncUpdatesScroll() {
+	if len(m.candidates) == 0 {
+		m.updatesTop = 0
+		return
+	}
+	rows := m.splitListRows("", max(20, m.width) >= wideLayout, m.updatePanel)
+	m.updatesTop = clampListTop(m.updatesTop, m.updatesList.Cursor(), len(m.candidates), rows)
+}
+
 func (m *Model) renderUpdates() string {
 	w := max(20, m.width)
 	unchecked := m.renderUncheckedUpdates(w)
@@ -43,13 +61,9 @@ func (m *Model) renderUpdates() string {
 		}
 		return msg + "\n\n" + unchecked
 	}
-	items := make([]listItem, 0, len(m.candidates))
-	for _, c := range m.candidates {
-		risk, short := updateState(c)
-		items = append(items, listItem{icon: risk.Icon(), style: m.styles.risks[risk], name: text.SafeLine(targetName(c.Target)), short: short})
-	}
+	items := m.updatesItems()
 	list := func(width, height int) []string {
-		return m.listLines(text.TUIUpdatesTitle(len(items)), items, m.updatesTable.Cursor(), &m.updatesTop, width, height)
+		return m.listLines(text.TUIUpdatesTitle(len(items)), items, m.updatesList.Cursor(), m.updatesTop, width, height)
 	}
 	out := m.split("", w >= wideLayout, list, m.updatePanel)
 	if unchecked == "" {
@@ -63,7 +77,7 @@ func (m *Model) renderUncheckedUpdates(width int) string {
 		return ""
 	}
 	lines := text.TUIUpdatesUnchecked(m.unchecked, m.app.Now())
-	wrap := wrapper(width)
+	wrap := m.wrapLines(width)
 	out := make([]string, 0, len(lines))
 	for _, line := range lines {
 		for _, wrapped := range wrap(line) {
@@ -82,7 +96,7 @@ func (m *Model) updatePanel(width int) []string {
 	if !ok {
 		return nil
 	}
-	wrap := wrapper(width)
+	wrap := m.wrapLines(width)
 	lines := []string{m.styles.title.Render(ansi.Truncate(text.SafeLine(targetName(c.Target)), width, "…"))}
 	lines = append(lines, wrap(text.TUIUpdateVersions(ShortSHA(c.FromSHA), ShortSHA(c.ToCommit)))...)
 	lines = append(lines, wrap(text.TUIRiskLine(c.Labels))...)
@@ -143,6 +157,15 @@ func (m *Model) renderApplyAll(boxW int) string {
 	return out + "\n" + m.styles.frame.Width(boxW).Render(strings.TrimRight(PresentApplyAllPlan(m.applyAllPlan), "\n"))
 }
 
+func (m *Model) syncHistoryScroll() {
+	if len(m.historyRows) == 0 {
+		m.historyTop = 0
+		return
+	}
+	rows := m.splitListRows("", false, m.historyPanel)
+	m.historyTop = clampListTop(m.historyTop, m.historyList.Cursor(), len(m.historyRows), rows)
+}
+
 func (m *Model) renderHistory() string {
 	if len(m.historyRows) == 0 {
 		return msgNoHistory
@@ -153,7 +176,7 @@ func (m *Model) renderHistory() string {
 		items = append(items, listItem{name: text.TUIHistoryLine(m.historyDid(i), text.TUIAgo(r.at, now), r.CanUndo)})
 	}
 	list := func(width, height int) []string {
-		return m.listLines(text.TUIHistoryTitle(len(items)), items, m.historyTable.Cursor(), &m.historyTop, width, height)
+		return m.listLines(text.TUIHistoryTitle(len(items)), items, m.historyList.Cursor(), m.historyTop, width, height)
 	}
 	// The lines are sentences: the list takes the whole width.
 	return m.split("", false, list, m.historyPanel)
@@ -170,12 +193,12 @@ func (m *Model) historyDid(i int) string {
 
 // historyPanel shows the selected line with its technical detail.
 func (m *Model) historyPanel(width int) []string {
-	i := m.historyTable.Cursor()
+	i := m.historyList.Cursor()
 	if i < 0 || i >= len(m.historyRows) {
 		return nil
 	}
 	r := m.historyRows[i]
-	wrap := wrapper(width)
+	wrap := m.wrapLines(width)
 	lines := wrap(m.styles.title.Render(m.historyDid(i)))
 	lines = append(lines, wrap(fmt.Sprintf("Cuándo: %s (%s)", r.At, text.TUIAgo(r.at, m.app.Now())))...)
 	lines = append(lines, wrap("Operación: "+text.SafeLine(r.Target))...)
@@ -201,7 +224,7 @@ func (m *Model) historyPanel(width int) []string {
 
 func (m *Model) historyKeys() string {
 	var keys []string
-	if i := m.historyTable.Cursor(); i >= 0 && i < len(m.historyRows) && m.historyRows[i].CanUndo {
+	if i := m.historyList.Cursor(); i >= 0 && i < len(m.historyRows) && m.historyRows[i].CanUndo {
 		keys = append(keys, text.TUIKeyUndo)
 	}
 	return strings.Join(append(keys, text.TUIKeyCheck, text.TUIKeyHelpQuit), " • ")
@@ -219,7 +242,8 @@ func (m *Model) renderSettings() string {
 		p2 = "> "
 	}
 	// The box's border and padding take 6 columns; each note is indented.
-	inner := max(10, max(20, m.width)-6)
+	boxW := m.boxWidth()
+	inner := boxW - m.styles.box.GetHorizontalFrameSize()
 	note := func(s string) string { return m.styles.muted.PaddingLeft(4).Width(inner).Render(s) + "\n" }
 	var b strings.Builder
 	fmt.Fprintf(&b, "%sIntervalo de revisión:  %s\n", p0, sv.CheckInterval)
@@ -232,14 +256,22 @@ func (m *Model) renderSettings() string {
 		sv.BackgroundState, sv.BackgroundInstalled, sv.BackgroundActive)
 	b.WriteString(note(text.TUISettingBackground))
 	fmt.Fprintf(&b, "  Comando: %s\n", sv.BackgroundCommand)
+	body := strings.TrimRight(b.String(), "\n")
 	if m.mode == modeEditInterval {
-		b.WriteString("\n" + m.intervalInput.View() + "\n(enter para guardar, esc para cancelar)")
+		editor := m.intervalInput.View() + "\n(enter para guardar, esc para cancelar)"
+		room := m.bodyHeight() - m.styles.box.GetVerticalFrameSize() - len(fitLines(editor, inner))
+		if bodyLines := fitLines(body+"\n", inner); len(bodyLines) > room {
+			// Other settings remain available when the interval editor closes.
+			body = fmt.Sprintf("> Intervalo de revisión:  %s\n", sv.CheckInterval) + note(text.TUISettingInterval)
+			body = strings.Join(limitLines(fitLines(body, inner), inner, room), "\n")
+		}
+		body += "\n\n" + editor
 	}
-	return m.styles.box.Width(max(20, m.width)).Render(strings.TrimRight(b.String(), "\n"))
+	return m.styles.box.Width(boxW).Render(body)
 }
 
 func (m *Model) settingsKeys() string {
-	return strings.Join([]string{text.TUIKeySettingsMove, text.TUIKeySettingsChange, text.TUIKeyCheck, text.TUIKeyHelpQuit}, " • ")
+	return strings.Join([]string{text.TUIKeySettingsMove, text.TUIKeySettingsChangeSpace, text.TUIKeyCheck, text.TUIKeyHelpQuit}, " • ")
 }
 
 // renderInstall shows the optional catalog or the current install step.
@@ -252,16 +284,10 @@ func (m *Model) renderInstall(boxW int) string {
 	case modeInstallPick:
 		return m.renderInstallPick(boxW)
 	case modeInstallReview:
-		// The plain summary comes before the files (S13).
-		rev := m.v2.revision
-		sum := text.TUIInstallSummary(rev.Prepared.Resolved.Key, rev.Repo, rev.Site)
-		head := step(2) + "\n" + m.styles.title.Render(sum.Question) + "\n" + strings.Join(sum.Lines, "\n") +
-			"\n" + text.TUIInstallRiskLine(rev.Prepared.Labels) + "\n" + text.TUIInstallBrings(rev.Prepared.Labels)
-		return m.styles.frame.Width(boxW).Render(head) + "\n" +
-			m.styles.box.Width(boxW).Render(m.v2.review.View()) + "\n" + m.styles.muted.Width(boxW).Render(text.TUIInstallReview)
+		head, help, _ := m.installReviewLayout(boxW)
+		return head + "\n" + m.styles.box.Width(boxW).Render(m.v2.review.View()) + "\n" + help
 	case modeInstallTargets:
-		return m.styles.box.Width(boxW).Render(step(3) + "\n\n" + text.TUIChecksInstall + "\n\n" +
-			m.checkLines(m.v2.checks))
+		return m.renderCheckBox(boxW, text.TUIInstallStep(3), "\n"+text.TUIChecksInstall, m.v2.checks)
 	}
 	if m.app.HasCatalog() {
 		return m.renderCatalog(boxW)
@@ -475,15 +501,32 @@ func healthRows(groups []*healthGroup) []healthRow {
 	return rows
 }
 
-// healthList groups the findings on screen with what the load told of each
-// skill: where its broken links are, and its name in the inventory.
-func (m *Model) healthList() (groups []*healthGroup, rows []healthRow, gentle int) {
+// computeHealthList groups the findings on screen with what the load told of
+// each skill: where its broken links are, and its name in the inventory.
+func (m *Model) computeHealthList() (groups []*healthGroup, rows []healthRow, gentle int) {
 	inventory := make(map[string]string, len(m.skills))
 	for _, s := range m.skills {
 		inventory[s.ID] = s.Name
 	}
 	groups, gentle = healthGroups(m.v2.findings, m.actions, inventory)
 	return groups, healthRows(groups), gentle
+}
+
+func (m *Model) healthList() (groups []*healthGroup, rows []healthRow, gentle int) {
+	if m.v2.healthCached {
+		return m.v2.healthGroups, m.v2.healthRows, m.v2.healthGentle
+	}
+	return m.computeHealthList()
+}
+
+func (m *Model) refreshHealth() {
+	groups, rows, gentle := m.computeHealthList()
+	m.v2.healthGroups = groups
+	m.v2.healthRows = rows
+	m.v2.healthGentle = gentle
+	m.v2.healthCached = true
+	m.syncHealth(groups, rows)
+	m.syncDoctorScroll()
 }
 
 // healthSel is the row of the Salud list the cursor is on, kept by its
@@ -568,29 +611,22 @@ func findingName(f app.Finding) string {
 	return f.ID
 }
 
-// renderDoctor is the Salud list: a line per group, the one the cursor is in
-// open with a row per finding, and the panel of the finding under the
-// cursor.
-func (m *Model) renderDoctor(boxW int) string {
-	if !m.v2.findingsLoaded {
-		return text.TUISearching
-	}
-	groups, rows, gentle := m.healthList()
-	var prefix string
+func (m *Model) doctorDisplayData() (prefix string, items []listItem, cursor, head, skillsCount, gentle int) {
+	groups, rows, gentleCount := m.healthList()
+	gentle = gentleCount
 	if gentle > 0 {
-		prefix = m.styles.muted.Width(boxW).Render(text.TUIGentleFolded(gentle)) + "\n"
+		prefix = m.styles.muted.Width(max(20, m.width)).Render(text.TUIGentleFolded(gentle)) + "\n"
 	}
 	if len(rows) == 0 {
-		return prefix + text.TUINoFindings
+		return prefix, nil, 0, 0, 0, gentle
 	}
-	prefix += m.styles.muted.Width(boxW).Render(text.TUIFindingsHint) + "\n"
+	prefix += m.styles.muted.Width(max(20, m.width)).Render(text.TUIFindingsHint) + "\n"
 	sel := m.v2.health.at(groups, rows)
 	open := rows[sel].group
-	var items []listItem
-	cursor, head, n, skills := 0, 0, 0, 0
+	n := 0
 	for i, g := range groups {
 		if g.skill != "" {
-			skills++
+			skillsCount++
 		}
 		mark := text.TUIHealthClosed
 		if i == open {
@@ -613,12 +649,44 @@ func (m *Model) renderDoctor(boxW int) string {
 			items = append(items, listItem{icon: "·", style: m.styles.muted, name: name, short: m.agentNames(m.findingAgents(f, g.skill))})
 		}
 	}
+	return prefix, items, cursor, head, skillsCount, gentle
+}
+
+func (m *Model) syncDoctorScroll() {
+	if !m.v2.findingsLoaded {
+		m.v2.doctorTop = 0
+		return
+	}
+	prefix, items, cursor, head, _, _ := m.doctorDisplayData()
+	if len(items) == 0 {
+		m.v2.doctorTop = 0
+		return
+	}
+	boxW := max(20, m.width)
+	rows := m.splitListRows(prefix, boxW >= wideLayout, m.doctorPanel)
+	top := min(m.v2.doctorTop, head)
+	m.v2.doctorTop = clampListTop(top, cursor, len(items), rows)
+}
+
+// renderDoctor is the Salud list: a line per group, the one the cursor is in
+// open with a row per finding, and the panel of the finding under the
+// cursor.
+func (m *Model) renderDoctor(boxW int) string {
+	if !m.v2.findingsLoaded {
+		return text.TUISearching
+	}
+	prefix, items, cursor, head, skills, gentle := m.doctorDisplayData()
+	if len(items) == 0 {
+		if gentle > 0 {
+			return prefix + text.TUINoFindings
+		}
+		return text.TUINoFindings
+	}
 	// Each finding is counted once, however many skills list it.
 	title := text.TUIHealthTitle(skills, len(m.v2.findings)-gentle)
+	top := min(m.v2.doctorTop, head)
 	list := func(width, height int) []string {
-		// The line of the open group stays in sight above its findings.
-		m.v2.doctorTop = min(m.v2.doctorTop, head)
-		return m.listLines(ansi.Truncate(title, width, "…"), items, cursor, &m.v2.doctorTop, width, height)
+		return m.listLines(ansi.Truncate(title, width, "…"), items, cursor, top, width, height)
 	}
 	return m.split(prefix, boxW >= wideLayout, list, m.doctorPanel)
 }
@@ -634,7 +702,7 @@ func (m *Model) doctorPanel(width int) []string {
 		return nil
 	}
 	g, f := groups[rows[i].group], rows[i].finding
-	wrap := wrapper(width)
+	wrap := m.wrapLines(width)
 	title := func(s string) string { return m.styles.title.Render(ansi.Truncate(s, width, "…")) }
 	var lines []string
 	if g.skill == "" {
@@ -690,33 +758,25 @@ func (m *Model) renderChoose(boxW int) string {
 	if skills := healthLines(groups, f, nil); len(skills) > 0 {
 		name = text.JoinNames(skills)
 	}
-	var b strings.Builder
-	b.WriteString(m.styles.title.Render(text.TUIRepairsQuestion) + "\n")
-	b.WriteString(text.TUIHealthFindings(f.Kind, 1) + "\n\n")
-	b.WriteString(name + "\n")
-	if m.mode != modeCanonical {
-		// The canonical choice lists the paths itself.
-		for _, p := range f.Paths {
-			fmt.Fprintf(&b, "  %s\n", text.SafeLine(m.tilde(p)))
-		}
-	}
-	b.WriteString("\n")
+	intro := text.TUIHealthFindings(f.Kind, 1) + "\n\n" + name
+	var items []string
 	if m.mode == modeCanonical {
-		b.WriteString(text.TUIChooseCanon + "\n")
-		shown := make([]string, 0, len(f.Paths))
+		intro += "\n\n" + text.TUIChooseCanon
 		for _, p := range f.Paths {
-			shown = append(shown, text.SafeLine(m.tilde(p)))
+			items = append(items, m.tilde(p))
 		}
-		b.WriteString(PresentChoices(shown, m.v2.cursor))
 	} else {
-		items := make([]string, 0, len(m.v2.offer.Repairs))
+		for _, p := range f.Paths {
+			intro += "\n  " + text.SafeLine(m.tilde(p))
+		}
 		for _, r := range m.v2.offer.Repairs {
 			items = append(items, text.TUIRepairPlain(r))
 		}
-		b.WriteString(PresentChoices(items, m.v2.cursor))
 	}
-	return m.styles.box.Width(boxW).Render(strings.TrimRight(b.String(), "\n")) + "\n" +
-		m.styles.muted.Width(boxW).Render(text.TUIHelpChoose)
+	rows := strings.Split(strings.TrimSuffix(PresentChoices(items, m.v2.cursor), "\n"), "\n")
+	help := m.styles.muted.Width(boxW).Render(text.TUIHelpChoose)
+	return m.renderChoiceBox(boxW, m.styles.title.Render(text.TUIRepairsQuestion), intro, "", rows,
+		m.v2.cursor, lipgloss.Height(help)) + "\n" + help
 }
 
 // tilde shows a path under the home as ~/...: shorter, and what the user
@@ -738,9 +798,7 @@ func (m *Model) problemLines(lines []string) []string {
 	return out
 }
 
-// wrapper wraps a text to width, as lines.
-func wrapper(width int) func(string) []string {
-	return func(s string) []string {
-		return strings.Split(lipgloss.NewStyle().Width(width).Render(s), "\n")
-	}
+// wrapLines wraps a text to width, reusing the prebuilt base style.
+func (m *Model) wrapLines(width int) func(string) []string {
+	return m.styles.wrapLines(width)
 }

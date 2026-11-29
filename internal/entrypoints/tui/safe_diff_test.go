@@ -7,9 +7,9 @@ import (
 
 	"github.com/charmbracelet/x/exp/teatest/v2"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/tui"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/tui"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // hostile is third-party text built to act on the terminal: \r returns to

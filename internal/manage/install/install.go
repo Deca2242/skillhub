@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"skillhub/internal/data"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/orderedjson"
-	"skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
 const (

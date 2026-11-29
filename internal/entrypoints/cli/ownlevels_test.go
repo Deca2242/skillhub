@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // undoLast undoes the last version 2 operation as a script does.

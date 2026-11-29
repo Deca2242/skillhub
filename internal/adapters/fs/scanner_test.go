@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestScannerListsEveryEntryKind(t *testing.T) {
@@ -85,5 +85,42 @@ func TestScannerRefusesForbiddenPaths(t *testing.T) {
 	}
 	if _, err := scanner.Scan(allowed); !errors.Is(err, paths.ErrForbidden) {
 		t.Errorf("Scan of a dir linking into a forbidden one = %v, want ErrForbidden", err)
+	}
+}
+
+func TestScannerSymlinkedDirResolvesEntriesAndEnforcesGuard(t *testing.T) {
+	base := t.TempDir()
+	realDir := filepath.Join(base, "real")
+	mustNoErr(t, "mkdir skill", os.MkdirAll(filepath.Join(realDir, "alpha"), 0o755))
+	mustNoErr(t, "write SKILL.md", os.WriteFile(filepath.Join(realDir, "alpha", "SKILL.md"), []byte("---\nname: alpha\n---\n"), 0o644))
+	mustNoErr(t, "write note", os.WriteFile(filepath.Join(realDir, "README.md"), []byte("hi"), 0o644))
+	mustNoErr(t, "symlink child", os.Symlink("alpha", filepath.Join(realDir, "alias")))
+
+	linkedDir := filepath.Join(base, "linked-skills")
+	mustNoErr(t, "symlink dir", os.Symlink(realDir, linkedDir))
+
+	resolvedReal, err := filepath.EvalSymlinks(realDir)
+	mustNoErr(t, "EvalSymlinks", err)
+
+	got, err := fsadapter.NewScanner(paths.NewGuard("")).Scan(linkedDir)
+	mustNoErr(t, "Scan", err)
+	want := []ports.DirEntry{
+		{Name: "README.md", Path: filepath.Join(linkedDir, "README.md"), Kind: ports.EntryFile, ResolvedPath: filepath.Join(resolvedReal, "README.md")},
+		{Name: "alias", Path: filepath.Join(linkedDir, "alias"), Kind: ports.EntrySymlink, ResolvedPath: filepath.Join(resolvedReal, "alpha"), HasSkillMD: true},
+		{Name: "alpha", Path: filepath.Join(linkedDir, "alpha"), Kind: ports.EntryDir, ResolvedPath: filepath.Join(resolvedReal, "alpha"), HasSkillMD: true},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("Scan returned %d entries, want %d: %+v", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("entry %d:\n got %+v\nwant %+v", i, got[i], want[i])
+		}
+	}
+
+	// Guard must still forbid a regular subdirectory inside an allowed parent.
+	restricted := fsadapter.NewScanner(paths.NewGuard(filepath.Join(resolvedReal, "alpha")))
+	if _, err := restricted.Scan(linkedDir); !errors.Is(err, paths.ErrForbidden) {
+		t.Errorf("Scan with forbidden child = %v, want ErrForbidden", err)
 	}
 }

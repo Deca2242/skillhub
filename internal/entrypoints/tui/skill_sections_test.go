@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
 )
 
 func TestTUISkillsSectionsOrderBoundarySearchAndFilters(t *testing.T) {

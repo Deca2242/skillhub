@@ -3,8 +3,8 @@ package updates_test
 import (
 	"testing"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 func TestLockEntryCheckable(t *testing.T) {

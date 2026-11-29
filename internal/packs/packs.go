@@ -13,6 +13,9 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 var (
@@ -28,26 +31,16 @@ var (
 	// ErrMemberNotFound reports removing a skill identity not in the pack.
 	ErrMemberNotFound = errors.New("skill is not a member of the pack")
 	// ErrCorruptSidecar reports a persisted packs sidecar that violates identity invariants.
-	ErrCorruptSidecar = errors.New("corrupt packs sidecar")
+	ErrCorruptSidecar = ports.ErrCorruptSidecar
 	// ErrUnsupportedSidecarVersion reports a packs sidecar with an unsupported version.
-	ErrUnsupportedSidecarVersion = errors.New("unsupported packs version")
+	ErrUnsupportedSidecarVersion = ports.ErrUnsupportedSidecarVersion
 )
 
 // Pack is a draft collection of exact skill identities.
-type Pack struct {
-	Name        string    `json:"name"`
-	Description string    `json:"description,omitempty"`
-	Members     []string  `json:"members"`
-	CreatedAt   time.Time `json:"created_at,omitempty"`
-	UpdatedAt   time.Time `json:"updated_at,omitempty"`
-}
+type Pack = domain.Pack
 
 // Store persists draft packs under the shared state lock.
-type Store interface {
-	Lock(ctx context.Context) (func() error, error)
-	LoadPacks() ([]Pack, error)
-	SavePacks(packs []Pack) error
-}
+type Store = ports.PackStore
 
 // Service manages draft packs over Store.
 type Service struct {
@@ -233,15 +226,11 @@ func validateName(name string) error {
 		return ErrInvalidPackName
 	}
 	for _, r := range name {
-		if unicode.IsControl(r) || r == '/' || r == '\\' || isBidiControl(r) {
+		if unicode.IsControl(r) || r == '/' || r == '\\' || unicode.Is(unicode.Bidi_Control, r) {
 			return ErrInvalidPackName
 		}
 	}
 	return nil
-}
-
-func isBidiControl(r rune) bool {
-	return (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069) || r == 0x200E || r == 0x200F
 }
 
 func clonePack(p Pack) Pack {

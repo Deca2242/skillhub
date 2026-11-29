@@ -8,11 +8,11 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/remove"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/remove"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // Removing an exact independent non-Git global skill in a configured harness

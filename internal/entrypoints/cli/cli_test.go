@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,11 +13,51 @@ import (
 	"testing"
 	"time"
 
-	"skillhub/internal/app"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/cli"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
+
+func TestVersionWritesToSetOut(t *testing.T) {
+	const version = "1.2.3 (abc0123, 2026-11-28T00:00:00Z)"
+	cases := []struct {
+		name   string
+		args   []string
+		stdout string
+		stderr string
+		code   int
+	}{
+		{"long flag", []string{"--version"}, "skillhub versión " + version + "\n", "", 0},
+		{"short flag", []string{"-v"}, "skillhub versión " + version + "\n", "", 0},
+		{"subcommand", []string{"scan", "--version"}, "", "skillhub: opción desconocida: --version; usa «skillhub scan --help»\n", 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := cli.Run(tc.args, cli.Env{
+				Stdout: &stdout, Stderr: &stderr, Version: version,
+				NewApp: func() (*app.App, error) {
+					t.Fatal("version lookup must not initialize the app")
+					return nil, nil
+				},
+			})
+			if code != tc.code || stdout.String() != tc.stdout || stderr.String() != tc.stderr {
+				t.Errorf("skillhub %v: stdout %q, stderr %q, exit %d; want %q, %q, %d", tc.args, stdout.String(), stderr.String(), code, tc.stdout, tc.stderr, tc.code)
+			}
+		})
+	}
+}
+
+func TestVersionHelpIsInSpanish(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := cli.Run([]string{"--help"}, cli.Env{Stdout: &stdout, Stderr: &stderr, Version: "dev"})
+	if code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), "-v, --version") ||
+		!strings.Contains(stdout.String(), "muestra la versión de skillhub") || strings.Contains(stdout.String(), "version for skillhub") {
+		t.Errorf("skillhub --help: stdout %q, stderr %q, exit %d; want localized version help", stdout.String(), stderr.String(), code)
+	}
+}
 
 func TestHelpIsInSpanish(t *testing.T) {
 	f := newFixture(t)

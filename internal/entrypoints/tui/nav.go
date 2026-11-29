@@ -1,17 +1,17 @@
 package tui
 
 import (
-	"context"
 	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // The navigation of UX3 (S13, L85): four tabs with counters that tab goes
@@ -43,6 +43,7 @@ func (m *Model) handleNavKey(k string) tea.Cmd {
 			return m.openDoctor()
 		}
 		m.screen = target
+		m.syncActiveScroll()
 	case "tab":
 		i := slices.Index(tabs, m.screen)
 		next := tabs[(i+1)%len(tabs)]
@@ -53,6 +54,18 @@ func (m *Model) handleNavKey(k string) tea.Cmd {
 			return m.openDoctor()
 		}
 		m.screen = next
+		m.syncActiveScroll()
+	case "shift+tab":
+		i := slices.Index(tabs, m.screen)
+		prev := tabs[(i-1+len(tabs))%len(tabs)]
+		if i < 0 {
+			prev = ScreenSkills
+		}
+		if prev == ScreenDoctor && m.loaded {
+			return m.openDoctor()
+		}
+		m.screen = prev
+		m.syncActiveScroll()
 	case "h", "c":
 		if slices.Contains(tabs, m.screen) {
 			m.back = m.screen
@@ -61,6 +74,7 @@ func (m *Model) handleNavKey(k string) tea.Cmd {
 		if k == "c" {
 			m.screen = ScreenSettings
 		}
+		m.syncActiveScroll()
 	case "z":
 		return m.undoLast()
 	}
@@ -90,9 +104,7 @@ func (m *Model) undoLast() tea.Cmd {
 	return nil
 }
 
-// renderHeader names the four tabs with their counters and, when the
-// terminal has room, the shortcuts; an open shortcut is named after them.
-func (m *Model) renderHeader() string {
+func (m *Model) headerLine() string {
 	var rendered []string
 	for _, t := range tabs {
 		label := text.TUITab(m.tabLabel(t))
@@ -108,11 +120,40 @@ func (m *Model) renderHeader() string {
 	case ScreenSettings:
 		rendered = append(rendered, m.styles.tabActive.Render(text.TUITitleSettings))
 	}
-	header := m.styles.header.Render(appTitle) + "  " + lipgloss.JoinHorizontal(lipgloss.Top, rendered...)
-	if more := header + "  " + m.styles.muted.Render(text.TUIHeaderShortcuts); lipgloss.Width(more) <= max(20, m.width) {
+	return m.styles.header.Render(appTitle) + "  " + lipgloss.JoinHorizontal(lipgloss.Top, rendered...)
+}
+
+func (m *Model) headerFitsCompactShortcuts() bool {
+	header := m.headerLine()
+	if lipgloss.Width(header+"  "+m.styles.muted.Render(text.TUIHeaderShortcuts)) <= m.boxWidth() {
+		return true
+	}
+	return lipgloss.Width(header+"  "+m.styles.muted.Render(text.TUIHeaderShortcutsCompact)) <= m.boxWidth()
+}
+
+// renderHeader names the four tabs with their counters and, when the
+// terminal has room, the shortcuts; an open shortcut is named after them.
+func (m *Model) renderHeader() string {
+	header := m.headerLine()
+	if more := header + "  " + m.styles.muted.Render(text.TUIHeaderShortcuts); lipgloss.Width(more) <= m.boxWidth() {
 		return more
 	}
-	return header
+	if compact := header + "  " + m.styles.muted.Render(text.TUIHeaderShortcutsCompact); lipgloss.Width(compact) <= m.boxWidth() {
+		return compact
+	}
+	if lipgloss.Width(header) <= m.boxWidth() {
+		return header
+	}
+	// On narrow terminals keep the active tab visible instead of showing
+	// only the first tabs.
+	active := text.TUITab(m.tabLabel(m.screen))
+	switch m.screen {
+	case ScreenHistory:
+		active = text.TUITitleHistory
+	case ScreenSettings:
+		active = text.TUITitleSettings
+	}
+	return ansi.Truncate(m.styles.header.Render(appTitle)+"  "+m.styles.tabActive.Render(active), m.boxWidth(), "…")
 }
 
 // tabLabel is a tab's label and its counter, -1 for none: Skills counts
@@ -192,21 +233,6 @@ func (m *Model) keeps(f text.SkillFilter, r SkillRow) bool {
 	return true
 }
 
-// filterRows keeps the rows of the state filter and of the agent filter.
-func (m *Model) filterRows(rows []SkillRow) []SkillRow {
-	out := rows[:0:0]
-	for _, r := range rows {
-		if !m.keeps(m.stateFilter, r) {
-			continue
-		}
-		if m.agentFilter != "" && !slices.Contains(m.seenBy(r), m.agentFilter) {
-			continue
-		}
-		out = append(out, r)
-	}
-	return out
-}
-
 // seenBy are the agents that see the row's skill: none for a disabled one.
 func (m *Model) seenBy(r SkillRow) []string {
 	if r.ParkedKey != "" || r.Project != nil {
@@ -247,8 +273,8 @@ func (m *Model) counts() text.SkillCounts {
 // nextFilter moves f to the next state filter.
 func (m *Model) nextFilter() {
 	m.stateFilter = m.stateFilter.Next()
-	m.refreshTables()
-	m.skillsTable.SetCursor(0)
+	m.skillsList.SetCursor(0)
+	m.refreshSkillsTable()
 }
 
 // agentDisplayName returns the human-readable name for a harness ID.
@@ -288,16 +314,12 @@ func (m *Model) filterAgentsData() (ids []string, undetected int) {
 			}
 		}
 	}
-	if m.app != nil {
-		if presence, err := m.app.DetectedAgents(context.Background()); err == nil {
-			for _, id := range presence.Detected {
-				if !slices.Contains(seen, id) {
-					seen = append(seen, id)
-				}
-			}
-			undetected = len(presence.Undetected)
+	for _, id := range m.detectedAgents.Detected {
+		if !slices.Contains(seen, id) {
+			seen = append(seen, id)
 		}
 	}
+	undetected = len(m.detectedAgents.Undetected)
 	slices.SortFunc(seen, func(a, b string) int {
 		return strings.Compare(m.agentDisplayName(a), m.agentDisplayName(b))
 	})
@@ -336,7 +358,7 @@ func (m *Model) handleAgentFilterKey(k string) (tea.Model, tea.Cmd) {
 		m.agentCursor = max(0, m.agentCursor-1)
 	case "down", "j":
 		m.agentCursor = min(len(agents)-1, m.agentCursor+1)
-	case "esc":
+	case "esc", "q":
 		m.compareFirst = ""
 		m.mode = modeNormal
 	case "m":
@@ -368,8 +390,8 @@ func (m *Model) handleAgentFilterKey(k string) (tea.Model, tea.Cmd) {
 		m.compareFirst = ""
 		m.agentFilter = agents[m.agentCursor]
 		m.mode = modeNormal
-		m.refreshTables()
-		m.skillsTable.SetCursor(0)
+		m.skillsList.SetCursor(0)
+		m.refreshSkillsTable()
 	}
 	return m, nil
 }
@@ -391,13 +413,11 @@ func (m *Model) renderAgentFilter(boxW int) string {
 		}
 		items = append(items, text.TUIAgentFilterItem(m.agentDisplayName(id), counts[id]))
 	}
-	body := m.styles.title.Render(text.TUIAgentFilterQuestion) + "\n" + text.TUIAgentFilterHint
+	intro := text.TUIAgentFilterHint
 	if m.compareFirst != "" {
-		body += "\n" + m.styles.selected.Render(text.TUICompareFirstMarked(m.agentDisplayName(m.compareFirst)))
+		intro += "\n" + m.styles.selected.Render(text.TUICompareFirstMarked(m.agentDisplayName(m.compareFirst)))
 	}
-	body += "\n\n" + strings.TrimRight(PresentChoices(items, cursor), "\n")
-	if note := text.TUIAgentFilterUndetected(undetected); note != "" {
-		body += "\n\n" + m.styles.muted.Render(note)
-	}
-	return m.styles.box.Width(boxW).Render(body)
+	rows := strings.Split(strings.TrimSuffix(PresentChoices(items, cursor), "\n"), "\n")
+	return m.renderChoiceBox(boxW, m.styles.title.Render(text.TUIAgentFilterQuestion), intro,
+		m.styles.muted.Render(text.TUIAgentFilterUndetected(undetected)), rows, cursor, 0)
 }

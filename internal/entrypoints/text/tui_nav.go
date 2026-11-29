@@ -3,9 +3,11 @@ package text
 import (
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
-	"skillhub/internal/app"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // The texts of UX3 (S13, L85): four tabs with counters, Historial and
@@ -21,6 +23,14 @@ const (
 	TUITabHealth  = "4 Salud"
 	// TUIHeaderShortcuts follows the tabs when the terminal has room.
 	TUIHeaderShortcuts = "h historial • c ajustes"
+	// TUIHeaderShortcutsCompact is shown when the full header shortcuts do not fit.
+	TUIHeaderShortcutsCompact = "h hist • c ajus"
+	// TUIKeySkillDocument announces the SKILL.md viewer in Skills.
+	TUIKeySkillDocument = "v ver SKILL.md"
+	// TUIKeySettingsChangeSpace announces both enter and space in Settings.
+	TUIKeySettingsChangeSpace = "enter/espacio cambiar"
+	// TUICancelled is shown when an in-flight operation is cancelled with esc.
+	TUICancelled = "Operación cancelada."
 	// TUITitleHistory and TUITitleSettings name the shortcut open in the
 	// header, after the tabs.
 	TUITitleHistory  = "Historial"
@@ -295,7 +305,11 @@ func upperFirst(s string) string {
 	if s == "" {
 		return s
 	}
-	return strings.ToUpper(s[:1]) + s[1:]
+	r, size := utf8.DecodeRuneInString(s)
+	if r == utf8.RuneError && size == 1 {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[size:]
 }
 
 // The panel that guides: the situation, then the recommended next step.

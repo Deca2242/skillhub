@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"slices"
 
-	"skillhub/internal/graph"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // Disable plans disabling the skill of key in every managed target

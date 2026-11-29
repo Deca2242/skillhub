@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // samplePlan sets every field of a plan, so every leaf can be changed.

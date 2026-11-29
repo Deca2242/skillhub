@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // UncheckedReason explains why an active skill was not or could not be
@@ -49,7 +49,10 @@ func (a *App) UncheckedSkills(ctx context.Context) ([]UncheckedSkill, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load state: %w", err)
 	}
+	return a.uncheckedFrom(skills, lock, st), nil
+}
 
+func (a *App) uncheckedFrom(skills []domain.Skill, lock domain.SkillsLock, st domain.PersistedState) []UncheckedSkill {
 	lockByID := make(map[string]domain.LockEntry, len(lock.Entries))
 	for _, e := range lock.Entries {
 		lockByID[domain.LockID(e.Name)] = e
@@ -64,7 +67,7 @@ func (a *App) UncheckedSkills(ctx context.Context) ([]UncheckedSkill, error) {
 			out = append(out, item)
 		}
 	}
-	return out, nil
+	return out
 }
 
 func classifyUnchecked(

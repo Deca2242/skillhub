@@ -9,9 +9,9 @@ import (
 
 	"github.com/charmbracelet/x/exp/teatest/v2"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/entrypoints/tui"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/tui"
 )
 
 func TestCompareTwoAgentsShowsThreeListsAndIndeterminateWithOracle(t *testing.T) {

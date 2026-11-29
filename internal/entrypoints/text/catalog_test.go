@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 func TestInstallsGroupsThousands(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
 func TestGuardCheckLexical(t *testing.T) {

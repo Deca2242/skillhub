@@ -9,11 +9,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // Screen identifies one of the TUI screens. Since UX3 four of them are
@@ -301,6 +301,14 @@ func PresentSkillDetailWithActivity(
 	}
 	fmt.Fprintf(&b, "%s\n", text.TUIPanelSkillhubState(skillhubState(s)))
 	fmt.Fprintf(&b, "%s\n", text.TUIPanelAvailable(detailAvailableIn(s)))
+	if len(activity) == 0 {
+		fmt.Fprintf(&b, "%s\n", text.TUIActivityNone)
+	} else {
+		fmt.Fprintf(&b, "%s\n", text.TUIActivityHeader)
+		for _, e := range activity {
+			fmt.Fprintf(&b, "%s\n", text.TUIActivityLine(e, now))
+		}
+	}
 	if len(sightings) > 0 {
 		fmt.Fprintf(&b, "%s\n", text.TUISkillDetailWhyHeader)
 		for _, sg := range sightings {
@@ -309,14 +317,6 @@ func PresentSkillDetailWithActivity(
 				name = agentName(sg.Harness)
 			}
 			fmt.Fprintf(&b, "  - %s: %s (%s)\n", text.SafeLine(name), text.SafeLine(text.TUISightingReason(string(sg.Kind))), text.SafeLine(sg.Entry))
-		}
-	}
-	if len(activity) == 0 {
-		fmt.Fprintf(&b, "%s\n", text.TUIActivityNone)
-	} else {
-		fmt.Fprintf(&b, "%s\n", text.TUIActivityHeader)
-		for _, e := range activity {
-			fmt.Fprintf(&b, "%s\n", text.TUIActivityLine(e, now))
 		}
 	}
 	fmt.Fprintf(&b, "Origen: %s\n", text.OriginKind(s.Origin.Kind))
@@ -830,51 +830,4 @@ func ExplainError(err error) string {
 	default:
 		return msgErrGeneric
 	}
-}
-
-// allocateColumns distributes totalWidth across columns, subtracting 2 chars
-// of horizontal cell padding per column so the rendered table never overflows.
-func allocateColumns(totalWidth int, mins, weights []int) []int {
-	const cellPadding = 2
-	n := len(mins)
-	avail := max(n, totalWidth-n*cellPadding)
-	widths := make([]int, n)
-	used := 0
-	for i := range n {
-		widths[i] = mins[i]
-		used += mins[i]
-	}
-	if used > avail {
-		// Scale down proportionally when terminal is narrower than sum of mins.
-		rem := avail
-		for i := range n {
-			if i == n-1 {
-				widths[i] = max(1, rem)
-				break
-			}
-			w := max(1, (mins[i]*avail)/used)
-			if w > rem-(n-1-i) {
-				w = max(1, rem-(n-1-i))
-			}
-			widths[i] = w
-			rem -= w
-		}
-		return widths
-	}
-	extra := avail - used
-	totalWeight := 0
-	for _, w := range weights {
-		totalWeight += w
-	}
-	if totalWeight == 0 || extra == 0 {
-		return widths
-	}
-	distributed := 0
-	for i := range n {
-		add := (extra * weights[i]) / totalWeight
-		widths[i] += add
-		distributed += add
-	}
-	widths[n-1] += extra - distributed
-	return widths
 }

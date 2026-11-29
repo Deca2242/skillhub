@@ -8,13 +8,13 @@ import (
 	"slices"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/inventory"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -509,6 +509,61 @@ func TestScanReportsFailures(t *testing.T) {
 			skills, err := inventory.Scan(context.Background(), d, nil)
 			if !errors.Is(err, tt.want) || skills != nil {
 				t.Errorf("Scan = %d skills, %v; want nil, %v", len(skills), err, tt.want)
+			}
+		})
+	}
+}
+
+func TestScanFrontmatterCRLFEdgeCases(t *testing.T) {
+	tests := []struct {
+		name     string
+		content  string
+		wantDesc string
+	}{
+		{
+			name:     "crlf header and crlf body",
+			content:  "---\r\nname: alpha\r\ndescription: Alpha CRLF\r\n---\r\nBody\r\nwith\r\ncrlf\r\n",
+			wantDesc: "Alpha CRLF",
+		},
+		{
+			name:     "lf header and crlf body",
+			content:  "---\nname: beta\ndescription: Beta mixed\n---\nBody\r\nline\r\n",
+			wantDesc: "Beta mixed",
+		},
+		{
+			name:     "crlf closing delimiter after lf lines",
+			content:  "---\nname: gamma\ndescription: Gamma\r\n---\nBody\n",
+			wantDesc: "Gamma",
+		},
+		{
+			name:     "double cr before lf does not open frontmatter",
+			content:  "---\r\r\nname: delta\ndescription: Nope\n---\n",
+			wantDesc: "",
+		},
+		{
+			name:     "unclosed frontmatter",
+			content:  "---\r\nname: epsilon\r\ndescription: Missing close\r\n",
+			wantDesc: "",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := testsupport.NewHome(t)
+			h.WriteFile(".agents/skills/demo/SKILL.md", tt.content)
+			guard := h.Paths().Guard()
+			skills, err := inventory.Scan(context.Background(), inventory.Deps{
+				Paths:  h.Paths(),
+				Agents: testAgents,
+				Dirs:   fsadapter.NewScanner(guard),
+				Files:  fsadapter.NewFileOps(guard),
+				Lock:   fakes.NewSkillsLockStore(),
+				Git:    fakes.NewGit(),
+			}, nil)
+			if err != nil {
+				t.Fatalf("Scan: %v", err)
+			}
+			if len(skills) != 1 || skills[0].Description != tt.wantDesc {
+				t.Errorf("Description = %q, want %q", skills[0].Description, tt.wantDesc)
 			}
 		})
 	}

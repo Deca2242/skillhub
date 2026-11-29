@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"skillhub/internal/packs"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/packs"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }

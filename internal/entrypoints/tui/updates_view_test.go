@@ -9,8 +9,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/teatest/v2"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 func setupCheckedNoUpdates(t *testing.T, advance time.Duration) *app.App {

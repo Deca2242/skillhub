@@ -22,7 +22,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // DefaultBaseURL is skills.sh itself. The composition root may replace it
@@ -32,16 +32,21 @@ const DefaultBaseURL = "https://skills.sh"
 // MaxLimit is the most results skills.sh returns for one search.
 const MaxLimit = 100
 
+// maxResponseBytes caps the response body accepted from skills.sh.
+const maxResponseBytes = 4 * 1024 * 1024
+
 // ErrInvalidBaseURL reports a base URL that is not a plain https origin.
 var ErrInvalidBaseURL = errors.New("invalid skills.sh base URL")
 
 // curlArgs bound the request: an error status fails, nothing but https is
 // spoken, a redirect fails (--max-redirs acts only with --location, so 0
 // turns any redirect into error 47 instead of taking its body), no
-// ~/.curlrc is read (-q, which must come first), and the whole call takes at most 15 s.
+// ~/.curlrc is read (-q, which must come first), the whole call takes at most 15 s,
+// the body is capped at maxResponseBytes, and glob expansion is off.
 var curlArgs = []string{
 	"-q", "--silent", "--show-error", "--fail", "--max-time", "15",
 	"--proto", "=https", "--location", "--max-redirs", "0",
+	"--max-filesize", strconv.Itoa(maxResponseBytes), "--globoff",
 }
 
 // Reason says why a search failed. The codes are stable: the facade maps
@@ -112,10 +117,13 @@ func New(runner ports.ProcessRunner, baseURL string) (*Client, error) {
 	if baseURL == "" {
 		baseURL = DefaultBaseURL
 	}
+	if strings.ContainsFunc(baseURL, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) ||
+		strings.ContainsAny(baseURL, `\{}[]`) {
+		return nil, fmt.Errorf("%w: %q", ErrInvalidBaseURL, baseURL)
+	}
 	u, err := url.Parse(baseURL)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil ||
-		u.RawQuery != "" || u.Fragment != "" || strings.HasSuffix(baseURL, "#") ||
-		strings.ContainsFunc(baseURL, unicode.IsControl) {
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.Hostname() == "" || u.User != nil ||
+		u.RawQuery != "" || u.Fragment != "" || strings.Contains(baseURL, "#") {
 		return nil, fmt.Errorf("%w: %q", ErrInvalidBaseURL, baseURL)
 	}
 	return &Client{runner: runner, base: strings.TrimRight(baseURL, "/")}, nil
@@ -139,6 +147,12 @@ func (c *Client) Search(ctx context.Context, query string, limit int) ([]ports.C
 	}
 	if res.ExitCode != 0 {
 		return nil, curlFailure(res)
+	}
+	if len(res.Stdout) > maxResponseBytes {
+		return nil, &Error{
+			Reason: ReasonBadResponse,
+			Err:    fmt.Errorf("response body is %d bytes, exceeding %d-byte limit", len(res.Stdout), maxResponseBytes),
+		}
 	}
 	skills, err := decode(res.Stdout)
 	if err != nil {
@@ -174,6 +188,9 @@ func curlFailure(res ports.Result) error {
 	case 47:
 		// A redirect, which --max-redirs 0 refuses.
 		e.Reason = ReasonHTTP
+	case 63:
+		// --max-filesize refused the declared size.
+		e.Reason = ReasonBadResponse
 	}
 	return e
 }

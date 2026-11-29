@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/adapters/skillslock"
-	"skillhub/internal/app"
-	"skillhub/internal/data"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport/fakes"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func newProjectTestApp(t *testing.T, mc *machine, projectDir string) *app.App {

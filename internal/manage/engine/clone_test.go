@@ -15,12 +15,12 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"skillhub/internal/adapters/fs"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 // cloneFixture creates a valid standalone Git clone under relRoot (e.g.

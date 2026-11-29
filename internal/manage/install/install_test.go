@@ -10,15 +10,15 @@ import (
 	"strings"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/adapters/skillslock"
-	"skillhub/internal/data"
-	"skillhub/internal/graph"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/treehash"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // tool is a skill whose frontmatter name is its store key.

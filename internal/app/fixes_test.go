@@ -6,10 +6,10 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/app"
-	"skillhub/internal/manage/repair"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/manage/repair"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 // A revision that is not applied is discarded: the staged copy and the

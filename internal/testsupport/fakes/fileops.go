@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // maxLinkHops bounds symlink resolution in the in-memory tree.
@@ -282,7 +282,7 @@ func (f *FileOps) childrenLocked(dir string) []string {
 			out = append(out, p)
 		}
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }
 

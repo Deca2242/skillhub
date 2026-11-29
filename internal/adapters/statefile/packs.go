@@ -7,7 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"skillhub/internal/packs"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 const (
@@ -18,11 +19,11 @@ const (
 // ErrUnsupportedPacksVersion reports a packs.json whose version is not 1.
 var ErrUnsupportedPacksVersion = errors.New("unsupported packs version")
 
-var _ packs.Store = (*Store)(nil)
+var _ ports.PackStore = (*Store)(nil)
 
 type packsFile struct {
-	Version int          `json:"version"`
-	Packs   []packs.Pack `json:"packs"`
+	Version int           `json:"version"`
+	Packs   []domain.Pack `json:"packs"`
 }
 
 func (s *Store) packsFilePath() string {
@@ -30,7 +31,7 @@ func (s *Store) packsFilePath() string {
 }
 
 // LoadPacks reads all draft packs from Skillhub's versioned packs.json sidecar.
-func (s *Store) LoadPacks() ([]packs.Pack, error) {
+func (s *Store) LoadPacks() ([]domain.Pack, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -39,13 +40,13 @@ func (s *Store) LoadPacks() ([]packs.Pack, error) {
 		return nil, err
 	}
 	if pf.Packs == nil {
-		return []packs.Pack{}, nil
+		return []domain.Pack{}, nil
 	}
 	return pf.Packs, nil
 }
 
 // SavePacks atomically writes all draft packs to Skillhub's versioned packs.json sidecar.
-func (s *Store) SavePacks(in []packs.Pack) error {
+func (s *Store) SavePacks(in []domain.Pack) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -60,7 +61,7 @@ func (s *Store) SavePacks(in []packs.Pack) error {
 		return err
 	}
 
-	normalized := make([]packs.Pack, len(in))
+	normalized := make([]domain.Pack, len(in))
 	for i, p := range in {
 		if p.Members == nil {
 			p.Members = []string{}
@@ -89,7 +90,7 @@ func (s *Store) readPacksFile() (packsFile, bool, error) {
 	}
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return packsFile{Version: packsVersion, Packs: []packs.Pack{}}, false, nil
+		return packsFile{Version: packsVersion, Packs: []domain.Pack{}}, false, nil
 	}
 	if err != nil {
 		return packsFile{}, false, fmt.Errorf("read packs: %w", err)
@@ -104,10 +105,10 @@ func (s *Store) readPacksFile() (packsFile, bool, error) {
 func decodePacksFile(raw []byte) (packsFile, error) {
 	var pf packsFile
 	if err := json.Unmarshal(raw, &pf); err != nil {
-		return packsFile{}, fmt.Errorf("%w: %w", packs.ErrCorruptSidecar, err)
+		return packsFile{}, fmt.Errorf("%w: %w", ports.ErrCorruptSidecar, err)
 	}
 	if pf.Version != packsVersion {
-		return packsFile{}, fmt.Errorf("%w: %w: %d", ErrUnsupportedPacksVersion, packs.ErrUnsupportedSidecarVersion, pf.Version)
+		return packsFile{}, fmt.Errorf("%w: %w: %d", ErrUnsupportedPacksVersion, ports.ErrUnsupportedSidecarVersion, pf.Version)
 	}
 	for i := range pf.Packs {
 		if pf.Packs[i].Members == nil {
@@ -120,24 +121,24 @@ func decodePacksFile(raw []byte) (packsFile, error) {
 	return pf, nil
 }
 
-func validatePacks(in []packs.Pack) error {
+func validatePacks(in []domain.Pack) error {
 	seenPacks := make(map[string]struct{}, len(in))
 	for _, p := range in {
 		if p.Name == "" {
-			return fmt.Errorf("%w: empty pack name", packs.ErrCorruptSidecar)
+			return fmt.Errorf("%w: empty pack name", ports.ErrCorruptSidecar)
 		}
 		if _, dup := seenPacks[p.Name]; dup {
-			return fmt.Errorf("%w: duplicate pack name %q", packs.ErrCorruptSidecar, p.Name)
+			return fmt.Errorf("%w: duplicate pack name %q", ports.ErrCorruptSidecar, p.Name)
 		}
 		seenPacks[p.Name] = struct{}{}
 
 		seenMembers := make(map[string]struct{}, len(p.Members))
 		for _, m := range p.Members {
 			if m == "" {
-				return fmt.Errorf("%w: empty member identity in pack %q", packs.ErrCorruptSidecar, p.Name)
+				return fmt.Errorf("%w: empty member identity in pack %q", ports.ErrCorruptSidecar, p.Name)
 			}
 			if _, dup := seenMembers[m]; dup {
-				return fmt.Errorf("%w: duplicate member %q in pack %q", packs.ErrCorruptSidecar, m, p.Name)
+				return fmt.Errorf("%w: duplicate member %q in pack %q", ports.ErrCorruptSidecar, m, p.Name)
 			}
 			seenMembers[m] = struct{}{}
 		}

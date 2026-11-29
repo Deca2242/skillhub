@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"skillhub/internal/app"
-	"skillhub/internal/background"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/testsupport/fakes"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/background"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 var ctx = context.Background()

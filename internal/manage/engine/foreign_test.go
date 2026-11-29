@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // foreignCase changes the object of one step of disablePlan into something

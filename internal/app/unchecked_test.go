@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"skillhub/internal/app"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 func TestUncheckedSkills(t *testing.T) {

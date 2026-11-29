@@ -10,10 +10,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
+
+const maxCloneWorkers = 6
 
 // excludedDirs are provider folders that are never listed, as home-relative
 // patterns (docs/design.md section 2). A scanned directory or entry at or
@@ -238,10 +241,8 @@ func (s *scan) collect() error {
 		}
 	}
 
-	for _, u := range s.units {
-		if err := s.classifyClone(u); err != nil {
-			return err
-		}
+	if err := s.classifyClones(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -264,30 +265,119 @@ func (s *scan) addToUnit(f folder) {
 	u.folders = append(u.folders, f)
 }
 
+type cloneClassification struct {
+	unit   *unit
+	taken  bool
+	skills []*building
+	err    error
+}
+
+func (s *scan) classifyClones() error {
+	var targets []*unit
+	for _, u := range s.units {
+		root := u.best()
+		if !root.broken() && root.entry.HasGit {
+			targets = append(targets, u)
+		}
+	}
+	if len(targets) == 0 {
+		return nil
+	}
+	if len(targets) == 1 {
+		res := s.classifyClone(s.ctx, targets[0])
+		if res.err != nil {
+			return res.err
+		}
+		if res.taken {
+			s.taken[res.unit] = true
+		}
+		s.skills = append(s.skills, res.skills...)
+		return nil
+	}
+
+	results := make([]cloneClassification, len(targets))
+	workCtx, cancel := context.WithCancel(s.ctx)
+	defer cancel()
+
+	workers := min(maxCloneWorkers, len(targets))
+	sem := make(chan struct{}, workers)
+	var wg sync.WaitGroup
+	for i, u := range targets {
+		if err := workCtx.Err(); err != nil {
+			results[i] = cloneClassification{unit: u, err: err}
+			continue
+		}
+		select {
+		case sem <- struct{}{}:
+		case <-workCtx.Done():
+			results[i] = cloneClassification{unit: u, err: workCtx.Err()}
+			continue
+		}
+		wg.Add(1)
+		go func(idx int, unitPtr *unit) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			if err := workCtx.Err(); err != nil {
+				results[idx] = cloneClassification{unit: unitPtr, err: err}
+				return
+			}
+			res := s.classifyClone(workCtx, unitPtr)
+			results[idx] = res
+			if res.err != nil {
+				cancel()
+			}
+		}(i, u)
+	}
+	wg.Wait()
+
+	var firstErr, firstNonCancel error
+	for _, res := range results {
+		if res.err == nil {
+			continue
+		}
+		if firstErr == nil {
+			firstErr = res.err
+		}
+		if !errors.Is(res.err, context.Canceled) && firstNonCancel == nil {
+			firstNonCancel = res.err
+		}
+	}
+	if firstNonCancel != nil && s.ctx.Err() == nil {
+		return firstNonCancel
+	}
+	if firstErr != nil {
+		return firstErr
+	}
+	for _, res := range results {
+		if res.taken {
+			s.taken[res.unit] = true
+		}
+		s.skills = append(s.skills, res.skills...)
+	}
+	return nil
+}
+
 // classifyClone turns a unit holding a .git directory into skills when its
 // origin is on GitHub. Any other repository is a plain folder, listed only
 // when it holds SKILL.md at its root.
-func (s *scan) classifyClone(u *unit) error {
+func (s *scan) classifyClone(ctx context.Context, u *unit) cloneClassification {
 	root := u.best()
 	if root.broken() || !root.entry.HasGit {
-		return nil
+		return cloneClassification{unit: u}
 	}
-	status, err := s.deps.Git.Describe(s.ctx, root.entry.ResolvedPath)
+	status, err := s.deps.Git.Describe(ctx, root.entry.ResolvedPath)
 	if err != nil {
-		return fmt.Errorf("describe the clone %s: %w", root.entry.Path, err)
+		return cloneClassification{unit: u, err: fmt.Errorf("describe the clone %s: %w", root.entry.Path, err)}
 	}
-	if !isGitHubRemote(status.Remote) {
-		if !root.entry.HasSkillMD {
-			s.taken[u] = true
-		}
-		return nil
+	if _, github := domain.GitHubRemoteRepo(status.Remote); !github {
+		return cloneClassification{unit: u, taken: !root.entry.HasSkillMD}
 	}
-	s.taken[u] = true
 	found, err := s.cloneSkillDirs(root.entry)
 	if err != nil {
-		return err
+		return cloneClassification{unit: u, taken: true, err: err}
 	}
-	localCommits := s.hasLocalCommits(root.entry.ResolvedPath, status)
+	localCommits := s.hasLocalCommits(ctx, root.entry.ResolvedPath, status)
+	skills := make([]*building, 0, len(found))
 	for _, e := range found {
 		b := &building{
 			id:   domain.GitID(s.homeRel(e.Path)),
@@ -311,9 +401,9 @@ func (s *scan) classifyClone(u *unit) error {
 			b.primary = &f
 			b.units = []*unit{{folders: []folder{f}}}
 		}
-		s.skills = append(s.skills, b)
+		skills = append(skills, b)
 	}
-	return nil
+	return cloneClassification{unit: u, taken: true, skills: skills}
 }
 
 // hasLocalCommits reports whether a clone's HEAD is not an ancestor of the
@@ -322,11 +412,11 @@ func (s *scan) classifyClone(u *unit) error {
 // fetches, so the tracking branch stands for upstream; when git cannot tell,
 // for instance because the tracking branch was never fetched, the clone is
 // not marked here and the check decides.
-func (s *scan) hasLocalCommits(root string, st ports.CloneStatus) bool {
+func (s *scan) hasLocalCommits(ctx context.Context, root string, st ports.CloneStatus) bool {
 	if st.Head == "" || st.Branch == "" || !strings.HasPrefix(st.Upstream, "origin/") {
 		return false
 	}
-	ok, err := s.deps.Git.IsAncestor(s.ctx, root, st.Head, st.Upstream)
+	ok, err := s.deps.Git.IsAncestor(ctx, root, st.Head, st.Upstream)
 	return err == nil && !ok
 }
 
@@ -362,30 +452,6 @@ func (s *scan) cloneSkillDirs(root ports.DirEntry) ([]ports.DirEntry, error) {
 		return nil, err
 	}
 	return found, nil
-}
-
-// isGitHubRemote reports whether a remote URL points at github.com, in URL
-// form (https://, ssh://, git://) or scp form (git@github.com:owner/repo).
-func isGitHubRemote(remote string) bool {
-	r := strings.TrimSpace(remote)
-	var host string
-	if _, rest, ok := strings.Cut(r, "://"); ok {
-		host, _, _ = strings.Cut(rest, "/")
-		if at := strings.LastIndex(host, "@"); at >= 0 {
-			host = host[at+1:]
-		}
-		host, _, _ = strings.Cut(host, ":")
-	} else {
-		before, _, ok := strings.Cut(r, ":")
-		if !ok || strings.Contains(before, "/") {
-			return false
-		}
-		host = before
-		if at := strings.LastIndex(host, "@"); at >= 0 {
-			host = host[at+1:]
-		}
-	}
-	return strings.EqualFold(host, "github.com")
 }
 
 // buildLockSkills makes one skill per lock entry. Its folder is the store

@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"skillhub/internal/data"
-	"skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/graph"
 )
 
 // validKey accepts a single folder name.

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/data"
 )
 
 // ParkedSkill is a disabled skill as the entry points list it, so the user

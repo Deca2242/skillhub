@@ -12,11 +12,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // sourceTypeWellKnown is the sourceType of a lock entry whose skill comes
@@ -110,15 +111,37 @@ type checkGroup struct {
 
 func (g checkGroup) key() string { return g.repo + "@" + g.ref }
 
-// checkRun is the state of one Check.
+const maxCheckWorkers = 6
+
+// checkAction is the pure Phase 2 result for one target before merging under
+// the state lock.
+type checkAction struct {
+	check        TargetCheck
+	supersede    bool
+	newCandidate *domain.UpdateCandidate
+}
+
+type groupOutcome struct {
+	actions []checkAction
+	headKey string
+	head    headRecord
+	hasHead bool
+}
+
+type cloneTask struct {
+	target string
+	clone  Clone
+}
+
+// checkRun is the state of one Check during the lock-free network phase.
 type checkRun struct {
-	s       *Service
-	ctx     context.Context
-	now     time.Time
-	st      *domain.PersistedState
-	heads   headsCache
-	results map[string]TargetCheck
-	created []string
+	s        *Service
+	now      time.Time
+	snapshot domain.PersistedState
+	heads    headsCache
+
+	idMu    sync.Mutex
+	usedIDs map[string]bool
 }
 
 // LockEntryCheckable reports whether a lock entry's source can be checked for
@@ -143,47 +166,30 @@ func CloneCheckable(remote string) bool {
 // changes a skills folder, a clone or the lock, and never recovers an
 // interrupted operation.
 func (s *Service) Check(ctx context.Context) (CheckReport, error) {
-	release, err := s.d.State.Lock(ctx)
+	st, op, hasOp, lock, heads, err := s.beginCheck(ctx)
 	if err != nil {
-		return CheckReport{}, fmt.Errorf("take the state lock: %w", err)
-	}
-	defer release() //nolint:errcheck // releasing an advisory lock; the process exit releases it too.
-
-	if err := s.GuardV2Operation(); err != nil {
 		return CheckReport{}, err
-	}
-	st, err := s.d.State.Load()
-	if err != nil {
-		return CheckReport{}, fmt.Errorf("load state: %w", err)
-	}
-	op, hasOp, err := s.d.State.Operation()
-	if err != nil {
-		return CheckReport{}, fmt.Errorf("read the operation in progress: %w", err)
-	}
-	lock, err := s.d.Lock.Read()
-	if err != nil {
-		return CheckReport{}, fmt.Errorf("read the skills lock: %w", err)
 	}
 	clones, err := s.listClones(ctx)
 	if err != nil {
 		return CheckReport{}, err
 	}
 
-	run := &checkRun{s: s, ctx: ctx, now: s.d.Clock.Now(), st: &st, heads: s.loadHeads(), results: map[string]TargetCheck{}}
+	preResults := make(map[string]TargetCheck)
 	var groups []*checkGroup
 	for _, e := range lock.Entries {
 		tgt := domain.LockID(e.Name)
 		if hasOp && op.Target == tgt {
-			run.results[tgt] = TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: ErrInterrupted}
+			preResults[tgt] = TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: ErrInterrupted}
 			continue
 		}
 		if ok, web := LockEntryCheckable(e); !ok {
-			run.results[tgt] = TargetCheck{Target: tgt, Outcome: CheckNotChecked, WebSource: web}
+			preResults[tgt] = TargetCheck{Target: tgt, Outcome: CheckNotChecked, WebSource: web}
 			continue
 		}
 		folder, err := s.storeFolder(e.Name)
 		if err != nil {
-			run.results[tgt] = TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: err}
+			preResults[tgt] = TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: err}
 			continue
 		}
 		i := slices.IndexFunc(groups, func(g *checkGroup) bool { return g.repo == e.Source && g.ref == e.Ref })
@@ -193,60 +199,282 @@ func (s *Service) Check(ctx context.Context) (CheckReport, error) {
 		}
 		groups[i].items = append(groups[i].items, checkItem{entry: e, folder: folder})
 	}
-	for _, g := range groups {
-		run.checkGroup(g)
-	}
 
-	report := CheckReport{Targets: []TargetCheck{}}
-	for _, e := range lock.Entries {
-		report.Targets = append(report.Targets, run.results[domain.LockID(e.Name)])
-	}
-	for _, cl := range clones {
+	preCloneResults := make([]*TargetCheck, len(clones))
+	cloneTaskIdx := make([]int, len(clones))
+	var cloneTasks []cloneTask
+	for i, cl := range clones {
+		cloneTaskIdx[i] = -1
 		tgt, err := s.cloneTarget(cl.Root)
 		switch {
 		case err != nil:
-			report.Targets = append(report.Targets, TargetCheck{Target: domain.GitID(filepath.ToSlash(cl.Root)), Outcome: CheckNotChecked, Err: err})
+			tc := TargetCheck{Target: domain.GitID(filepath.ToSlash(cl.Root)), Outcome: CheckNotChecked, Err: err}
+			preCloneResults[i] = &tc
 		case hasOp && op.Target == tgt:
-			report.Targets = append(report.Targets, TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: ErrInterrupted})
+			tc := TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: ErrInterrupted}
+			preCloneResults[i] = &tc
 		default:
-			report.Targets = append(report.Targets, run.checkClone(tgt, cl))
+			cloneTaskIdx[i] = len(cloneTasks)
+			cloneTasks = append(cloneTasks, cloneTask{target: tgt, clone: cl})
 		}
 	}
-	report.NewCandidates = run.created
-	st.Results = recordResults(st.Results, report.Targets, run.now)
-	st.Checks.LastRun = run.now
+
+	usedIDs := make(map[string]bool, len(st.Candidates))
+	for _, c := range st.Candidates {
+		usedIDs[c.ID] = true
+	}
+	run := &checkRun{
+		s:        s,
+		now:      s.d.Clock.Now(),
+		snapshot: st,
+		heads:    heads,
+		usedIDs:  usedIDs,
+	}
+
+	groupResults := make([]groupOutcome, len(groups))
+	cloneResults := make([]checkAction, len(cloneTasks))
+	totalTasks := len(groups) + len(cloneTasks)
+	if totalTasks == 1 {
+		if len(groups) == 1 {
+			groupResults[0] = run.checkGroup(ctx, groups[0])
+		} else {
+			cloneResults[0] = run.checkClone(ctx, cloneTasks[0].target, cloneTasks[0].clone)
+		}
+	} else if totalTasks > 1 {
+		workers := min(maxCheckWorkers, totalTasks)
+		sem := make(chan struct{}, workers)
+		var wg sync.WaitGroup
+		for gi, g := range groups {
+			if err := ctx.Err(); err != nil {
+				groupResults[gi] = failedGroupOutcome(g, err)
+				continue
+			}
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				groupResults[gi] = failedGroupOutcome(g, ctx.Err())
+				continue
+			}
+			wg.Add(1)
+			go func(idx int, grp *checkGroup) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				if err := ctx.Err(); err != nil {
+					groupResults[idx] = failedGroupOutcome(grp, err)
+					return
+				}
+				groupResults[idx] = run.checkGroup(ctx, grp)
+			}(gi, g)
+		}
+		for ci, ct := range cloneTasks {
+			if err := ctx.Err(); err != nil {
+				cloneResults[ci] = checkAction{check: TargetCheck{Target: ct.target, Outcome: CheckFailed, Err: err}}
+				continue
+			}
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				cloneResults[ci] = checkAction{check: TargetCheck{Target: ct.target, Outcome: CheckFailed, Err: ctx.Err()}}
+				continue
+			}
+			wg.Add(1)
+			go func(idx int, task cloneTask) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				if err := ctx.Err(); err != nil {
+					cloneResults[idx] = checkAction{check: TargetCheck{Target: task.target, Outcome: CheckFailed, Err: err}}
+					return
+				}
+				cloneResults[idx] = run.checkClone(ctx, task.target, task.clone)
+			}(ci, ct)
+		}
+		wg.Wait()
+	}
+
+	return s.finishCheck(ctx, run.now, lock.Entries, clones, preResults, preCloneResults, cloneTaskIdx, groupResults, cloneResults)
+}
+
+func (s *Service) beginCheck(ctx context.Context) (domain.PersistedState, domain.Operation, bool, domain.SkillsLock, headsCache, error) {
+	release, err := s.d.State.Lock(ctx)
+	if err != nil {
+		return domain.PersistedState{}, domain.Operation{}, false, domain.SkillsLock{}, nil, fmt.Errorf("take the state lock: %w", err)
+	}
+	defer release() //nolint:errcheck // releasing an advisory lock; the process exit releases it too.
+
+	if err := s.GuardV2Operation(); err != nil {
+		return domain.PersistedState{}, domain.Operation{}, false, domain.SkillsLock{}, nil, err
+	}
+	st, err := s.d.State.Load()
+	if err != nil {
+		return domain.PersistedState{}, domain.Operation{}, false, domain.SkillsLock{}, nil, fmt.Errorf("load state: %w", err)
+	}
+	op, hasOp, err := s.d.State.Operation()
+	if err != nil {
+		return domain.PersistedState{}, domain.Operation{}, false, domain.SkillsLock{}, nil, fmt.Errorf("read the operation in progress: %w", err)
+	}
+	lock, err := s.d.Lock.Read()
+	if err != nil {
+		return domain.PersistedState{}, domain.Operation{}, false, domain.SkillsLock{}, nil, fmt.Errorf("read the skills lock: %w", err)
+	}
+	return st, op, hasOp, lock, s.loadHeads(), nil
+}
+
+func (s *Service) finishCheck(
+	ctx context.Context,
+	now time.Time,
+	lockEntries []domain.LockEntry,
+	clones []Clone,
+	preResults map[string]TargetCheck,
+	preCloneResults []*TargetCheck,
+	cloneTaskIdx []int,
+	groupResults []groupOutcome,
+	cloneResults []checkAction,
+) (CheckReport, error) {
+	discardNew := func() {
+		for _, gr := range groupResults {
+			for _, act := range gr.actions {
+				if act.newCandidate != nil {
+					s.discardStaging(*act.newCandidate)
+				}
+			}
+		}
+		for _, act := range cloneResults {
+			if act.newCandidate != nil {
+				s.discardStaging(*act.newCandidate)
+			}
+		}
+	}
+
+	if err := ctx.Err(); err != nil {
+		discardNew()
+		return CheckReport{}, err
+	}
+
+	release, err := s.d.State.Lock(ctx)
+	if err != nil {
+		discardNew()
+		return CheckReport{}, fmt.Errorf("take the state lock: %w", err)
+	}
+	defer release() //nolint:errcheck // releasing an advisory lock; the process exit releases it too.
+
+	if err := s.GuardV2Operation(); err != nil {
+		discardNew()
+		return CheckReport{}, err
+	}
+	st, err := s.d.State.Load()
+	if err != nil {
+		discardNew()
+		return CheckReport{}, fmt.Errorf("load state: %w", err)
+	}
+	if st.Checks.LastRun.After(now) {
+		discardNew()
+		return CheckReport{}, nil
+	}
+	op, hasOp, err := s.d.State.Operation()
+	if err != nil {
+		discardNew()
+		return CheckReport{}, fmt.Errorf("read the operation in progress: %w", err)
+	}
+
+	report := CheckReport{Targets: []TargetCheck{}}
+	applyAction := func(act *checkAction) {
+		tgt := act.check.Target
+		if hasOp && op.Target == tgt {
+			if act.newCandidate != nil {
+				s.discardStaging(*act.newCandidate)
+				act.newCandidate = nil
+			}
+			act.check = TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: ErrInterrupted}
+			return
+		}
+		if act.newCandidate != nil {
+			if slices.ContainsFunc(st.Skips, func(sk domain.Skip) bool { return sk.Target == tgt && sk.ToSHA == act.newCandidate.ToSHA }) {
+				s.discardStaging(*act.newCandidate)
+				act.newCandidate = nil
+				s.supersedeCandidates(&st, tgt)
+				act.check = TargetCheck{Target: tgt, Outcome: CheckSkipped}
+				return
+			}
+			s.supersedeCandidates(&st, tgt)
+			st.Candidates = append(st.Candidates, *act.newCandidate)
+			report.NewCandidates = append(report.NewCandidates, act.newCandidate.ID)
+			return
+		}
+		if act.supersede {
+			s.supersedeCandidates(&st, tgt)
+		}
+	}
+
+	lockResults := make(map[string]TargetCheck, len(lockEntries))
+	for gi := range groupResults {
+		for ai := range groupResults[gi].actions {
+			act := &groupResults[gi].actions[ai]
+			applyAction(act)
+			lockResults[act.check.Target] = act.check
+		}
+	}
+	for ci := range cloneResults {
+		applyAction(&cloneResults[ci])
+	}
+
+	for _, e := range lockEntries {
+		tgt := domain.LockID(e.Name)
+		if tc, ok := preResults[tgt]; ok {
+			report.Targets = append(report.Targets, tc)
+			continue
+		}
+		report.Targets = append(report.Targets, lockResults[tgt])
+	}
+	for i := range clones {
+		if preCloneResults[i] != nil {
+			report.Targets = append(report.Targets, *preCloneResults[i])
+			continue
+		}
+		report.Targets = append(report.Targets, cloneResults[cloneTaskIdx[i]].check)
+	}
+
+	st.Results = recordResults(st.Results, report.Targets, now)
+	st.Checks.LastRun = now
 	st.Checks.LastFailed = report.Failed()
 	if !st.Checks.LastFailed {
-		st.Checks.LastSuccess = run.now
+		st.Checks.LastSuccess = now
 	}
 	if err := s.d.State.Save(st); err != nil {
+		discardNew()
 		return CheckReport{}, fmt.Errorf("save state: %w", err)
 	}
-	s.saveHeads(run.heads)
+
+	heads := s.loadHeads()
+	for _, gr := range groupResults {
+		if gr.hasHead {
+			heads[gr.headKey] = gr.head
+		}
+	}
+	s.saveHeads(heads)
 	return report, nil
 }
 
-// checkGroup resolves the head of one repository and checks its entries.
-func (r *checkRun) checkGroup(g *checkGroup) {
-	fail := func(err error) {
-		for _, it := range g.items {
-			tgt := domain.LockID(it.entry.Name)
-			r.results[tgt] = TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}
-		}
+func failedGroupOutcome(g *checkGroup, err error) groupOutcome {
+	actions := make([]checkAction, len(g.items))
+	for i, it := range g.items {
+		actions[i] = checkAction{check: TargetCheck{Target: domain.LockID(it.entry.Name), Outcome: CheckFailed, Err: err}}
 	}
+	return groupOutcome{actions: actions}
+}
+
+// checkGroup resolves the head of one repository and checks its entries.
+func (r *checkRun) checkGroup(ctx context.Context, g *checkGroup) groupOutcome {
 	gh := r.s.d.GitHub
 	branch := g.ref
 	if branch == "" {
 		var err error
-		if branch, err = gh.DefaultBranch(r.ctx, g.repo); err != nil {
-			fail(fmt.Errorf("default branch of %s: %w", g.repo, err))
-			return
+		if branch, err = gh.DefaultBranch(ctx, g.repo); err != nil {
+			return failedGroupOutcome(g, fmt.Errorf("default branch of %s: %w", g.repo, err))
 		}
 	}
-	commit, err := gh.ResolveCommit(r.ctx, g.repo, branch)
+	commit, err := gh.ResolveCommit(ctx, g.repo, branch)
 	if err != nil {
-		fail(fmt.Errorf("resolve %s@%s: %w", g.repo, branch, err))
-		return
+		return failedGroupOutcome(g, fmt.Errorf("resolve %s@%s: %w", g.repo, branch, err))
 	}
 
 	// The tree is fetched only when the head moved since the last check or
@@ -254,7 +482,7 @@ func (r *checkRun) checkGroup(g *checkGroup) {
 	var root *treehash.Tree
 	getRoot := func() (treehash.Tree, error) {
 		if root == nil {
-			tree, err := gh.Tree(r.ctx, g.repo, commit, "")
+			tree, err := gh.Tree(ctx, g.repo, commit, "")
 			if err != nil {
 				return treehash.Tree{}, fmt.Errorf("tree of %s@%s: %w", g.repo, commit, err)
 			}
@@ -265,7 +493,8 @@ func (r *checkRun) checkGroup(g *checkGroup) {
 	recorded := r.heads[g.key()]
 	next := headRecord{Commit: commit, Trees: map[string]string{}}
 	complete := true
-	for _, it := range g.items {
+	actions := make([]checkAction, len(g.items))
+	for i, it := range g.items {
 		tgt := domain.LockID(it.entry.Name)
 		dir := skillDir(it.entry.SkillPath)
 		upstream, ok := "", false
@@ -275,7 +504,7 @@ func (r *checkRun) checkGroup(g *checkGroup) {
 		if !ok {
 			tree, err := getRoot()
 			if err != nil {
-				r.results[tgt] = TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}
+				actions[i] = checkAction{check: TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}}
 				complete = false
 				continue
 			}
@@ -285,46 +514,48 @@ func (r *checkRun) checkGroup(g *checkGroup) {
 		if upstream == "" {
 			// The folder is gone upstream: nothing can be updated, and
 			// failing here would fail every later check too (L27).
-			r.results[tgt] = TargetCheck{Target: tgt, Outcome: CheckUpToDate, RemovedUpstream: true}
+			actions[i] = checkAction{check: TargetCheck{Target: tgt, Outcome: CheckUpToDate, RemovedUpstream: true}}
 			continue
 		}
-		r.results[tgt] = r.evaluate(it, g.repo, commit, dir, upstream, getRoot)
+		actions[i] = r.evaluate(ctx, it, g.repo, commit, dir, upstream, getRoot)
 	}
+	out := groupOutcome{actions: actions}
 	if complete {
-		r.heads[g.key()] = next
+		out.headKey = g.key()
+		out.head = next
+		out.hasHead = true
 	}
+	return out
 }
 
 // evaluate compares one entry with upstream and stages a candidate when
 // needed.
-func (r *checkRun) evaluate(it checkItem, repo, commit, dir, upstream string, getRoot func() (treehash.Tree, error)) TargetCheck {
+func (r *checkRun) evaluate(ctx context.Context, it checkItem, repo, commit, dir, upstream string, getRoot func() (treehash.Tree, error)) checkAction {
 	e := it.entry
 	tgt := domain.LockID(e.Name)
 	if upstream == e.SkillFolderHash {
-		r.supersede(tgt)
-		return TargetCheck{Target: tgt, Outcome: CheckUpToDate}
+		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckUpToDate}, supersede: true}
 	}
-	if slices.ContainsFunc(r.st.Skips, func(sk domain.Skip) bool { return sk.Target == tgt && sk.ToSHA == upstream }) {
-		r.supersede(tgt)
-		return TargetCheck{Target: tgt, Outcome: CheckSkipped}
+	if slices.ContainsFunc(r.snapshot.Skips, func(sk domain.Skip) bool { return sk.Target == tgt && sk.ToSHA == upstream }) {
+		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckSkipped}, supersede: true}
 	}
 	installed, err := r.s.d.HashDir(it.folder)
 	if err != nil {
-		return TargetCheck{Target: tgt, Outcome: CheckFailed, Err: fmt.Errorf("hash the installed folder: %w", err)}
+		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckFailed, Err: fmt.Errorf("hash the installed folder: %w", err)}}
 	}
-	for _, c := range r.st.Candidates {
+	for _, c := range r.snapshot.Candidates {
 		if c.Target != tgt || !isOpen(c) || c.ToSHA != upstream || c.FromSHA != e.SkillFolderHash ||
 			c.InstalledSHAAtStage != installed.SHA {
 			continue
 		}
 		if c.State == domain.CandidateBlocked {
-			return TargetCheck{Target: tgt, Outcome: CheckBlocked, CandidateID: c.ID}
+			return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckBlocked, CandidateID: c.ID}}
 		}
 		if meta, err := r.s.stagedMeta(c); err != nil || meta.Ref != e.Ref {
 			continue
 		}
 		if staged, err := r.s.d.HashDir(c.StagedPath); err == nil && staged.SHA == c.ToSHA {
-			return TargetCheck{Target: tgt, Outcome: CheckUpdateAvailable, CandidateID: c.ID}
+			return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckUpdateAvailable, CandidateID: c.ID}}
 		}
 	}
 
@@ -332,7 +563,7 @@ func (r *checkRun) evaluate(it checkItem, repo, commit, dir, upstream string, ge
 	// so a check that fails here keeps it pending.
 	root, err := getRoot()
 	if err != nil {
-		return TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}
+		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}}
 	}
 	c := domain.UpdateCandidate{
 		ID:                  r.newCandidateID(tgt, upstream, installed.SHA),
@@ -345,35 +576,33 @@ func (r *checkRun) evaluate(it checkItem, repo, commit, dir, upstream string, ge
 		FirstSeenAt:         r.now,
 		State:               domain.CandidatePending,
 	}
-	st := stager{s: r.s, ctx: r.ctx, repo: repo, folder: it.folder, installed: installed}
+	st := stager{s: r.s, ctx: ctx, repo: repo, folder: it.folder, installed: installed}
 	if err := st.stage(&c, subtree(root, dir)); err != nil {
-		return TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}
+		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}}
 	}
 	if c.State == domain.CandidatePending {
 		if err := r.s.saveStagedMeta(c, stagedMeta{Ref: e.Ref}); err != nil {
 			r.s.discardStaging(c)
-			return TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}
+			return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}}
 		}
 	}
-	r.supersede(tgt)
-	r.st.Candidates = append(r.st.Candidates, c)
-	r.created = append(r.created, c.ID)
+	tc := TargetCheck{Target: tgt, Outcome: CheckUpdateAvailable, CandidateID: c.ID}
 	if c.State == domain.CandidateBlocked {
-		return TargetCheck{Target: tgt, Outcome: CheckBlocked, CandidateID: c.ID}
+		tc.Outcome = CheckBlocked
 	}
-	return TargetCheck{Target: tgt, Outcome: CheckUpdateAvailable, CandidateID: c.ID}
+	return checkAction{check: tc, supersede: true, newCandidate: &c}
 }
 
-// supersede marks every open candidate of tgt as superseded
-// and removes its staging.
-func (r *checkRun) supersede(tgt string) {
-	for i := range r.st.Candidates {
-		c := &r.st.Candidates[i]
+// supersedeCandidates marks every open candidate of tgt as superseded and
+// removes its staging. Must be called under the state lock.
+func (s *Service) supersedeCandidates(st *domain.PersistedState, tgt string) {
+	for i := range st.Candidates {
+		c := &st.Candidates[i]
 		if c.Target != tgt || !isOpen(*c) {
 			continue
 		}
 		c.State = domain.CandidateSuperseded
-		r.s.discardStaging(*c)
+		s.discardStaging(*c)
 	}
 }
 
@@ -436,10 +665,13 @@ func (s *Service) stagedMeta(c domain.UpdateCandidate) (stagedMeta, error) {
 
 // newCandidateID returns an id no candidate in the state has.
 func (r *checkRun) newCandidateID(tgt, toSHA, installedSHA string) string {
+	r.idMu.Lock()
+	defer r.idMu.Unlock()
 	for n := 0; ; n++ {
 		sum := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%d", tgt, toSHA, installedSHA, r.now.Format(time.RFC3339Nano), n))
 		id := hex.EncodeToString(sum[:8])
-		if !slices.ContainsFunc(r.st.Candidates, func(c domain.UpdateCandidate) bool { return c.ID == id }) {
+		if !r.usedIDs[id] {
+			r.usedIDs[id] = true
 			return id
 		}
 	}

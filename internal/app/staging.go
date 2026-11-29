@@ -4,9 +4,22 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 )
+
+var stagingLocks sync.Map // map[string]*sync.Mutex keyed by cleaned InstallStagingDir
+
+func (a *App) stagingMu() *sync.Mutex {
+	key := filepath.Clean(a.d.Paths.InstallStagingDir())
+	if mu, ok := stagingLocks.Load(key); ok {
+		return mu.(*sync.Mutex)
+	}
+	actual, _ := stagingLocks.LoadOrStore(key, &sync.Mutex{})
+	return actual.(*sync.Mutex)
+}
 
 // The install staging (Paths.InstallStagingDir) holds the copies
 // ResolveInstall prepares for review. A copy that is not applied is
@@ -28,6 +41,9 @@ func (a *App) DiscardRevision(rev Revision) error {
 	if rev.Prepared.StagedPath == "" || filepath.Dir(staged) != a.d.Paths.InstallStagingDir() {
 		return fmt.Errorf("%w: %q is not an entry of the install staging", ErrInvalidRequest, rev.Prepared.StagedPath)
 	}
+	mu := a.stagingMu()
+	mu.Lock()
+	defer mu.Unlock()
 	if busy, err := a.ManagedPending(); err != nil || busy {
 		return err
 	}
@@ -112,6 +128,9 @@ func (a *App) realDir(path string) (bool, error) {
 // the skill installed and no staging. While a record is pending it touches
 // nothing. It reports whether there was anything to remove.
 func (a *App) clearOrphanStaging() (bool, error) {
+	mu := a.stagingMu()
+	mu.Lock()
+	defer mu.Unlock()
 	found, err := a.OrphanStaging()
 	if err != nil {
 		return false, err
@@ -161,7 +180,14 @@ func (a *App) tidyStaging() error {
 		if len(entries) > 0 {
 			continue
 		}
-		if err := a.d.Files.RemoveTree(dir); err != nil {
+		if err := a.d.Paths.Check(dir); err != nil {
+			return stagingFailed("remove the empty %s: %w", dir, err)
+		}
+		err = os.Remove(dir)
+		if errors.Is(err, syscall.ENOTEMPTY) || errors.Is(err, syscall.EEXIST) || errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
 			return stagingFailed("remove the empty %s: %w", dir, err)
 		}
 	}

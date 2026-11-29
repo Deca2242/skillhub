@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"skillhub/internal/app"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // The background check saves its notification marks under the state lock; a

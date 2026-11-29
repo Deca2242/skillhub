@@ -13,6 +13,7 @@ package treehash
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha1" //nolint:gosec // git object ids are SHA-1; this is not a security use.
 	"encoding/hex"
 	"errors"
@@ -25,6 +26,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
+	"sync"
 )
 
 // Mode is a git tree entry mode.
@@ -74,11 +77,25 @@ type Tree struct {
 	Nodes []Node `json:"nodes"`
 }
 
+var (
+	copyBufPool = sync.Pool{
+		New: func() any {
+			buf := make([]byte, 32*1024)
+			return &buf
+		},
+	}
+	treeBufPool = sync.Pool{
+		New: func() any {
+			return new(bytes.Buffer)
+		},
+	}
+)
+
 // BlobSHA returns the git blob SHA of content.
 func BlobSHA(content []byte) string {
 	h := newObjectHash("blob", int64(len(content)))
 	h.Write(content)
-	return hex.EncodeToString(h.Sum(nil))
+	return encodeHashSum(h)
 }
 
 // Reader provides read-only relative directory traversal and file reading for
@@ -163,28 +180,57 @@ func hashDir(abs, rel string) (string, []Node, error) {
 func serializeTree(label string, items []item) (string, []Node, error) {
 	// git sorts a tree's entries by name, comparing a subtree as if its
 	// name ended in "/".
-	slices.SortFunc(items, func(a, b item) int {
-		return bytes.Compare(sortKey(a), sortKey(b))
-	})
+	slices.SortFunc(items, compareTreeItems)
 
-	var object bytes.Buffer
-	var nodes []Node
+	var objLen int
+	totalNodes := len(items)
 	for _, it := range items {
-		raw, err := hex.DecodeString(it.node.SHA)
-		if err != nil {
+		objLen += len(it.node.Mode.objectMode()) + 1 + len(it.name) + 1 + sha1.Size
+		totalNodes += len(it.below)
+	}
+
+	object := treeBufPool.Get().(*bytes.Buffer)
+	object.Reset()
+	if object.Cap() < objLen {
+		object.Grow(objLen)
+	}
+
+	nodes := make([]Node, 0, totalNodes)
+	var raw [sha1.Size]byte
+	var shaHex [sha1.Size * 2]byte
+	for _, it := range items {
+		if len(it.node.SHA) != len(shaHex) {
+			if _, err := hex.DecodeString(it.node.SHA); err != nil {
+				returnTreeBuf(object)
+				return "", nil, fmt.Errorf("hash %s: %w", label, err)
+			}
+			returnTreeBuf(object)
+			return "", nil, fmt.Errorf("hash %s: invalid sha length %d", label, len(it.node.SHA))
+		}
+		copy(shaHex[:], it.node.SHA)
+		if _, err := hex.Decode(raw[:], shaHex[:]); err != nil {
+			returnTreeBuf(object)
 			return "", nil, fmt.Errorf("hash %s: %w", label, err)
 		}
 		object.WriteString(it.node.Mode.objectMode())
 		object.WriteByte(' ')
 		object.WriteString(it.name)
 		object.WriteByte(0)
-		object.Write(raw)
+		object.Write(raw[:])
 		nodes = append(nodes, it.node)
 		nodes = append(nodes, it.below...)
 	}
 	h := newObjectHash("tree", int64(object.Len()))
 	h.Write(object.Bytes())
-	return hex.EncodeToString(h.Sum(nil)), nodes, nil
+	returnTreeBuf(object)
+	return encodeHashSum(h), nodes, nil
+}
+
+func returnTreeBuf(b *bytes.Buffer) {
+	if b.Cap() <= 256*1024 {
+		b.Reset()
+		treeBufPool.Put(b)
+	}
 }
 
 func hashReaderDir(r Reader, relDir string) (string, []Node, error) {
@@ -258,11 +304,35 @@ func hashReaderEntry(r Reader, rel string, entry fs.DirEntry) (item, bool, error
 	}
 }
 
-func sortKey(it item) []byte {
-	if it.node.IsTree() {
-		return []byte(it.name + "/")
+func compareTreeItems(a, b item) int {
+	an, bn := a.name, b.name
+	n := min(len(an), len(bn))
+	if c := strings.Compare(an[:n], bn[:n]); c != 0 {
+		return c
 	}
-	return []byte(it.name)
+	aTree, bTree := a.node.IsTree(), b.node.IsTree()
+	la, lb := len(an), len(bn)
+	if aTree {
+		la++
+	}
+	if bTree {
+		lb++
+	}
+	m := min(la, lb)
+	for i := n; i < m; i++ {
+		ca := byte('/')
+		if i < len(an) {
+			ca = an[i]
+		}
+		cb := byte('/')
+		if i < len(bn) {
+			cb = bn[i]
+		}
+		if ca != cb {
+			return cmp.Compare(ca, cb)
+		}
+	}
+	return cmp.Compare(la, lb)
 }
 
 // hashEntry hashes one directory entry. keep is false for an entry git
@@ -306,6 +376,10 @@ func hashEntry(abs, rel string, entry fs.DirEntry) (item, bool, error) {
 	}
 }
 
+// readerOnly hides *os.File.WriteTo so io.CopyBuffer uses the pooled buffer
+// instead of os.genericWriteTo allocating a fresh 32 KiB buffer per file.
+type readerOnly struct{ io.Reader }
+
 // hashFile streams a file into a blob hash. The file must still have the
 // size it was listed with, or the header would not match its content.
 func hashFile(abs string, size int64) (string, error) {
@@ -315,19 +389,39 @@ func hashFile(abs string, size int64) (string, error) {
 	}
 	defer f.Close()
 	h := newObjectHash("blob", size)
-	n, err := io.Copy(h, f)
+	bufPtr := copyBufPool.Get().(*[]byte)
+	n, err := io.CopyBuffer(h, readerOnly{f}, *bufPtr)
+	copyBufPool.Put(bufPtr)
 	if err != nil {
 		return "", fmt.Errorf("hash %s: %w", abs, err)
 	}
 	if n != size {
 		return "", fmt.Errorf("hash %s: the file changed size while it was read (%d, then %d bytes)", abs, size, n)
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return encodeHashSum(h), nil
 }
 
 // newObjectHash starts the SHA-1 of a git object with its header.
 func newObjectHash(kind string, size int64) hash.Hash {
 	h := sha1.New() //nolint:gosec // see the import.
-	h.Write([]byte(kind + " " + strconv.FormatInt(size, 10) + "\x00"))
+	var hdr [64]byte
+	var b []byte
+	if len(kind)+22 <= len(hdr) {
+		b = hdr[:0]
+	} else {
+		b = make([]byte, 0, len(kind)+22)
+	}
+	b = append(b, kind...)
+	b = append(b, ' ')
+	b = strconv.AppendInt(b, size, 10)
+	b = append(b, 0)
+	h.Write(b)
 	return h
+}
+
+func encodeHashSum(h hash.Hash) string {
+	var sum [sha1.Size]byte
+	var hexBuf [sha1.Size * 2]byte
+	hex.Encode(hexBuf[:], h.Sum(sum[:0]))
+	return string(hexBuf[:])
 }

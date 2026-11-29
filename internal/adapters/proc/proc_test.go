@@ -5,13 +5,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -152,6 +153,78 @@ func TestRunReportsCommandsThatCannotRun(t *testing.T) {
 			t.Fatalf("Run took %v; the process was not killed", elapsed)
 		}
 	})
+}
+
+func TestRunRejectsOutputOverLimit(t *testing.T) {
+	dir := t.TempDir()
+	runner := proc.New().WithMaxOutputBytes(1024)
+
+	tests := []struct {
+		name   string
+		script string
+		check  func(*testing.T, ports.Result)
+	}{
+		{
+			name:   "stdout exceeds limit",
+			script: "printf '%02048d' 0",
+			check: func(t *testing.T, res ports.Result) {
+				t.Helper()
+				if len(res.Stdout) > 1024 {
+					t.Errorf("len(Stdout) = %d, want <= 1024", len(res.Stdout))
+				}
+			},
+		},
+		{
+			name:   "stderr exceeds limit",
+			script: "printf '%02048d' 0 >&2",
+			check: func(t *testing.T, res ports.Result) {
+				t.Helper()
+				if len(res.Stderr) > 1024 {
+					t.Errorf("len(Stderr) = %d, want <= 1024", len(res.Stderr))
+				}
+			},
+		},
+		{
+			name:   "unbounded stream is terminated promptly",
+			script: "while true; do printf '%s' '" + strings.Repeat("x", 128) + "'; done",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			start := time.Now()
+			res, err := runner.Run(context.Background(), ports.Command{Name: "sh", Args: []string{"-c", tt.script}, Dir: dir})
+			if !errors.Is(err, proc.ErrOutputTooLarge) {
+				t.Fatalf("Run error = %v, want ErrOutputTooLarge", err)
+			}
+			if res.ExitCode != -1 {
+				t.Errorf("ExitCode = %d, want -1", res.ExitCode)
+			}
+			if elapsed := time.Since(start); elapsed > 3*time.Second {
+				t.Fatalf("Run took %v; unbounded process was not terminated", elapsed)
+			}
+			if tt.check != nil {
+				tt.check(t, res)
+			}
+		})
+	}
+}
+
+func TestRunAppliesDefaultTimeoutWhenContextHasNoDeadline(t *testing.T) {
+	dir := t.TempDir()
+	runner := proc.New().WithDefaultTimeout(50 * time.Millisecond)
+
+	start := time.Now()
+	res, err := runner.Run(context.Background(), ports.Command{Name: "sh", Args: []string{"-c", "sleep 5"}, Dir: dir})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Run error = %v, want context.DeadlineExceeded", err)
+	}
+	if res.ExitCode != -1 {
+		t.Errorf("ExitCode = %d, want -1", res.ExitCode)
+	}
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Fatalf("Run took %v; default timeout did not fire", elapsed)
+	}
 }
 
 // A process that exits on its own reports its result even when the context

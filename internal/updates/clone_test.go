@@ -10,12 +10,15 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport/fakes"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // The clone of the hermetic tests: a GitHub repository with one skill at
@@ -979,4 +982,59 @@ func maps2Clone(a, b map[string]string) map[string]string {
 	out := maps.Clone(a)
 	maps.Copy(out, b)
 	return out
+}
+
+func TestCloneAttributesDownloadsBlobsConcurrently(t *testing.T) {
+	attrs := map[string]string{}
+	for i := range 6 {
+		attrs[fmt.Sprintf("dir-%02d/.gitattributes", i)] = "*.png -diff\n"
+	}
+	cf := newCloneFixtureWith(t, maps2Clone(cloneV1, attrs))
+	cf.publishRemote(cf.status().Head, maps2Clone(cloneV2, attrs))
+
+	var active atomic.Int32
+	var maxActive atomic.Int32
+	var arrived atomic.Int32
+	bothIn := make(chan struct{})
+	var once sync.Once
+
+	gh := hookGitHub{
+		GitHubPort: cf.gh,
+		onBlob: func(_ context.Context, _, _ string) {
+			cur := active.Add(1)
+			defer active.Add(-1)
+			for {
+				prev := maxActive.Load()
+				if cur <= prev || maxActive.CompareAndSwap(prev, cur) {
+					break
+				}
+			}
+			if arrived.Add(1) >= 2 {
+				once.Do(func() { close(bothIn) })
+			}
+			select {
+			case <-bothIn:
+			case <-time.After(150 * time.Millisecond):
+			}
+		},
+	}
+	d := cf.deps(gh)
+	cf.extend(&d)
+	svc, err := updates.New(d)
+	if err != nil {
+		t.Fatalf("updates.New: %v", err)
+	}
+	tc := targetResult(t, func() updates.CheckReport {
+		rep, err := svc.Check(context.Background())
+		if err != nil {
+			t.Fatalf("Check: %v", err)
+		}
+		return rep
+	}(), cloneTarget)
+	if tc.Outcome != updates.CheckUpdateAvailable {
+		t.Fatalf("outcome = %s (%v), want update_available", tc.Outcome, tc.Err)
+	}
+	if maxActive.Load() < 2 {
+		t.Fatalf("peak concurrent Blob calls in cloneAttributes = %d, want >= 2", maxActive.Load())
+	}
 }

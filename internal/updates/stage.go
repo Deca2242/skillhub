@@ -15,10 +15,10 @@ import (
 	"github.com/aymanbagabas/go-udiff"
 	"go.yaml.in/yaml/v3"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/staging"
-	"skillhub/internal/updates/risk"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/staging"
+	"github.com/Deca2242/skillhub/internal/updates/risk"
 )
 
 // errBlobMismatch reports a blob whose content does not hash to its SHA.

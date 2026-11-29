@@ -16,12 +16,12 @@ import (
 	"slices"
 	"strings"
 
-	"skillhub/internal/data"
-	"skillhub/internal/inventory"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // DirLister lists the direct entries of a directory; ports.SkillDirScanner
@@ -268,6 +268,12 @@ type builder struct {
 	// realDirs caches the real path of each directory resolved, the known
 	// roots among them.
 	realDirs map[string]string
+	// invHashes caches tree hashes already computed by inventory.Scan (and any
+	// computed on demand during Build), keyed by cleaned path.
+	invHashes map[string]string
+	// frontmatters caches parsed SKILL.md frontmatter per cleaned directory path
+	// so zone() and observe()/cloneFolder() never read the same file twice.
+	frontmatters map[string]inventory.Frontmatter
 }
 
 // Build builds the graph.
@@ -278,11 +284,21 @@ func Build(d Deps) (Graph, error) {
 	if d.HashDir == nil {
 		d.HashDir = treehash.Dir
 	}
+	invHashes := make(map[string]string, len(d.Inventory)*2)
+	for _, inv := range d.Inventory {
+		for _, loc := range inv.Locations {
+			if loc.Kind == domain.LocationBrokenLink || loc.ContentTreeSHA == "" || loc.Path == "" {
+				continue
+			}
+			invHashes[filepath.Clean(loc.Path)] = loc.ContentTreeSHA
+		}
+	}
 	b := &builder{
 		d: d, ro: readOnly{d.Files}, store: d.Paths.StoreDir(),
 		walks: map[string][]observed{}, folders: map[string]*Folder{}, links: map[string]*Link{}, realDirs: map[string]string{},
 		boundary: map[string]Zone{}, zoneByPath: map[string]Zone{},
 		gitHints: map[string]bool{}, gitDirs: map[string]GitEvidence{},
+		invHashes: invHashes, frontmatters: map[string]inventory.Frontmatter{},
 	}
 	var err error
 	if b.gentle, err = inventory.GentleManagesSkills(b.ro, d.Paths.GentleAIStateFile()); err != nil {
@@ -406,7 +422,7 @@ func (b *builder) walk(root, dir string, level int) error {
 			if l.Status != LinkOK || !e.HasSkillMD {
 				continue
 			}
-			zone, err := b.zone(e.ResolvedPath, filepath.Base(l.Final))
+			zone, err := b.zone(e.ResolvedPath, "", filepath.Base(l.Final))
 			if err != nil {
 				return err
 			}
@@ -421,7 +437,7 @@ func (b *builder) walk(root, dir string, level int) error {
 			if e.Name == ".git" {
 				continue
 			}
-			zone, err := b.zone(e.Path, e.Name)
+			zone, err := b.zone(e.Path, e.ResolvedPath, e.Name)
 			if err != nil {
 				return err
 			}
@@ -444,7 +460,7 @@ func (b *builder) walk(root, dir string, level int) error {
 }
 
 // zone tells whether the directory dir, named name, is a foreign zone.
-func (b *builder) zone(dir, name string) (Zone, error) {
+func (b *builder) zone(dir, resolved, name string) (Zone, error) {
 	if z, ok := b.zoneByPath[dir]; ok {
 		return z, nil
 	}
@@ -462,7 +478,7 @@ func (b *builder) zone(dir, name string) (Zone, error) {
 			break
 		}
 		if b.gentle {
-			fm, err := inventory.ReadFrontmatter(b.ro, dir)
+			fm, err := b.readFrontmatter(dir, resolved)
 			if err != nil {
 				return "", err
 			}
@@ -475,6 +491,55 @@ func (b *builder) zone(dir, name string) (Zone, error) {
 	return z, nil
 }
 
+func (b *builder) treeSHA(resolved string, paths ...string) (string, error) {
+	cleanResolved := filepath.Clean(resolved)
+	if sha, ok := b.invHashes[cleanResolved]; ok {
+		return sha, nil
+	}
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		if sha, ok := b.invHashes[filepath.Clean(p)]; ok {
+			b.invHashes[cleanResolved] = sha
+			return sha, nil
+		}
+	}
+	tree, err := b.d.HashDir(resolved)
+	if err != nil {
+		return "", fmt.Errorf("hash %s: %w", resolved, err)
+	}
+	b.invHashes[cleanResolved] = tree.SHA
+	return tree.SHA, nil
+}
+
+func (b *builder) readFrontmatter(dir string, aliases ...string) (inventory.Frontmatter, error) {
+	cleanDir := filepath.Clean(dir)
+	if fm, ok := b.frontmatters[cleanDir]; ok {
+		return fm, nil
+	}
+	for _, a := range aliases {
+		if a == "" {
+			continue
+		}
+		if fm, ok := b.frontmatters[filepath.Clean(a)]; ok {
+			b.frontmatters[cleanDir] = fm
+			return fm, nil
+		}
+	}
+	fm, err := inventory.ReadFrontmatter(b.ro, dir)
+	if err != nil {
+		return inventory.Frontmatter{}, err
+	}
+	b.frontmatters[cleanDir] = fm
+	for _, a := range aliases {
+		if a != "" {
+			b.frontmatters[filepath.Clean(a)] = fm
+		}
+	}
+	return fm, nil
+}
+
 // observe records a skill folder entry of root.
 func (b *builder) observe(root string, e ports.DirEntry, level int, kind rawKind, lexical string) error {
 	if e.HasGit {
@@ -485,15 +550,15 @@ func (b *builder) observe(root string, e ports.DirEntry, level int, kind rawKind
 		if err := b.d.Paths.Check(e.ResolvedPath); err != nil {
 			return err
 		}
-		tree, err := b.d.HashDir(e.ResolvedPath)
-		if err != nil {
-			return fmt.Errorf("hash %s: %w", e.ResolvedPath, err)
-		}
-		fm, err := inventory.ReadFrontmatter(b.ro, e.ResolvedPath)
+		sha, err := b.treeSHA(e.ResolvedPath, e.Path, lexical)
 		if err != nil {
 			return err
 		}
-		f = &Folder{Path: e.ResolvedPath, Entry: lexical, Name: fm.Name, TreeSHA: tree.SHA}
+		fm, err := b.readFrontmatter(e.ResolvedPath, e.Path, lexical)
+		if err != nil {
+			return err
+		}
+		f = &Folder{Path: e.ResolvedPath, Entry: lexical, Name: fm.Name, TreeSHA: sha}
 		b.folders[e.ResolvedPath] = f
 	}
 	if kind == rawReal && f.Entry != e.Path && !b.isRealEntry(f) {
@@ -861,11 +926,11 @@ func (b *builder) cloneFolder(path string) (string, Zone, error) {
 		b.gitHints[resolved] = true
 	}
 	if _, ok := b.folders[resolved]; !ok {
-		tree, err := b.d.HashDir(resolved)
+		sha, err := b.treeSHA(resolved, path)
 		if err != nil {
-			return "", ZoneNone, fmt.Errorf("hash %s: %w", resolved, err)
+			return "", ZoneNone, err
 		}
-		fm, err := inventory.ReadFrontmatter(b.ro, resolved)
+		fm, err := b.readFrontmatter(resolved, path)
 		if err != nil {
 			return "", ZoneNone, err
 		}
@@ -873,7 +938,7 @@ func (b *builder) cloneFolder(path string) (string, Zone, error) {
 			Path:    resolved,
 			Entry:   path,
 			Name:    fm.Name,
-			TreeSHA: tree.SHA,
+			TreeSHA: sha,
 			Entries: []string{path},
 		}
 	}
@@ -881,7 +946,7 @@ func (b *builder) cloneFolder(path string) (string, Zone, error) {
 		return resolved, ZoneProvider, nil
 	}
 	for dir := filepath.Dir(path); within(dir, b.d.Paths.Home()) && dir != b.d.Paths.Home(); dir = filepath.Dir(dir) {
-		zone, err := b.zone(dir, filepath.Base(dir))
+		zone, err := b.zone(dir, "", filepath.Base(dir))
 		if err != nil {
 			return "", ZoneNone, err
 		}

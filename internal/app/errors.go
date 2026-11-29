@@ -4,12 +4,12 @@ import (
 	"errors"
 	"slices"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/manage/remove"
-	"skillhub/internal/manage/repair"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/manage/remove"
+	"github.com/Deca2242/skillhub/internal/manage/repair"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // The refusals of the version 2 operations, one kind for each thing the
@@ -186,8 +186,7 @@ func refusal(err error) error {
 	if err == nil {
 		return nil
 	}
-	var done *RefusalError
-	if errors.As(err, &done) {
+	if _, ok := errors.AsType[*RefusalError](err); ok {
 		return err
 	}
 	for _, r := range refusals {
@@ -207,21 +206,18 @@ func refusal(err error) error {
 
 // isRefusal reports whether err is a *RefusalError.
 func isRefusal(err error) bool {
-	var re *RefusalError
-	return errors.As(err, &re)
+	_, ok := errors.AsType[*RefusalError](err)
+	return ok
 }
 
 func related(err error) []string {
-	var np *toggle.NeighbourParkedError
-	if errors.As(err, &np) {
+	if np, ok := errors.AsType[*toggle.NeighbourParkedError](err); ok {
 		return append([]string{}, np.Parked...)
 	}
-	var kr *toggle.KeyReinstalledError
-	if errors.As(err, &kr) && kr.Folder != "" {
+	if kr, ok := errors.AsType[*toggle.KeyReinstalledError](err); ok && kr.Folder != "" {
 		return []string{kr.Folder}
 	}
-	var ke *install.KeyExistsError
-	if errors.As(err, &ke) {
+	if ke, ok := errors.AsType[*install.KeyExistsError](err); ok {
 		var out []string
 		for _, p := range []string{ke.Store, ke.Parked} {
 			if p != "" {
@@ -230,16 +226,15 @@ func related(err error) []string {
 		}
 		return out
 	}
-	var wpe *engine.WrongProjectError
-	if errors.As(err, &wpe) && wpe.OpProjectDir != "" {
+	if wpe, ok := errors.AsType[*engine.WrongProjectError](err); ok && wpe.OpProjectDir != "" {
 		return []string{wpe.OpProjectDir}
 	}
 	return nil
 }
 
 func installChoices(err error) []InstallChoice {
-	var ae *install.AmbiguousSkillError
-	if !errors.As(err, &ae) || len(ae.Choices) == 0 {
+	ae, ok := errors.AsType[*install.AmbiguousSkillError](err)
+	if !ok || len(ae.Choices) == 0 {
 		return nil
 	}
 	out := make([]InstallChoice, len(ae.Choices))
@@ -252,8 +247,7 @@ func installChoices(err error) []InstallChoice {
 // InstallChoices returns the selectable skills of an ambiguous install
 // refusal, or nil when err carries none.
 func InstallChoices(err error) []InstallChoice {
-	var re *RefusalError
-	if errors.As(err, &re) && len(re.Choices) > 0 {
+	if re, ok := errors.AsType[*RefusalError](err); ok && len(re.Choices) > 0 {
 		return slices.Clone(re.Choices)
 	}
 	return installChoices(err)

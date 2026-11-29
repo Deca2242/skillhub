@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strconv"
 
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // Version 2 columns of the agents table (docs/design-v2.md sections 3.2 and

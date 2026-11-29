@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // writable makes every directory under root writable again, so the test's

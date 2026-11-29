@@ -10,9 +10,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // The version 2 commands (docs/design-v2.md section 10): every one shows
@@ -159,7 +159,7 @@ func (r *runner) planned(cmd *cobra.Command, ap approval, req app.Request) error
 	if err := ap.check(); err != nil {
 		return err
 	}
-	a, err := r.facade(true)
+	a, err := r.facade(cmd.ErrOrStderr(), true)
 	if err != nil {
 		return err
 	}
@@ -171,25 +171,37 @@ func (r *runner) planned(cmd *cobra.Command, ap approval, req app.Request) error
 }
 
 func (r *runner) skillsCmd() *cobra.Command {
-	return group("skills", text.SkillsShort,
-		r.skillsShowCmd(),
-		r.installCmd(),
-		r.removeCmd(),
-		r.keyCmd(text.DisableUse, text.DisableShort, text.DisableLong, app.ActionDisable),
-		r.keyCmd(text.EnableUse, text.EnableShort, "", app.ActionEnable),
-		r.linkCmd(text.UnlinkUse, text.UnlinkShort, text.UnlinkLong, app.ActionUnlink, "from", text.FlagFrom),
-		r.linkCmd(text.LinkUse, text.LinkShort, "", app.ActionLink, "to", text.FlagLinkTo),
-		r.adoptOffCmd(),
-		r.searchCmd(),
-		r.popularCmd(),
+	c := group("skills", text.SkillsShort)
+	c.AddGroup(
+		&cobra.Group{ID: groupInspectionID, Title: groupInspectionTitle},
+		&cobra.Group{ID: groupCatalogID, Title: groupCatalogTitle},
+		&cobra.Group{ID: groupManagementID, Title: groupManagementTitle},
 	)
+	c.AddCommand(
+		withGroup(groupInspectionID, r.skillsShowCmd()),
+		withGroup(groupCatalogID, r.searchCmd()),
+		withGroup(groupCatalogID, r.popularCmd()),
+		withGroup(groupManagementID, r.installCmd()),
+		withGroup(groupManagementID, r.removeCmd()),
+		withGroup(groupManagementID, r.keyCmd(text.DisableUse, text.DisableShort, text.DisableLong, app.ActionDisable)),
+		withGroup(groupManagementID, r.keyCmd(text.EnableUse, text.EnableShort, "", app.ActionEnable)),
+		withGroup(groupManagementID, r.linkCmd(text.UnlinkUse, text.UnlinkShort, text.UnlinkLong, app.ActionUnlink, "from", text.FlagFrom)),
+		withGroup(groupManagementID, r.linkCmd(text.LinkUse, text.LinkShort, "", app.ActionLink, "to", text.FlagLinkTo)),
+		withGroup(groupManagementID, r.adoptOffCmd()),
+	)
+	return c
 }
 
 // keyCmd is a command that acts on one skill by its store key.
 func (r *runner) keyCmd(use, short, long string, action app.Action) *cobra.Command {
 	var ap approval
+	complete := r.completeSkills(false, false, false)
+	if action == app.ActionEnable {
+		complete = r.completeParked
+	}
 	c := &cobra.Command{
 		Use: use, Short: short, Long: long, Args: exactArgs(1),
+		ValidArgsFunction: complete,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return r.planned(cmd, ap, app.Request{Action: action, Key: args[0]})
 		},
@@ -205,6 +217,7 @@ func (r *runner) removeCmd() *cobra.Command {
 	var allowProvider bool
 	c := &cobra.Command{
 		Use: text.RemoveUse, Short: text.RemoveShort, Long: text.RemoveLong, Args: exactArgs(1),
+		ValidArgsFunction: r.completeSkills(false, true, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return r.planned(cmd, ap, app.Request{
 				Action:        app.ActionRemove,
@@ -224,6 +237,7 @@ func (r *runner) linkCmd(use, short, long string, action app.Action, flag, usage
 	var harness string
 	c := &cobra.Command{
 		Use: use, Short: short, Long: long, Args: exactArgs(1),
+		ValidArgsFunction: r.completeSkills(false, false, false),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if harness == "" {
 				return fail("%s", text.NeedsHarness(cmd.CommandPath(), flag))
@@ -232,6 +246,8 @@ func (r *runner) linkCmd(use, short, long string, action app.Action, flag, usage
 		},
 	}
 	c.Flags().StringVar(&harness, flag, "", usage)
+	_ = c.MarkFlagRequired(flag)
+	_ = c.RegisterFlagCompletionFunc(flag, r.completeHarnesses(false))
 	ap.flags(c)
 	return c
 }
@@ -252,12 +268,13 @@ func (r *runner) installCmd() *cobra.Command {
 	var ap approval
 	var targets []string
 	c := &cobra.Command{
-		Use: text.InstallUse, Short: text.InstallShort, Long: text.InstallLong, Args: exactArgs(1),
+		Use: text.InstallUse, Short: text.InstallShort, Long: text.InstallLong,
+		Example: installExample, Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := ap.check(); err != nil {
 				return err
 			}
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -265,6 +282,7 @@ func (r *runner) installCmd() *cobra.Command {
 		},
 	}
 	c.Flags().StringSliceVar(&targets, "to", nil, text.FlagTargets)
+	_ = c.RegisterFlagCompletionFunc("to", r.completeHarnesses(true))
 	ap.flags(c)
 	return c
 }
@@ -320,7 +338,40 @@ func (r *runner) reviewed(cmd *cobra.Command, a *app.App, ap approval, action ap
 	})
 }
 
+type doctorFindingJSON struct {
+	ID        string   `json:"id"`
+	Kind      string   `json:"kind"`
+	Skill     string   `json:"skill,omitempty"`
+	Name      string   `json:"name,omitempty"`
+	LockKey   string   `json:"lock_key,omitempty"`
+	Paths     []string `json:"paths,omitempty"`
+	Target    string   `json:"target,omitempty"`
+	Related   []string `json:"related,omitempty"`
+	Harnesses []string `json:"harnesses,omitempty"`
+	Skills    []string `json:"skills,omitempty"`
+}
+
+func toDoctorJSON(findings []app.Finding) []doctorFindingJSON {
+	out := make([]doctorFindingJSON, 0, len(findings))
+	for _, f := range findings {
+		out = append(out, doctorFindingJSON{
+			ID:        f.ID,
+			Kind:      f.Kind,
+			Skill:     f.Skill,
+			Name:      f.Name,
+			LockKey:   f.LockKey,
+			Paths:     f.Paths,
+			Target:    f.Target,
+			Related:   f.Related,
+			Harnesses: f.Harnesses,
+			Skills:    f.Skills,
+		})
+	}
+	return out
+}
+
 func (r *runner) doctorCmd() *cobra.Command {
+	var asJSON bool
 	c := &cobra.Command{
 		Use: text.DoctorUse, Short: text.DoctorShort, Long: text.DoctorLong,
 		Args: func(cmd *cobra.Command, args []string) error {
@@ -330,7 +381,7 @@ func (r *runner) doctorCmd() *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -338,10 +389,14 @@ func (r *runner) doctorCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), toDoctorJSON(findings))
+			}
 			fmt.Fprint(cmd.OutOrStdout(), text.Findings(findings))
 			return nil
 		},
 	}
+	c.Flags().BoolVar(&asJSON, "json", false, flagJSON)
 	c.AddCommand(r.fixCmd())
 	return c
 }
@@ -354,12 +409,14 @@ func (r *runner) fixCmd() *cobra.Command {
 	var kind, canonical string
 	var targets []string
 	c := &cobra.Command{
-		Use: text.FixUse, Short: text.FixShort, Long: text.FixLong, Args: exactArgs(1),
+		Use: text.FixUse, Short: text.FixShort, Long: text.FixLong,
+		Example: fixExample, Args: exactArgs(1),
+		ValidArgsFunction: r.completeFindings,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := ap.check(); err != nil {
 				return err
 			}
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -398,6 +455,8 @@ func (r *runner) fixCmd() *cobra.Command {
 	c.Flags().StringVar(&kind, "repair", "", text.FlagRepair)
 	c.Flags().StringVar(&canonical, "canonical", "", text.FlagCanonical)
 	c.Flags().StringSliceVar(&targets, "to", nil, text.FlagFixTo)
+	_ = c.RegisterFlagCompletionFunc("repair", r.completeRepairs)
+	_ = c.RegisterFlagCompletionFunc("to", r.completeHarnesses(true))
 	ap.flags(c)
 	return c
 }
@@ -412,7 +471,7 @@ func (r *runner) undoV2(cmd *cobra.Command, ap approval, target, snapshot string
 	if toSet && snapshot == "" {
 		return fail("no hay ninguna operación %s con el snapshot «»", text.SafeLine(target))
 	}
-	a, err := r.facade(true)
+	a, err := r.facade(cmd.ErrOrStderr(), true)
 	if err != nil {
 		return err
 	}

@@ -9,10 +9,10 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/graph"
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // offLinks are, for each OFF/ skill of the fixture, every link that points

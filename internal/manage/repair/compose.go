@@ -3,7 +3,7 @@ package repair
 import (
 	"fmt"
 
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // replay adds the steps of plan, which another planner built, to b, which

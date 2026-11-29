@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"skillhub/internal/manage/install"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // The skills.sh catalog (S14): search, and a "popular" view built from fixed
@@ -325,11 +325,11 @@ func (a *App) installedCatalog(ctx context.Context) ([]installedSkill, error) {
 		switch s.Origin.Kind {
 		case domain.OriginLock:
 			if s.Origin.Lock != nil {
-				origin = normalizeCatalogOrigin(s.Origin.Lock.Source)
+				origin = domain.NormalizeCatalogOrigin(s.Origin.Lock.Source)
 			}
 		case domain.OriginGitClone:
 			if s.Origin.GitClone != nil {
-				origin = normalizeCatalogOrigin(s.Origin.GitClone.Remote)
+				origin = domain.NormalizeCatalogOrigin(s.Origin.GitClone.Remote)
 			}
 		}
 		names := appendUniqueLower(nil, s.Name)
@@ -347,9 +347,9 @@ func (a *App) installedCatalog(ctx context.Context) ([]installedSkill, error) {
 		return nil, fmt.Errorf("read the skills lock: %w", err)
 	}
 	for _, e := range lock.Entries {
-		origin := normalizeCatalogOrigin(e.Source)
+		origin := domain.NormalizeCatalogOrigin(e.Source)
 		if origin == "" {
-			origin = normalizeCatalogOrigin(e.SourceURL)
+			origin = domain.NormalizeCatalogOrigin(e.SourceURL)
 		}
 		origName := lockEntrySkillName(e.Raw)
 		matched := false
@@ -402,7 +402,7 @@ func applyInstalledMatch(e *CatalogEntry, installed []installedSkill) {
 	if skillName == "" {
 		return
 	}
-	catalogOrigin := normalizeCatalogOrigin(e.Source)
+	catalogOrigin := domain.NormalizeCatalogOrigin(e.Source)
 	if catalogOrigin != "" {
 		for _, inst := range installed {
 			if inst.origin == catalogOrigin && slices.Contains(inst.names, skillName) {
@@ -420,59 +420,6 @@ func applyInstalledMatch(e *CatalogEntry, installed []installedSkill) {
 			return
 		}
 	}
-}
-
-// normalizeCatalogOrigin normalizes a repository or remote URL (owner/repo,
-// https://github.com/owner/repo.git, git@github.com:owner/repo.git, etc.) to
-// a canonical lowercase identifier so equivalent origins compare equal.
-func normalizeCatalogOrigin(raw string) string {
-	s := strings.TrimSpace(raw)
-	if s == "" {
-		return ""
-	}
-	if !strings.Contains(s, "://") {
-		if before, after, ok := strings.Cut(s, ":"); ok && !strings.Contains(before, "/") {
-			host := before
-			if at := strings.LastIndex(host, "@"); at >= 0 {
-				host = host[at+1:]
-			}
-			return normalizeHostAndPath(host, after)
-		}
-	}
-	if _, rest, ok := strings.Cut(s, "://"); ok {
-		host, path, _ := strings.Cut(rest, "/")
-		if at := strings.LastIndex(host, "@"); at >= 0 {
-			host = host[at+1:]
-		}
-		host, _, _ = strings.Cut(host, ":")
-		return normalizeHostAndPath(host, path)
-	}
-	lower := strings.ToLower(s)
-	if strings.HasPrefix(lower, "github.com/") || strings.HasPrefix(lower, "www.github.com/") {
-		host, path, _ := strings.Cut(s, "/")
-		return normalizeHostAndPath(host, path)
-	}
-	s = strings.TrimSuffix(s, "/")
-	s = strings.TrimSuffix(s, ".git")
-	return strings.ToLower(s)
-}
-
-func normalizeHostAndPath(host, path string) string {
-	host = strings.ToLower(strings.TrimSpace(host))
-	host = strings.TrimPrefix(host, "www.")
-	path = strings.Trim(path, "/")
-	path = strings.TrimSuffix(path, ".git")
-	if host == "github.com" {
-		parts := strings.Split(path, "/")
-		if len(parts) >= 2 {
-			return strings.ToLower(parts[0] + "/" + parts[1])
-		}
-		return strings.ToLower(path)
-	}
-	if path == "" {
-		return host
-	}
-	return host + "/" + strings.ToLower(path)
 }
 
 // catalogCacheVersion is the format of catalog.json.

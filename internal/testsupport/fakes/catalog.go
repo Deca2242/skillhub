@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // CatalogCall is one Search the fake catalog received.

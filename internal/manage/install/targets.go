@@ -3,9 +3,9 @@ package install
 import (
 	"slices"
 
-	"skillhub/internal/data"
-	"skillhub/internal/graph"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // ProposeTargets proposes install targets (S7, decision 1): the harnesses

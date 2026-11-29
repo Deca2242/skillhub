@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/app"
 )
 
 // loseGrillMe deletes the store folder of grill-me and its Claude link,

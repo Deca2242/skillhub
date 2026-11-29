@@ -10,7 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // Discovery follows npx skills 1.9.0, which skillhub must stay

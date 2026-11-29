@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"unicode/utf8"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // StepKind names one atomic step of a plan (docs/design-v2.md section 4).

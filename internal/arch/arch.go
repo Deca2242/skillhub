@@ -23,12 +23,17 @@
 //     testsupport.Main.
 //   - deps: internal/deps holds only files tagged "tools"; those files, and
 //     no others, are exempt from the import rules.
-//   - readonly: the non-test files of internal/graph and internal/doctor
-//     import neither internal/manage (the engine and the planners) nor any
-//     adapter: they only observe (docs/design-v2.md section 15, point 8).
+//   - readonly: the non-test files of internal/graph, internal/doctor and
+//     internal/inventory import neither internal/manage (the engine and the
+//     planners) nor any adapter: they only observe (docs/design-v2.md section
+//     15, point 8).
 //   - facade: the non-test files of internal/entrypoints import neither
 //     internal/manage, internal/graph nor internal/doctor; the version 2
 //     operations reach them only through internal/app (section 15, point 7).
+//   - shared: the non-test files of internal/shared/* import neither features
+//     nor adapters.
+//   - adapters: the non-test files of internal/adapters/* import no features.
+//   - updates: the non-test files of internal/updates import no internal/manage/*.
 package arch
 
 import (
@@ -96,8 +101,19 @@ type boundaryRule struct {
 }
 
 var boundaryRules = []boundaryRule{
-	{name: "readonly", dirs: []string{"internal/graph", "internal/doctor"}, forbidden: []string{"internal/manage", "internal/adapters"}},
+	{name: "readonly", dirs: []string{"internal/graph", "internal/doctor", "internal/inventory"}, forbidden: []string{"internal/manage", "internal/adapters"}},
 	{name: "facade", dirs: []string{"internal/entrypoints"}, forbidden: []string{"internal/manage", "internal/graph", "internal/doctor"}},
+	{name: "shared", dirs: []string{"internal/shared"}, forbidden: []string{
+		"internal/inventory", "internal/updates", "internal/manage", "internal/doctor",
+		"internal/packs", "internal/background", "internal/graph", "internal/staging",
+		"internal/adapters", "internal/app", "internal/entrypoints",
+	}},
+	{name: "adapters", dirs: []string{"internal/adapters"}, forbidden: []string{
+		"internal/inventory", "internal/updates", "internal/manage", "internal/doctor",
+		"internal/packs", "internal/background", "internal/graph", "internal/staging",
+		"internal/app", "internal/entrypoints",
+	}},
+	{name: "updates", dirs: []string{"internal/updates"}, forbidden: []string{"internal/manage"}},
 }
 
 // exactNetwork is matched exactly: net/url and net/netip parse values and
@@ -259,7 +275,10 @@ func parseFile(path, rel, dir string) (*goFile, error) {
 	}
 	for _, spec := range parsed.Imports {
 		importPath, _ := strconv.Unquote(spec.Path.Value)
-		name := importPath[strings.LastIndex(importPath, "/")+1:]
+		before, name, found := strings.CutLast(importPath, "/")
+		if !found {
+			name = before
+		}
 		if spec.Name != nil {
 			name = spec.Name.Name
 		}

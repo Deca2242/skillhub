@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/manage/remove"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/remove"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 func TestRemoveGroupValidWithLinksAndUndo(t *testing.T) {

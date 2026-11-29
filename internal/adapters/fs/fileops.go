@@ -7,11 +7,12 @@ import (
 	iofs "io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"golang.org/x/sys/unix"
 
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 var _ ports.FileOps = (*FileOps)(nil)
@@ -204,18 +205,32 @@ func (f *FileOps) copyEntry(src, dst string) error {
 		}
 		return os.Chmod(dst, mode.Perm())
 	case mode.IsRegular():
-		return f.copyFile(src, dst, mode.Perm())
+		return f.copyFile(src, dst, info)
 	default:
 		return &iofs.PathError{Op: "copy", Path: src, Err: fmt.Errorf("unsupported file type %s", mode.Type())}
 	}
 }
 
-func (f *FileOps) copyFile(src, dst string, perm iofs.FileMode) error {
-	in, err := os.Open(src)
+func (f *FileOps) copyFile(src, dst string, srcInfo iofs.FileInfo) error {
+	in, err := os.OpenFile(src, os.O_RDONLY|unix.O_NOFOLLOW, 0)
 	if err != nil {
 		return err
 	}
 	defer in.Close() //nolint:errcheck // read-only handle; a close error loses nothing.
+	inStat, err := in.Stat()
+	if err != nil {
+		return err
+	}
+	if !inStat.Mode().IsRegular() {
+		return &iofs.PathError{Op: "copy", Path: src, Err: fmt.Errorf("not a regular file")}
+	}
+	if srcInfo != nil && !os.SameFile(srcInfo, inStat) {
+		return &iofs.PathError{Op: "copy", Path: src, Err: errors.New("source changed while copying")}
+	}
+	perm := inStat.Mode().Perm()
+	if srcInfo != nil {
+		perm = srcInfo.Mode().Perm()
+	}
 	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
 		return err
@@ -262,12 +277,30 @@ func (f *FileOps) Mode(path string) (iofs.FileMode, error) {
 	return info.Mode(), nil
 }
 
-// Chmod implements ports.FileOps.
+// Chmod implements ports.FileOps; it rejects a final symlink.
 func (f *FileOps) Chmod(path string, perm iofs.FileMode) error {
 	if err := f.check("chmod", path); err != nil {
 		return err
 	}
-	return os.Chmod(path, perm)
+	fd, err := unix.Open(path, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return &iofs.PathError{Op: "chmod", Path: path, Err: err}
+	}
+	realPath, err := fdRealPath(fd)
+	if err == nil {
+		err = f.guard.Check(realPath)
+	}
+	if err == nil {
+		if chErr := os.Chmod("/proc/self/fd/"+strconv.Itoa(fd), perm); chErr != nil {
+			var pe *iofs.PathError
+			if errors.As(chErr, &pe) {
+				err = &iofs.PathError{Op: "chmod", Path: path, Err: pe.Err}
+			} else {
+				err = &iofs.PathError{Op: "chmod", Path: path, Err: chErr}
+			}
+		}
+	}
+	return errors.Join(err, unix.Close(fd))
 }
 
 // Exists implements ports.FileOps; it does not follow a final symlink.

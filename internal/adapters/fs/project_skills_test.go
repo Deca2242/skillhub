@@ -9,10 +9,10 @@ import (
 	"syscall"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func mustMkdirAll(t *testing.T, path string) {

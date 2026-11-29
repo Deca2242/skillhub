@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/app"
 )
 
 // Texts for the read-only agent comparison view (INV9, S15 #7). Neutral Spanish (S11).

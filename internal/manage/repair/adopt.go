@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"slices"
 
-	"skillhub/internal/doctor"
-	"skillhub/internal/graph"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/doctor"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // adoptOffer offers adopting the copies of a manageable skill whose folders

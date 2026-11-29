@@ -6,10 +6,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
-	"skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
 type cachedEntry struct {
@@ -18,7 +19,7 @@ type cachedEntry struct {
 }
 
 type etagCache struct {
-	mu      sync.Mutex
+	mu      sync.RWMutex
 	path    string
 	guard   paths.Guard
 	loaded  bool
@@ -49,10 +50,24 @@ func isETagCachedEndpoint(endpoint string) bool {
 }
 
 func (c *etagCache) get(key string) (cachedEntry, bool) {
+	c.mu.RLock()
+	if c.loaded {
+		e, ok := c.entries[key]
+		c.mu.RUnlock()
+		if ok {
+			e.Body = slices.Clone(e.Body)
+		}
+		return e, ok
+	}
+	c.mu.RUnlock()
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.loadLocked()
 	e, ok := c.entries[key]
+	if ok {
+		e.Body = slices.Clone(e.Body)
+	}
 	return e, ok
 }
 
@@ -60,9 +75,12 @@ func (c *etagCache) set(key, etag string, body []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.loadLocked()
+	if c.entries == nil {
+		c.entries = map[string]cachedEntry{}
+	}
 	c.entries[key] = cachedEntry{
 		ETag: etag,
-		Body: append([]byte(nil), body...),
+		Body: slices.Clone(body),
 	}
 	return c.saveLocked()
 }

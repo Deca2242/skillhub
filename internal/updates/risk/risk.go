@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // RulesetVersion is the version of the risk-labeling rules implemented by

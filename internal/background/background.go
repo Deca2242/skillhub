@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // Due reports whether check --if-due runs now: when no check ever succeeded,

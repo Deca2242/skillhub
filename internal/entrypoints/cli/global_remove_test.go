@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // CLI removes an exact independent non-Git global harness skill, presents exact

@@ -20,8 +20,8 @@
 //     revalidated under the state lock before anything changes.
 //   - The operation record is written before the first change. While it
 //     exists, Apply, Skip and Undo refuse; only Recover resolves it.
-//   - While a version 2 operation record exists (engine.RecordFile), every
-//     flow that writes under the state lock (Check, Apply, ApplyAll, Skip,
+//   - While a version 2 operation record exists (paths.Paths.OperationV2File),
+//     every flow that writes under the state lock (Check, Apply, ApplyAll, Skip,
 //     Undo and Recover) refuses with ErrV2OperationPending before writing.
 //   - Every write goes through the shared ports: folders through
 //     ports.FileOps, the lock through ports.SkillsLockStore, skillhub's state
@@ -36,11 +36,10 @@ import (
 	"fmt"
 	"strings"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 var (
@@ -51,7 +50,7 @@ var (
 	// Skip and Undo refuse until the user runs Recover.
 	ErrInterrupted = errors.New("an interrupted operation must be recovered first")
 	// ErrV2OperationPending reports a version 2 operation record
-	// (engine.RecordFile): every flow that writes under the state lock
+	// (paths.Paths.OperationV2File): every flow that writes under the state lock
 	// refuses, without writing anything, until recover resolves it
 	// (docs/design-v2.md section 15, point 5).
 	ErrV2OperationPending = errors.New("a version 2 operation must be recovered first")
@@ -240,7 +239,7 @@ func validName(name string) bool {
 // operation record exists. A caller holding the state lock calls it before
 // writing anything.
 func (s *Service) GuardV2Operation() error {
-	pending, err := s.d.Files.Exists(engine.RecordFile(s.d.Paths))
+	pending, err := s.d.Files.Exists(s.d.Paths.OperationV2File())
 	if err != nil {
 		return fmt.Errorf("look for a version 2 operation: %w", err)
 	}

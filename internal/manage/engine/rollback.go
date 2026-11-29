@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // rollbackSteps undoes, in reverse order, every step of rec that ran, until

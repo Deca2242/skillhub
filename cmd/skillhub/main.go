@@ -9,24 +9,25 @@ import (
 	"io"
 	"os"
 
-	"skillhub/internal/adapters/clock"
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/adapters/git"
-	"skillhub/internal/adapters/github"
-	"skillhub/internal/adapters/httpsget"
-	"skillhub/internal/adapters/notify"
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/adapters/settings"
-	"skillhub/internal/adapters/skillslock"
-	"skillhub/internal/adapters/skillssh"
-	"skillhub/internal/adapters/statefile"
-	"skillhub/internal/adapters/systemd"
-	"skillhub/internal/app"
-	"skillhub/internal/data"
-	"skillhub/internal/entrypoints/cli"
-	"skillhub/internal/entrypoints/tui"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/adapters/clock"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/adapters/git"
+	"github.com/Deca2242/skillhub/internal/adapters/github"
+	"github.com/Deca2242/skillhub/internal/adapters/httpsget"
+	"github.com/Deca2242/skillhub/internal/adapters/notify"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/adapters/settings"
+	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
+	"github.com/Deca2242/skillhub/internal/adapters/skillssh"
+	"github.com/Deca2242/skillhub/internal/adapters/statefile"
+	"github.com/Deca2242/skillhub/internal/adapters/systemd"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/entrypoints/cli"
+	"github.com/Deca2242/skillhub/internal/entrypoints/tui"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/version"
 )
 
 func main() {
@@ -48,6 +49,7 @@ func run(args []string, stdin *os.File, stdout, stderr *os.File) int {
 		Stdin: stdin, Stdout: stdout, Stderr: stderr,
 		Interactive: interactive,
 		Executable:  exe,
+		Version:     version.String(),
 		NewApp:      compose,
 		TUI: func(out, errOut io.Writer) int {
 			a, err := compose()

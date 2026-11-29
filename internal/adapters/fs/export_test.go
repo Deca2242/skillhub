@@ -1,9 +1,10 @@
 package fs
 
 import (
+	iofs "io/fs"
 	"os"
 
-	"skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
 // LinkHooks replaces single kernel calls of a LinkOps in tests. A nil field
@@ -39,12 +40,39 @@ func NewFileOpsWithSync(guard paths.Guard, sync func(f *os.File) error) *FileOps
 	return f
 }
 
+// CopyFileForTest exposes copyFile for TOCTOU and O_NOFOLLOW testing.
+func CopyFileForTest(f *FileOps, src, dst string, srcInfo iofs.FileInfo) error {
+	return f.copyFile(src, dst, srcInfo)
+}
+
 // NewProjectOpsForTest builds a ProjectOps with a custom rename function for
 // testing EXDEV and kernel rename error handling.
 func NewProjectOpsForTest(guard paths.Guard, rename func(olddirfd int, oldpath string, newdirfd int, newpath string, flags uint) error) *ProjectOps {
 	ops := NewProjectOps(guard)
 	if rename != nil {
 		ops.rename = rename
+	}
+	return ops
+}
+
+// ProjectCopyHooks replaces fsyncDir, fchmod, and fsyncFile in ProjectOps.CopySkill tests.
+type ProjectCopyHooks struct {
+	FsyncDir  func(dir string) error
+	Fchmod    func(f *os.File, perm iofs.FileMode) error
+	FsyncFile func(f *os.File) error
+}
+
+// NewProjectOpsWithCopyHooksForTest builds a ProjectOps with CopySkill hooks.
+func NewProjectOpsWithCopyHooksForTest(guard paths.Guard, hooks ProjectCopyHooks) *ProjectOps {
+	ops := NewProjectOps(guard)
+	if hooks.FsyncDir != nil {
+		ops.fsyncDir = hooks.FsyncDir
+	}
+	if hooks.Fchmod != nil {
+		ops.fchmod = hooks.Fchmod
+	}
+	if hooks.FsyncFile != nil {
+		ops.fsyncFile = hooks.FsyncFile
 	}
 	return ops
 }

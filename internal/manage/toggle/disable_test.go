@@ -8,12 +8,12 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/adapters/statefile"
-	"skillhub/internal/data"
-	"skillhub/internal/graph"
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/adapters/statefile"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // removedPaths lists the paths of a change's removed links, sorted.

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // replacement is one of the in-place replacements of docs/design-v2.md

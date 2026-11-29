@@ -9,10 +9,10 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/data"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // TestInstallRefusesWithoutWriting: every refusal is a typed error and

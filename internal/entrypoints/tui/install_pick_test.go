@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 func publishCatalogRepo(t *testing.T, mc *machine, count int) {

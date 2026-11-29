@@ -3,9 +3,9 @@ package app
 import (
 	"time"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // The common contract of the version 2 operations (docs/design-v2.md section

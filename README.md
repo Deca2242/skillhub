@@ -42,20 +42,55 @@ ayuda • q salir
 
 ## Instalar y probar
 
-Necesitas Go 1.27. Clona o descarga este repositorio y, desde su carpeta raíz, compila y lista tus
-skills:
+### Usar un binario publicado
+
+Cuando haya una versión publicada, descarga desde [GitHub Releases](https://github.com/Deca2242/skillhub/releases)
+el archivo `.tar.gz` de tu arquitectura y el `checksums.txt` de la misma versión. No necesitas Go.
+Guarda solo esos dos archivos en una carpeta vacía y, desde allí, verifica la suma antes de extraer
+el binario:
+
+```bash
+sha256sum --check --ignore-missing checksums.txt
+```
+
+Continúa solo si el archivo descargado figura como verificado. Este ejemplo es para Linux en
+`amd64` (x86-64); en `arm64` (AArch64), usa `skillhub_linux_arm64.tar.gz`.
+
+```bash
+tar -xzf skillhub_linux_amd64.tar.gz skillhub
+install -Dm 0755 skillhub "$HOME/.local/bin/skillhub"
+```
+
+### Instalar con `go install` o compilar desde el código fuente
+
+Necesitas Go 1.27. Para instalar directamente desde GitHub:
+
+```bash
+go install github.com/Deca2242/skillhub/cmd/skillhub@latest
+```
+
+O bien clona el repositorio y compila desde su carpeta raíz:
 
 ```bash
 go build -o bin/skillhub ./cmd/skillhub
-./bin/skillhub scan
+install -Dm 0755 bin/skillhub "$HOME/.local/bin/skillhub"
 ```
+
+### Comprobar la instalación
+
+Con `$HOME/.local/bin` en tu `PATH`, ejecuta:
+
+```bash
+skillhub --version
+skillhub scan
+```
+
+`--version` muestra la versión y, si están disponibles, el commit y su fecha. Una compilación
+local sin versión publicada muestra `dev`. Si no copiaste el binario al `PATH`, usa su ruta,
+por ejemplo `./bin/skillhub` al compilar desde el código fuente.
 
 `scan` lista tus skills sin instalar ni cambiar nada. Para empezar no hace falta configurar nada más: ni
 `gh`, ni el catálogo, ni la revisión en segundo plano.
-
-Opcional: copia el binario a una carpeta de tu `PATH`, por ejemplo con
-`install -m 0755 bin/skillhub ~/.local/bin/skillhub`. En el resto de este README, `skillhub` es ese
-binario; si no lo copiaste, escribe `./bin/skillhub`.
 
 ### Tres recorridos que no cambian nada
 
@@ -109,6 +144,15 @@ sospechoso»; informan, pero no deciden. Si la actualización te convence,
 
 **Estado.** Están terminadas la versión 1 (ver y actualizar) y la 2 (gestionar las skills de todos los
 agentes desde un solo lugar). skillhub se desarrolla y se prueba en Linux.
+
+| Sistema | Arquitectura | Binario de publicación |
+|---|---|---|
+| Linux | `amd64` (x86-64) | `skillhub_linux_amd64.tar.gz` |
+| Linux | `arm64` (AArch64) | `skillhub_linux_arm64.tar.gz` |
+| macOS y Windows | — | Sin soporte ni binarios |
+
+Los comandos `background` gestionan la revisión en segundo plano en Linux y requieren systemd
+en la sesión de usuario. El inventario y la revisión manual no requieren systemd.
 
 **Dónde busca.** En el almacén, `~/.agents/skills` (la carpeta compartida donde instala `npx skills`), y
 en el directorio global de skills de cada agente que conoce. Su tabla de agentes viene de la

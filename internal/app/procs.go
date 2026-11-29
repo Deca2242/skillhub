@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strconv"
 
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // harnessCommands maps the program name of a harness process to its

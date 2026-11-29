@@ -16,12 +16,15 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
+
+const defaultCommandTimeout = 10 * time.Second
 
 var _ ports.BackgroundService = (*Service)(nil)
 
@@ -186,6 +189,11 @@ func (s *Service) systemctl(ctx context.Context, args ...string) error {
 }
 
 func (s *Service) run(ctx context.Context, args ...string) (ports.Result, error) {
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultCommandTimeout)
+		defer cancel()
+	}
 	res, err := s.runner.Run(ctx, ports.Command{Name: "systemctl", Args: append([]string{"--user"}, args...)})
 	if err != nil {
 		return ports.Result{}, fmt.Errorf("systemctl --user %s: %w", strings.Join(args, " "), err)

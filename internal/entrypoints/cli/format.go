@@ -9,8 +9,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // writeJSON writes v as indented JSON with a final newline.

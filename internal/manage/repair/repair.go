@@ -19,14 +19,15 @@ import (
 	"reflect"
 	"slices"
 
-	"skillhub/internal/data"
-	"skillhub/internal/doctor"
-	"skillhub/internal/graph"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/doctor"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // Observer observes the machine: the graph as it is now.
@@ -51,7 +52,7 @@ type Toggler interface {
 
 // StateReader reads skillhub's persisted state.
 type StateReader interface {
-	Load() (domain.PersistedState, error)
+	ports.StateReader
 }
 
 // LockReader reads the npx skills global lock.
@@ -91,8 +92,17 @@ type Planner struct {
 	d Deps
 }
 
-// New builds a Planner.
+// New builds a Planner. It panics if Observe, Plans, Toggle, State, Lock,
+// or Stat is nil.
 func New(d Deps) *Planner {
+	const constructor = "repair.New"
+	ports.RequireDependency(constructor, "Observe", d.Observe)
+	ports.RequireDependency(constructor, "Plans", d.Plans)
+	ports.RequireDependency(constructor, "Toggle", d.Toggle)
+	ports.RequireDependency(constructor, "State", d.State)
+	ports.RequireDependency(constructor, "Lock", d.Lock)
+	ports.RequireDependency(constructor, "Stat", d.Stat)
+
 	if d.HashDir == nil {
 		d.HashDir = treehash.Dir
 	}

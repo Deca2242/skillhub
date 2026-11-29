@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"skillhub/internal/adapters/skillslock"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 // dropper is what the engine's LockDropper asks for; the store and the double

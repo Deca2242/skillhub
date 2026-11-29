@@ -11,11 +11,11 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestProjectOpsObserveCopyRemoveRestoreParityAndCleanup(t *testing.T) {
@@ -337,7 +337,24 @@ func TestProjectOpsFindObserveRemoveAndCreateLinks(t *testing.T) {
 	if err := ops.CreateLink(proj, string(fsadapter.ProjectRootAgents), "homonym", relTarget); !errors.Is(err, iofs.ErrExist) {
 		t.Fatalf("CreateLink(existing) = %v, want ErrExist", err)
 	}
-	mustNoErr(t, "remove .agents", os.RemoveAll(filepath.Join(proj, ".agents")))
+	// CreateLink refuses targets that resolve inside a forbidden prefix.
+	mustSymlink(t, filepath.Join(forbidden, "ext-skill"), filepath.Join(proj, ".claude", "skills", "to-forbidden"))
+	mustNoErr(t, "remove .agents before forbidden CreateLink", os.RemoveAll(filepath.Join(proj, ".agents")))
+	for _, tc := range []struct {
+		name   string
+		target string
+	}{
+		{name: "absolute forbidden", target: filepath.Join(forbidden, "ext-skill")},
+		{name: "relative traversal to forbidden", target: "../../../forbidden/ext-skill"},
+		{name: "relative symlink to forbidden", target: "../../.claude/skills/to-forbidden"},
+	} {
+		if err := ops.CreateLink(proj, string(fsadapter.ProjectRootAgents), "bad-link", tc.target); !errors.Is(err, paths.ErrForbidden) {
+			t.Fatalf("CreateLink(%s) = %v, want ErrForbidden", tc.name, err)
+		}
+		if _, err := os.Lstat(filepath.Join(proj, ".agents")); !errors.Is(err, iofs.ErrNotExist) {
+			t.Fatalf("CreateLink(%s) created .agents despite forbidden target: %v", tc.name, err)
+		}
+	}
 	mustNoErr(t, "CreateLink(recreate root)", ops.CreateLink(proj, string(fsadapter.ProjectRootAgents), "golang-code-style", relTarget))
 	raw, err := os.Readlink(filepath.Join(proj, ".agents", "skills", "golang-code-style"))
 	mustNoErr(t, "Readlink after CreateLink", err)
@@ -348,4 +365,237 @@ func TestProjectOpsFindObserveRemoveAndCreateLinks(t *testing.T) {
 	if afterFDs := openFDs(t); !slices.Equal(beforeFDs, afterFDs) {
 		t.Fatalf("FDs leaked:\nbefore: %v\nafter:  %v", beforeFDs, afterFDs)
 	}
+}
+
+func TestProjectOpsCopySkillSyncsAndHashesBeforeChmodAndCleansUpWritable(t *testing.T) {
+	t.Run("fsyncs copied dirs before applying restrictive chmod, then syncs open fds and parent", func(t *testing.T) {
+		base := t.TempDir()
+		proj := filepath.Join(base, "proj")
+		skillDir := filepath.Join(proj, ".agents", "skills", "alpha")
+		mustWriteFileMode(t, filepath.Join(skillDir, "SKILL.md"), "---\nname: alpha\n---\nAlpha\n", 0o644)
+		mustWriteFileMode(t, filepath.Join(skillDir, "assets", "data.txt"), "data\n", 0o440)
+		mustNoErr(t, "chmod assets", os.Chmod(filepath.Join(skillDir, "assets"), 0o555))
+		t.Cleanup(func() {
+			_ = os.Chmod(filepath.Join(skillDir, "assets"), 0o755)
+		})
+
+		beforeFDs := openFDs(t)
+		var events []string
+		ops := fsadapter.NewProjectOpsWithCopyHooksForTest(paths.Guard{}, fsadapter.ProjectCopyHooks{
+			FsyncDir: func(dir string) error {
+				events = append(events, "fsync-dir:"+filepath.Base(dir))
+				f, err := os.Open(dir)
+				if err != nil {
+					return err
+				}
+				defer func() { _ = f.Close() }()
+				return f.Sync()
+			},
+			Fchmod: func(f *os.File, perm iofs.FileMode) error {
+				events = append(events, "fchmod:"+filepath.Base(f.Name()))
+				return f.Chmod(perm)
+			},
+			FsyncFile: func(f *os.File) error {
+				events = append(events, "fsync-fd:"+filepath.Base(f.Name()))
+				return f.Sync()
+			},
+		})
+
+		dst := filepath.Join(base, "snap", "copy")
+		mustNoErr(t, "mkdir snap", os.MkdirAll(filepath.Dir(dst), 0o755))
+		t.Cleanup(func() {
+			_ = os.Chmod(filepath.Join(dst, "assets"), 0o755)
+		})
+
+		_, err := ops.CopySkill(proj, string(fsadapter.ProjectRootAgents), "alpha", dst)
+		mustNoErr(t, "CopySkill", err)
+
+		wantEvents := []string{
+			"fsync-dir:assets",
+			"fsync-dir:copy",
+			"fsync-dir:snap",
+			"fchmod:assets",
+			"fsync-fd:assets",
+			"fchmod:copy",
+			"fsync-fd:copy",
+			"fsync-dir:snap",
+		}
+		if !slices.Equal(events, wantEvents) {
+			t.Fatalf("events = %v, want %v", events, wantEvents)
+		}
+
+		assetsInfo, err := os.Lstat(filepath.Join(dst, "assets"))
+		mustNoErr(t, "lstat dst/assets", err)
+		if got := assetsInfo.Mode().Perm(); got != 0o555 {
+			t.Fatalf("dst/assets mode = %o, want 0555", got)
+		}
+		if afterFDs := openFDs(t); !slices.Equal(beforeFDs, afterFDs) {
+			t.Fatalf("FDs leaked:\nbefore: %v\nafter:  %v", beforeFDs, afterFDs)
+		}
+	})
+
+	t.Run("syncs open dir fd after fchmod even when mode becomes 0o000", func(t *testing.T) {
+		base := t.TempDir()
+		proj := filepath.Join(base, "proj")
+		skillDir := filepath.Join(proj, ".agents", "skills", "alpha")
+		mustWriteFileMode(t, filepath.Join(skillDir, "SKILL.md"), "---\nname: alpha\n---\nAlpha\n", 0o644)
+		mustWriteFileMode(t, filepath.Join(skillDir, "assets", "data.txt"), "data\n", 0o440)
+
+		beforeFDs := openFDs(t)
+		dst := filepath.Join(base, "snap", "copy")
+		mustNoErr(t, "mkdir snap", os.MkdirAll(filepath.Dir(dst), 0o755))
+		t.Cleanup(func() {
+			_ = os.Chmod(filepath.Join(dst, "assets"), 0o755)
+		})
+
+		var syncedZeroMode bool
+		ops := fsadapter.NewProjectOpsWithCopyHooksForTest(paths.Guard{}, fsadapter.ProjectCopyHooks{
+			Fchmod: func(f *os.File, perm iofs.FileMode) error {
+				if f.Name() == filepath.Join(dst, "assets") {
+					perm = 0o000
+				}
+				return f.Chmod(perm)
+			},
+			FsyncFile: func(f *os.File) error {
+				if f.Name() == filepath.Join(dst, "assets") {
+					syncedZeroMode = true
+				}
+				return f.Sync()
+			},
+		})
+
+		_, err := ops.CopySkill(proj, string(fsadapter.ProjectRootAgents), "alpha", dst)
+		mustNoErr(t, "CopySkill", err)
+		if !syncedZeroMode {
+			t.Fatal("expected fsync on open fd after fchmod 0o000")
+		}
+		assetsInfo, err := os.Lstat(filepath.Join(dst, "assets"))
+		mustNoErr(t, "lstat dst/assets", err)
+		if got := assetsInfo.Mode().Perm(); got != 0o000 {
+			t.Fatalf("dst/assets mode = %o, want 0000", got)
+		}
+		if afterFDs := openFDs(t); !slices.Equal(beforeFDs, afterFDs) {
+			t.Fatalf("FDs leaked:\nbefore: %v\nafter:  %v", beforeFDs, afterFDs)
+		}
+	})
+
+	t.Run("failure during or after restrictive chmod cleans up read-only subdirs and joins cleanup errors", func(t *testing.T) {
+		base := t.TempDir()
+		proj := filepath.Join(base, "proj")
+		skillDir := filepath.Join(proj, ".agents", "skills", "alpha")
+		mustWriteFileMode(t, filepath.Join(skillDir, "SKILL.md"), "---\nname: alpha\n---\nAlpha\n", 0o644)
+		mustWriteFileMode(t, filepath.Join(skillDir, "assets", "data.txt"), "data\n", 0o440)
+		mustNoErr(t, "chmod assets", os.Chmod(filepath.Join(skillDir, "assets"), 0o555))
+		t.Cleanup(func() {
+			_ = os.Chmod(filepath.Join(skillDir, "assets"), 0o755)
+		})
+
+		beforeFDs := openFDs(t)
+		injectedChmod := errors.New("injected chmod failure")
+		dst := filepath.Join(base, "snap", "copy")
+		mustNoErr(t, "mkdir snap", os.MkdirAll(filepath.Dir(dst), 0o755))
+
+		ops := fsadapter.NewProjectOpsWithCopyHooksForTest(paths.Guard{}, fsadapter.ProjectCopyHooks{
+			Fchmod: func(f *os.File, perm iofs.FileMode) error {
+				if f.Name() == dst {
+					// Child "assets" is already 0o555 here; failing on dst must still
+					// make "assets" writable and remove dst completely.
+					return injectedChmod
+				}
+				return f.Chmod(perm)
+			},
+		})
+		t.Cleanup(func() {
+			_ = os.Chmod(filepath.Join(dst, "assets"), 0o755)
+		})
+
+		_, err := ops.CopySkill(proj, string(fsadapter.ProjectRootAgents), "alpha", dst)
+		if !errors.Is(err, injectedChmod) {
+			t.Fatalf("CopySkill err = %v, want injectedChmod", err)
+		}
+		if _, statErr := os.Lstat(dst); !errors.Is(statErr, iofs.ErrNotExist) {
+			t.Fatalf("dst still exists after failed CopySkill: %v", statErr)
+		}
+
+		// Failure of post-chmod fd fsync on a 0o555 dir must clean up read-only subdirs.
+		injectedFsync := errors.New("injected post-chmod fsync failure")
+		dstFsync := filepath.Join(base, "snap-fsync", "copy")
+		mustNoErr(t, "mkdir snap-fsync", os.MkdirAll(filepath.Dir(dstFsync), 0o755))
+		t.Cleanup(func() {
+			_ = os.Chmod(filepath.Join(dstFsync, "assets"), 0o755)
+		})
+		opsFsync := fsadapter.NewProjectOpsWithCopyHooksForTest(paths.Guard{}, fsadapter.ProjectCopyHooks{
+			FsyncFile: func(f *os.File) error {
+				if f.Name() == filepath.Join(dstFsync, "assets") {
+					return injectedFsync
+				}
+				return f.Sync()
+			},
+		})
+		_, errFsync := opsFsync.CopySkill(proj, string(fsadapter.ProjectRootAgents), "alpha", dstFsync)
+		if !errors.Is(errFsync, injectedFsync) {
+			t.Fatalf("CopySkill errFsync = %v, want injectedFsync", errFsync)
+		}
+		if _, statErr := os.Lstat(dstFsync); !errors.Is(statErr, iofs.ErrNotExist) {
+			t.Fatalf("dstFsync still exists after failed post-chmod fsync: %v", statErr)
+		}
+
+		// Failure of final parent fsync after all chmods must clean up read-only subdirs.
+		injectedParentFsync := errors.New("injected final parent fsync failure")
+		dstParent := filepath.Join(base, "snap-parent", "copy")
+		mustNoErr(t, "mkdir snap-parent", os.MkdirAll(filepath.Dir(dstParent), 0o755))
+		t.Cleanup(func() {
+			_ = os.Chmod(filepath.Join(dstParent, "assets"), 0o755)
+		})
+		var parentSyncCount int
+		opsParent := fsadapter.NewProjectOpsWithCopyHooksForTest(paths.Guard{}, fsadapter.ProjectCopyHooks{
+			FsyncDir: func(dir string) error {
+				if dir == filepath.Dir(dstParent) {
+					parentSyncCount++
+					if parentSyncCount == 2 {
+						return injectedParentFsync
+					}
+				}
+				return nil
+			},
+		})
+		_, errParent := opsParent.CopySkill(proj, string(fsadapter.ProjectRootAgents), "alpha", dstParent)
+		if !errors.Is(errParent, injectedParentFsync) {
+			t.Fatalf("CopySkill errParent = %v, want injectedParentFsync", errParent)
+		}
+		if _, statErr := os.Lstat(dstParent); !errors.Is(statErr, iofs.ErrNotExist) {
+			t.Fatalf("dstParent still exists after failed final parent fsync: %v", statErr)
+		}
+
+		// When cleanup itself fails after post-chmod fsync error, CopySkill must join the cleanup error.
+		if os.Geteuid() != 0 {
+			dst2 := filepath.Join(base, "snap2", "copy")
+			mustNoErr(t, "mkdir snap2", os.MkdirAll(filepath.Dir(dst2), 0o755))
+			t.Cleanup(func() {
+				_ = os.Chmod(filepath.Dir(dst2), 0o755)
+				_ = os.Chmod(filepath.Join(dst2, "assets"), 0o755)
+			})
+			ops2 := fsadapter.NewProjectOpsWithCopyHooksForTest(paths.Guard{}, fsadapter.ProjectCopyHooks{
+				FsyncFile: func(f *os.File) error {
+					if f.Name() == dst2 {
+						// Make parent read-only so cleanup removal fails with EACCES.
+						_ = os.Chmod(filepath.Dir(dst2), 0o555)
+						return injectedFsync
+					}
+					return f.Sync()
+				},
+			})
+			_, err2 := ops2.CopySkill(proj, string(fsadapter.ProjectRootAgents), "alpha", dst2)
+			if !errors.Is(err2, injectedFsync) {
+				t.Fatalf("CopySkill err2 = %v, want injectedFsync", err2)
+			}
+			if !errors.Is(err2, iofs.ErrPermission) {
+				t.Fatalf("CopySkill err2 = %v, want joined ErrPermission from cleanup", err2)
+			}
+		}
+
+		if afterFDs := openFDs(t); !slices.Equal(beforeFDs, afterFDs) {
+			t.Fatalf("FDs leaked:\nbefore: %v\nafter:  %v", beforeFDs, afterFDs)
+		}
+	})
 }

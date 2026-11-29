@@ -9,11 +9,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"skillhub/internal/adapters/github"
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/adapters/github"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 type counting304Runner struct {

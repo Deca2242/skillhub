@@ -6,14 +6,13 @@ import (
 	"fmt"
 	"strings"
 
-	"charm.land/bubbles/v2/table"
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 // The version 2 operations in the TUI (docs/design-v2.md sections 9, 10
@@ -40,40 +39,59 @@ type manage struct {
 	revision    app.Revision
 	// checks are the agent check boxes on screen (checks.go), of a skill or
 	// of an install's step 3; chain is the rest of a choice of agents.
-	checks checks
-	chain  chain
-	review viewport.Model
+	checks        checks
+	chain         chain
+	review        viewport.Model
+	reviewContent string
 
 	findings       []app.Finding
 	findingsLoaded bool
 	// health is the row of the Salud list the cursor is on, kept by its
-	// finding (healthSel); findingsTable moves it through the rows
+	// finding (healthSel); findingsList moves it through the rows
 	// healthList gives (grouped by skill, INV10), and doctorTop is the
 	// first line the list shows.
-	health    healthSel
-	doctorTop int
+	health       healthSel
+	doctorTop    int
+	healthGroups []*healthGroup
+	healthRows   []healthRow
+	healthGentle int
+	healthCached bool
 	// searching is set while Doctor's findings are looked for.
-	searching     bool
-	findingsTable table.Model
-	finding       app.Finding
-	offer         app.Offer
-	repair        string
-	cursor        int
+	searching    bool
+	findingsList listCursor
+	finding      app.Finding
+	offer        app.Offer
+	repair       string
+	cursor       int
 
 	// asked is the asynchronous request whose result the screen waits for,
 	// and seq numbers them (B1 and B2 of W8's verifier).
 	asked asked
 	seq   int
 
+	// resolving and discarding count in-flight ResolveInstall and DiscardRevision
+	// commands; while either > 0, a new install waits in pendingResolve rather
+	// than racing on staging.
+	resolving      int
+	discarding     int
+	pendingResolve *pendingResolve
+
 	// help scrolls the help when it does not fit the terminal.
 	help       viewport.Model
 	helpScroll bool
 }
 
-// asked is a request in flight: its number and the screen that asked.
+type pendingResolve struct {
+	ctx    context.Context
+	source string
+	id     int
+}
+
+// asked is a request in flight: its number, screen, and mode.
 type asked struct {
 	id     int
 	screen Screen
+	mode   viewMode
 }
 
 func newManage() manage {
@@ -88,12 +106,12 @@ func newManage() manage {
 	rv := viewport.New(viewport.WithWidth(94), viewport.WithHeight(16))
 	rv.SoftWrap = true
 	return manage{
-		prompt:        pr,
-		source:        src,
-		planView:      pv,
-		review:        rv,
-		findingsTable: newList(),
-		help:          viewport.New(viewport.WithWidth(94), viewport.WithHeight(16)),
+		prompt:       pr,
+		source:       src,
+		planView:     pv,
+		review:       rv,
+		findingsList: newListCursor(),
+		help:         viewport.New(viewport.WithWidth(94), viewport.WithHeight(16)),
 	}
 }
 
@@ -132,6 +150,11 @@ type repairsMsg struct {
 	err     error
 }
 
+type revisionDiscardedMsg struct {
+	id  int
+	err error
+}
+
 // updateManage handles the messages of the version 2 flows; ok is false
 // for any other message.
 func (m *Model) updateManage(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
@@ -141,8 +164,7 @@ func (m *Model) updateManage(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	case appliedMsg:
 		return m, m.handleApplied(msg), true
 	case resolvedMsg:
-		m.handleResolved(msg)
-		return m, nil, true
+		return m, m.handleResolved(msg), true
 	case findingsMsg:
 		m.handleFindings(msg)
 		return m, nil, true
@@ -152,42 +174,90 @@ func (m *Model) updateManage(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	case choicesMsg:
 		m.handleChoices(msg)
 		return m, nil, true
+	case revisionDiscardedMsg:
+		if m.v2.discarding > 0 {
+			m.v2.discarding--
+		}
+		if msg.err != nil {
+			m.setStatus(statusWarn, strings.TrimSpace(m.status+"\n"+text.TUIDiscardFailed))
+		}
+		return m, m.startPendingResolve(), true
 	}
 	return m, nil, false
 }
 
-// ask numbers a new asynchronous request from the active screen. Its
+// ask numbers a new asynchronous request from the active screen and mode. Its
 // result may change the mode only while fresh holds.
 func (m *Model) ask() int {
 	m.v2.seq++
-	m.v2.asked = asked{id: m.v2.seq, screen: m.screen}
+	m.v2.asked = asked{id: m.v2.seq, screen: m.screen, mode: m.mode}
 	return m.v2.seq
 }
 
 // fresh reports whether the result of request id may still change the
-// mode: it is the request in flight, and the user is on the screen that
-// asked, in no other mode. A key typed meanwhile for another mode, such as
-// the filter, never confirms what arrives late.
+// mode: it is the request in flight, and the user is on the screen and mode
+// that asked. A key typed meanwhile for another mode, such as the filter,
+// never confirms what arrives late.
 func (m *Model) fresh(id int) bool {
-	return id == m.v2.asked.id && m.screen == m.v2.asked.screen && m.mode == modeNormal
+	return id == m.v2.asked.id && m.screen == m.v2.asked.screen && m.mode == m.v2.asked.mode
 }
 
 // dropStale tells the user a result arrived too late and was dropped.
 func (m *Model) dropStale() {
-	m.status = text.TUIStaleResult
+	m.setStatus(statusWarn, text.TUIStaleResult)
 }
 
-// discardRevision discards the prepared copy of the install in progress,
-// if any: an install that is not applied leaves no copy behind.
-func (m *Model) discardRevision() {
+func discardRevisionCmd(a *app.App, rev app.Revision, id int) tea.Cmd {
+	return func() tea.Msg {
+		return revisionDiscardedMsg{id: id, err: a.DiscardRevision(rev)}
+	}
+}
+
+func (m *Model) startDiscard(rev app.Revision, id int) tea.Cmd {
+	if rev.Prepared.StagedPath == "" {
+		return nil
+	}
+	m.v2.discarding++
+	return discardRevisionCmd(m.app, rev, id)
+}
+
+func (m *Model) startPendingResolve() tea.Cmd {
+	if m.v2.resolving > 0 || m.v2.discarding > 0 || m.v2.pendingResolve == nil {
+		return nil
+	}
+	req := *m.v2.pendingResolve
+	m.v2.pendingResolve = nil
+	if !m.fresh(req.id) {
+		m.cancelResolve()
+		m.busy = false
+		m.dropStale()
+		return nil
+	}
+	m.v2.resolving++
+	return tea.Batch(resolveCmd(req.ctx, m.app, req.source, req.id), m.spinner.Tick)
+}
+
+func (m *Model) startResolve(source string) tea.Cmd {
+	m.cancelResolve()
+	m.busy = true
+	m.setStatus(statusInfo, text.TUIResolving)
+	id := m.ask()
+	ctx, cancel := context.WithCancel(context.Background())
+	m.resolveCancel = cancel
+	if m.v2.resolving > 0 || m.v2.discarding > 0 {
+		m.v2.pendingResolve = &pendingResolve{ctx: ctx, source: source, id: id}
+		return nil
+	}
+	m.v2.resolving++
+	return resolveCmd(ctx, m.app, source, id)
+}
+
+// discardRevision clears the prepared copy of the install in progress and
+// returns a command that removes it from staging off the event loop.
+func (m *Model) discardRevision() tea.Cmd {
 	rev := m.v2.revision
 	m.v2.revision = app.Revision{}
-	if rev.Prepared.StagedPath == "" {
-		return
-	}
-	if err := m.app.DiscardRevision(rev); err != nil {
-		m.status = strings.TrimSpace(m.status + "\n" + text.TUIDiscardFailed)
-	}
+	return m.startDiscard(rev, m.v2.seq)
 }
 
 // startPlan plans req in the background.
@@ -203,7 +273,7 @@ func (m *Model) handlePlanned(msg plannedMsg) tea.Cmd {
 		m.dropStale()
 		m.v2.chain = chain{}
 		if msg.req.Action == app.ActionInstall {
-			m.discardRevision()
+			return m.discardRevision()
 		}
 		return nil
 	}
@@ -211,17 +281,18 @@ func (m *Model) handlePlanned(msg plannedMsg) tea.Cmd {
 		defer m.stopChain()
 	}
 	if msg.err != nil {
+		var cmd tea.Cmd
 		if msg.req.Action == app.ActionInstall {
-			defer m.discardRevision()
+			cmd = m.discardRevision()
 		}
 		if errors.Is(msg.err, app.ErrNeedsCanonical) && msg.req.Action == app.ActionRepair && len(m.v2.finding.Paths) > 0 {
 			m.v2.cursor = 0
 			m.mode = modeCanonical
 			m.status = ""
-			return nil
+			return cmd
 		}
 		m.status = explainManage(msg.err, msg.req)
-		return nil
+		return cmd
 	}
 	p := msg.p
 	if p.PlanID == "" {
@@ -255,11 +326,15 @@ func (m *Model) planSummary() text.Summary {
 // layoutPlan gives the technical detail the room the summary, the header
 // and the footer leave.
 func (m *Model) layoutPlan() {
-	w := max(40, m.width)
+	w := m.boxWidth()
 	summary := lipgloss.Height(m.renderSummary(w, m.planSummary()))
-	room := m.height - 1 - summary - 2 - 1 - lipgloss.Height(m.renderFooter())
-	m.v2.planView.SetWidth(max(30, w-4))
-	m.v2.planView.SetHeight(max(3, room))
+	help := lipgloss.Height(m.styles.muted.Width(w).Render(text.TUIDetailsHelp))
+	room := m.bodyHeight() - summary - m.styles.frame.GetVerticalFrameSize() - help
+	if m.v2.plan.Request.Action == app.ActionInstall || m.v2.chain.total > 1 {
+		room-- // step label
+	}
+	m.v2.planView.SetWidth(w - m.styles.frame.GetHorizontalFrameSize())
+	m.v2.planView.SetHeight(max(1, room))
 }
 
 func (m *Model) handlePlanKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -281,7 +356,7 @@ func (m *Model) handlePlanKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 		m.status = sentence(text.NotConfirmed)
 		m.stopChain()
 		if m.v2.plan.Request.Action == app.ActionInstall {
-			m.discardRevision()
+			return m, m.discardRevision()
 		}
 		return m, nil
 	}
@@ -293,12 +368,13 @@ func (m *Model) handlePlanKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 func (m *Model) handleApplied(msg appliedMsg) tea.Cmd {
 	m.busy = false
 	res := msg.res
+	var cmds []tea.Cmd
 	switch {
 	case res.ClosePending:
 		m.managedPending = true
 		m.status = sentence(text.ClosePending(res.Committed, res.SnapshotID, msg.err))
 		if msg.req.Action == app.ActionInstall {
-			m.discardRevision()
+			cmds = append(cmds, m.discardRevision())
 		}
 	case res.SnapshotID != "":
 		// The operation ran: an error after it is only a warning (A4 of L51).
@@ -323,15 +399,15 @@ func (m *Model) handleApplied(msg appliedMsg) tea.Cmd {
 		// Nothing ran, and the user left: the new plan is not shown.
 		m.dropStale()
 		if msg.req.Action == app.ActionInstall {
-			m.discardRevision()
+			cmds = append(cmds, m.discardRevision())
 		}
 	default:
 		m.status = explainManage(msg.err, msg.req)
 		if msg.req.Action == app.ActionInstall {
-			m.discardRevision()
+			cmds = append(cmds, m.discardRevision())
 		}
 	}
-	cmds := []tea.Cmd{loadDataCmd(m.app)}
+	cmds = append(cmds, m.loadData())
 	if m.v2.findingsLoaded {
 		cmds = append(cmds, findingsCmd(m.app))
 	}
@@ -473,7 +549,7 @@ func notOffered(k string, acts app.SkillActions, known bool) string {
 // selectedParked is the key of the disabled skill on the selected row, or
 // "" when the row is no disabled skill.
 func (m *Model) selectedParked() string {
-	idx := m.skillsTable.Cursor()
+	idx := m.skillsList.Cursor()
 	if idx < 0 || idx >= len(m.skillRows) {
 		return ""
 	}
@@ -518,6 +594,11 @@ func (m *Model) undoManaged(row HistoryRow) tea.Cmd {
 // handleInstallKey handles the Install screen outside its prompts.
 func (m *Model) handleInstallKey(k string) (tea.Model, tea.Cmd) {
 	if m.app.HasCatalog() {
+		if k == "enter" && m.v2.discarding > 0 && !m.busy && !m.catalogLoading {
+			if entry, ok := m.selectedCatalogEntry(); ok && !entry.Installed && entry.Installable {
+				return m, m.startResolve(entry.InstallSource)
+			}
+		}
 		return m, m.handleCatalogKey(k)
 	}
 	if k == "enter" && !m.busy {
@@ -548,14 +629,11 @@ func (m *Model) handleInstallInputKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 		}
 		input.Blur()
 		m.mode = modeNormal
-		m.busy = true
-		m.status = text.TUIResolving
-		return m, resolveCmd(m.app, src, m.ask())
+		return m, m.startResolve(src)
 	case "esc":
 		input.Blur()
 		m.mode = modeNormal
-		m.discardRevision()
-		return m, nil
+		return m, m.discardRevision()
 	}
 	var cmd tea.Cmd
 	*input, cmd = input.Update(msg)
@@ -576,7 +654,7 @@ func (m *Model) handleInstallChecksKey(k string) (tea.Model, tea.Cmd) {
 		return m, m.startPlanInstall(m.v2.checks.chosen())
 	case "esc":
 		m.mode = modeNormal
-		m.discardRevision()
+		return m, m.discardRevision()
 	}
 	return m, nil
 }
@@ -588,15 +666,25 @@ func (m *Model) startPlanInstall(targets []string) tea.Cmd {
 	return planInstallCmd(m.app, m.v2.revision, targets, m.ask())
 }
 
-func (m *Model) handleResolved(msg resolvedMsg) {
-	m.busy = false
+func (m *Model) handleResolved(msg resolvedMsg) tea.Cmd {
+	if m.v2.resolving > 0 {
+		m.v2.resolving--
+	}
+	if msg.id == m.v2.asked.id {
+		m.cancelResolve()
+		m.busy = false
+	}
 	if !m.fresh(msg.id) {
-		m.dropStale()
-		if msg.err == nil {
-			m.v2.revision = msg.rev
-			m.discardRevision()
+		if !errors.Is(msg.err, context.Canceled) && m.v2.pendingResolve == nil {
+			m.dropStale()
 		}
-		return
+		if msg.err == nil && msg.rev.Prepared.StagedPath != "" {
+			return m.startDiscard(msg.rev, msg.id)
+		}
+		return m.startPendingResolve()
+	}
+	if errors.Is(msg.err, context.Canceled) {
+		return m.startPendingResolve()
 	}
 	if msg.err != nil {
 		if errors.Is(msg.err, app.ErrAmbiguousSkill) {
@@ -604,19 +692,21 @@ func (m *Model) handleResolved(msg resolvedMsg) {
 				m.v2.pickChoices = choices
 				m.v2.cursor = 0
 				m.mode = modeInstallPick
-				m.status = ""
-				return
+				m.clearStatus()
+				return nil
 			}
 		}
-		m.status = explainManage(msg.err, app.Request{Action: app.ActionInstall})
-		return
+		m.setStatus(statusError, explainManage(msg.err, app.Request{Action: app.ActionInstall}))
+		return nil
 	}
-	m.status = ""
+	m.clearStatus()
 	m.v2.revision = msg.rev
-	m.v2.review.SetContent(msg.review)
-	m.v2.review.GotoTop()
+	m.v2.reviewContent = msg.review
 	m.v2.checks = installChecks(msg.targets, msg.readers)
 	m.mode = modeInstallReview
+	m.layoutInstallReview()
+	m.v2.review.GotoTop()
+	return nil
 }
 
 func (m *Model) handleInstallPickKey(k string) (tea.Model, tea.Cmd) {
@@ -648,9 +738,7 @@ func (m *Model) handleInstallPickKey(k string) (tea.Model, tea.Cmd) {
 		m.v2.pickChoices = nil
 		m.v2.cursor = 0
 		m.mode = modeNormal
-		m.busy = true
-		m.status = text.TUIResolving
-		return m, resolveCmd(m.app, choice.Source, m.ask())
+		return m, m.startResolve(choice.Source)
 	}
 	return m, nil
 }
@@ -662,8 +750,7 @@ func (m *Model) handleInstallReviewKey(k string, msg tea.KeyPressMsg) (tea.Model
 		return m, nil
 	case "esc":
 		m.mode = modeNormal
-		m.discardRevision()
-		return m, nil
+		return m, m.discardRevision()
 	}
 	var cmd tea.Cmd
 	m.v2.review, cmd = m.v2.review.Update(msg)
@@ -715,14 +802,16 @@ func (m *Model) handleFindings(msg findingsMsg) {
 // handleDoctorKey moves through the rows of the Salud list, and enter reads
 // the repairs of the finding under the cursor: the same finding, and so the
 // same plan, from any skill that lists it.
-func (m *Model) handleDoctorKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+func (m *Model) handleDoctorKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// The rows may have changed since the last key: the skills of the broken
 	// links arrive after the findings. The cursor is still on its finding.
+	if !m.v2.healthCached {
+		m.refreshHealth()
+	}
 	groups, rows, _ := m.healthList()
-	m.syncHealth(groups, rows)
 	switch k {
 	case "enter":
-		idx := m.v2.findingsTable.Cursor()
+		idx := m.v2.findingsList.Cursor()
 		if m.busy || idx < 0 || idx >= len(rows) {
 			return m, nil
 		}
@@ -736,7 +825,7 @@ func (m *Model) handleDoctorKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.C
 		m.status = text.TUIReadRepairs
 		return m, repairsCmd(m.app, rows[idx].finding, m.ask())
 	case keyCompareSkills:
-		idx := m.v2.findingsTable.Cursor()
+		idx := m.v2.findingsList.Cursor()
 		if m.busy || idx < 0 || idx >= len(rows) {
 			return m, nil
 		}
@@ -746,23 +835,20 @@ func (m *Model) handleDoctorKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.C
 		}
 		return m.openCompareSkills(f.Skills[0], f.Skills[1], modeNormal)
 	}
-	var cmd tea.Cmd
-	m.v2.findingsTable, cmd = m.v2.findingsTable.Update(msg)
-	m.v2.health = healthAt(groups, rows, m.v2.findingsTable.Cursor())
-	return m, cmd
+	if m.v2.findingsList.HandleKey(k) {
+		m.v2.health = healthAt(groups, rows, m.v2.findingsList.Cursor())
+		m.syncDoctorScroll()
+	}
+	return m, nil
 }
 
 // syncHealth gives the cursor of the Salud list the rows healthList gives
 // now, and puts it on its finding wherever they list it, or in the list when
 // they no longer do.
 func (m *Model) syncHealth(groups []*healthGroup, rows []healthRow) {
-	trows := make([]table.Row, 0, len(rows))
-	for _, r := range rows {
-		trows = append(trows, table.Row{r.finding.ID})
-	}
-	m.v2.findingsTable.SetRows(trows)
+	m.v2.findingsList.SetLen(len(rows))
 	i := m.v2.health.at(groups, rows)
-	m.v2.findingsTable.SetCursor(max(0, i))
+	m.v2.findingsList.SetCursor(max(0, i))
 	m.v2.health = healthAt(groups, rows, i)
 }
 
@@ -825,20 +911,16 @@ func (m *Model) handleChooseKey(k string) (tea.Model, tea.Cmd) {
 // refreshFindings gives the cursor of the Salud list its rows: one per row
 // it stops at, so a finding listed under two skills has two.
 func (m *Model) refreshFindings() {
-	m.v2.findingsTable.SetColumns([]table.Column{{Title: text.TUIColFinding, Width: max(10, m.width-4)}})
-	groups, rows, _ := m.healthList()
-	m.syncHealth(groups, rows)
+	m.refreshHealth()
 }
 
 func (m *Model) resizeManage() {
-	w := max(40, m.width)
-	m.v2.findingsTable.SetWidth(w)
-	m.v2.findingsTable.SetHeight(max(6, m.height-9))
-	m.v2.review.SetWidth(max(30, w-8))
-	// The install summary takes four rows above the review.
-	m.v2.review.SetHeight(max(6, m.height-16))
+	m.v2.findingsList.SetHeight(max(6, m.height-9))
+	if m.mode == modeInstallReview {
+		m.layoutInstallReview()
+	}
 	m.layoutPlan()
-	m.refreshFindings()
+	m.syncDoctorScroll()
 }
 
 // PresentChoices renders a list with the cursor at cursor.
@@ -908,9 +990,8 @@ func applyPlanCmd(a *app.App, p app.Proposal, id int) tea.Cmd {
 
 // resolveCmd resolves and prepares source, then reads its review. A
 // prepared copy whose review cannot be read is discarded at once.
-func resolveCmd(a *app.App, source string, id int) tea.Cmd {
+func resolveCmd(ctx context.Context, a *app.App, source string, id int) tea.Cmd {
 	return func() tea.Msg {
-		ctx := context.Background()
 		rev, err := a.ResolveInstall(ctx, source)
 		if err != nil {
 			return resolvedMsg{id: id, err: err}

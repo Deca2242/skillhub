@@ -5,9 +5,9 @@ import (
 	"os"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // journalFaultState wraps faultState to allow failing Journal() reads on demand

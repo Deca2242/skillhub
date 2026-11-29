@@ -8,9 +8,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // The Skills screen of S13: the list on the left, with an icon and a short
@@ -75,24 +75,22 @@ func rowState(s domain.Skill) (RowKind, string) {
 
 // selectedRow is the row under the cursor.
 func (m *Model) selectedRow() (SkillRow, bool) {
-	idx := m.skillsTable.Cursor()
+	idx := m.skillsList.Cursor()
 	if idx < 0 || idx >= len(m.skillRows) {
 		return SkillRow{}, false
 	}
 	return m.skillRows[idx], true
 }
 
-// renderSkills lays out the list and the panel in the room the header and
-// the footer leave.
-func (m *Model) renderSkills() string {
+func (m *Model) skillsPrefix() string {
 	w := max(20, m.width)
-	c := m.counts()
+	c := m.currentCounts()
 	summary := ansi.Truncate(text.TUISkillsSummary(c), w, "…")
 	if c.Ignored > 0 {
 		// The ignored count ends the line: it wraps rather than be cut (UX4).
-		summary = lipgloss.NewStyle().Width(w).Render(text.TUISkillsSummary(c))
+		summary = m.styles.plain.Width(w).Render(text.TUISkillsSummary(c))
 	}
-	visSummary := ansi.Truncate(text.TUISkillsVisibilitySummary(m.visibilityCounts()), w, "…")
+	visSummary := ansi.Truncate(text.TUISkillsVisibilitySummary(m.currentVisibilityCounts()), w, "…")
 	prefix := m.styles.muted.Render(summary) + "\n" +
 		m.styles.muted.Render(visSummary) + "\n"
 	if m.mode == modeFilter {
@@ -100,15 +98,30 @@ func (m *Model) renderSkills() string {
 	} else if q := m.filterInput.Value(); q != "" {
 		prefix += fmt.Sprintf("Búsqueda: %s\n", text.SafeLine(q))
 	}
-	if len(m.skillRows) == 0 {
-		if len(m.allRows) > 0 {
-			return prefix + m.listTitle() + "\n" + text.TUISkillsNoneShown
-		}
-		if len(m.ignored) > 0 {
-			return prefix + msgAllSkillsIgnored
-		}
-		return prefix + msgNoSkills
+	return prefix
+}
+
+func (m *Model) refreshSkillsCounts() {
+	m.cachedCounts = m.counts()
+	m.cachedVisCounts = m.visibilityCounts()
+	m.countsValid = true
+}
+
+func (m *Model) currentCounts() text.SkillCounts {
+	if m.countsValid {
+		return m.cachedCounts
 	}
+	return m.counts()
+}
+
+func (m *Model) currentVisibilityCounts() text.SkillVisibilityCounts {
+	if m.countsValid {
+		return m.cachedVisCounts
+	}
+	return m.visibilityCounts()
+}
+
+func (m *Model) buildSkillsDisplay() ([]listItem, int) {
 	var globalRows, projectRows []SkillRow
 	for _, r := range m.skillRows {
 		if r.Project != nil {
@@ -144,19 +157,59 @@ func (m *Model) renderSkills() string {
 			items = append(items, rowToItem(r))
 		}
 	}
-	tableCursor := m.skillsTable.Cursor()
+	return items, len(globalRows)
+}
+
+func (m *Model) refreshSkillsDisplay() {
+	m.displayItems, m.displayGlobalLen = m.buildSkillsDisplay()
+}
+
+func (m *Model) skillsDisplayItems() ([]listItem, int) {
+	items := m.displayItems
+	globalLen := m.displayGlobalLen
+	if len(m.skillRows) > 0 && len(items) == 0 {
+		items, globalLen = m.buildSkillsDisplay()
+	}
+	tableCursor := m.skillsList.Cursor()
 	displayCursor := tableCursor
 	if tableCursor >= 0 && tableCursor < len(m.skillRows) {
-		if tableCursor < len(globalRows) {
+		if tableCursor < globalLen {
 			displayCursor = tableCursor + 1
-		} else if len(globalRows) > 0 {
+		} else if globalLen > 0 {
 			displayCursor = tableCursor + 2
 		} else {
 			displayCursor = tableCursor + 1
 		}
 	}
+	return items, displayCursor
+}
+
+func (m *Model) syncSkillsScroll() {
+	if len(m.skillRows) == 0 {
+		m.listTop = 0
+		return
+	}
+	items, displayCursor := m.skillsDisplayItems()
+	rows := m.splitListRows(m.skillsPrefix(), max(20, m.width) >= wideLayout, m.panelLines)
+	m.listTop = clampListTop(m.listTop, displayCursor, len(items), rows)
+}
+
+// renderSkills lays out the list and the panel in the room the header and
+// the footer leave.
+func (m *Model) renderSkills() string {
+	prefix := m.skillsPrefix()
+	if len(m.skillRows) == 0 {
+		if len(m.allRows) > 0 {
+			return prefix + m.listTitle() + "\n" + text.TUISkillsNoneShown
+		}
+		if len(m.ignored) > 0 {
+			return prefix + msgAllSkillsIgnored
+		}
+		return prefix + msgNoSkills
+	}
+	items, displayCursor := m.skillsDisplayItems()
 	list := func(width, height int) []string {
-		return m.listLines(m.listTitle(), items, displayCursor, &m.listTop, width, height)
+		return m.listLines(m.listTitle(), items, displayCursor, m.listTop, width, height)
 	}
 	return m.split(prefix, max(20, m.width) >= wideLayout, list, m.panelLines)
 }
@@ -214,17 +267,38 @@ type listItem struct {
 	header bool
 }
 
-// listLines are the title and the visible items, scrolled by *top so that
+func (m *Model) splitListHeight(prefix string, beside bool, panel func(width int) []string) int {
+	w := max(20, m.width)
+	room := m.height - 1 - lipgloss.Height(m.renderFooter()) - strings.Count(prefix, "\n")
+	room = max(8, room)
+	if beside {
+		return max(1, room-2)
+	}
+	p := panel(w - 4)
+	ph := min(len(p)+2, room/2)
+	lh := room - ph
+	return max(1, lh-2)
+}
+
+func (m *Model) splitListRows(prefix string, beside bool, panel func(width int) []string) int {
+	return max(1, m.splitListHeight(prefix, beside, panel)-1)
+}
+
+func clampListTop(top, cursor, total, rows int) int {
+	if cursor < top {
+		top = cursor
+	}
+	if cursor >= top+rows {
+		top = cursor - rows + 1
+	}
+	return max(0, min(top, total-rows))
+}
+
+// listLines are the title and the visible items, scrolled by top so that
 // the item at cursor is always shown, and highlighted.
-func (m *Model) listLines(title string, items []listItem, cursor int, top *int, width, height int) []string {
+func (m *Model) listLines(title string, items []listItem, cursor, top, width, height int) []string {
 	rows := max(1, height-1)
-	if cursor < *top {
-		*top = cursor
-	}
-	if cursor >= *top+rows {
-		*top = cursor - rows + 1
-	}
-	*top = max(0, min(*top, len(items)-rows))
+	top = clampListTop(top, cursor, len(items), rows)
 
 	shortW := 0
 	for _, it := range items {
@@ -233,7 +307,7 @@ func (m *Model) listLines(title string, items []listItem, cursor int, top *int, 
 	shortW = min(shortW, max(6, width*2/5))
 
 	lines := []string{m.styles.title.Render(title)}
-	for i := *top; i < len(items) && i < *top+rows; i++ {
+	for i := top; i < len(items) && i < top+rows; i++ {
 		it := items[i]
 		iconW := 0
 		if it.icon != "" {
@@ -268,9 +342,7 @@ func (m *Model) panelLines(width int) []string {
 	if !ok {
 		return nil
 	}
-	wrap := func(s string) []string {
-		return strings.Split(lipgloss.NewStyle().Width(width).Render(s), "\n")
-	}
+	wrap := m.styles.wrapLines(width)
 	lines := []string{m.styles.title.Render(ansi.Truncate(text.SafeLine(row.RawName), width, "…"))}
 	if match := text.TUISearchMatch(row.MatchFields); match != "" {
 		for _, l := range wrap(match) {
@@ -329,7 +401,7 @@ func (m *Model) panelLines(width int) []string {
 			}
 			lines = append(lines, wrap("Enlaces en este proyecto: "+strings.Join(safeLinks, ", "))...)
 		}
-		for _, a := range m.rowActions(row) {
+		for _, a := range m.currentRowActions(row) {
 			if !proj.Removable || a.key != "e" {
 				actions = append(actions, a.label)
 			}
@@ -364,7 +436,7 @@ func (m *Model) panelLines(width int) []string {
 			}
 		}
 		lines = append(lines, m.activityLines(s, wrap)...)
-		for _, a := range m.rowActions(row) {
+		for _, a := range m.currentRowActions(row) {
 			if a.key != rec.key {
 				actions = append(actions, a.label)
 			}
@@ -396,7 +468,7 @@ func (m *Model) skillLines(s domain.Skill, mgmtState string, wrap func(string) [
 const panelActivityLimit = 3
 
 func (m *Model) activityLines(s domain.Skill, wrap func(string) []string) []string {
-	entries := app.SkillActivity(m.history, m.operations, s)
+	entries := m.currentRowActivity(s)
 	if len(entries) == 0 {
 		return wrap(text.TUIActivityNone)
 	}
@@ -534,6 +606,10 @@ func origin(s domain.Skill) string {
 }
 
 func (m *Model) skillByID(id string) (domain.Skill, bool) {
+	if m.skillsByID != nil {
+		s, ok := m.skillsByID[id]
+		return s, ok
+	}
 	for _, s := range m.skills {
 		if s.ID == id {
 			return s, true
@@ -566,8 +642,11 @@ func (m *Model) parkedByKey(key string) (app.ParkedSkill, bool) {
 func (m *Model) skillsKeys() string {
 	var keys []string
 	if row, ok := m.selectedRow(); ok {
-		for _, a := range m.rowActions(row) {
+		for _, a := range m.currentRowActions(row) {
 			keys = append(keys, a.footer)
+		}
+		if row.ParkedKey == "" && row.Project == nil {
+			keys = append(keys, text.TUIKeySkillDocument)
 		}
 		switch {
 		case row.Ignored:
@@ -575,9 +654,76 @@ func (m *Model) skillsKeys() string {
 		case row.ParkedKey == "" && row.Project == nil:
 			keys = append(keys, text.TUIKeyIgnore)
 		}
+	} else {
+		keys = append(keys, text.TUIKeySkillDocument)
 	}
 	keys = append(keys, text.TUIKeyFind, text.TUIKeyStates, text.TUIKeyByAgent, text.TUIKeyHelp, text.TUIKeyQuit)
 	return strings.Join(keys, " • ")
+}
+
+type cachedSelection struct {
+	valid      bool
+	id         string
+	parked     string
+	ignored    bool
+	actions    []panelAction
+	activityID string
+	activity   []app.ActivityEntry
+}
+
+func (m *Model) refreshSelectionCache() {
+	row, ok := m.selectedRow()
+	if !ok {
+		m.selection = cachedSelection{}
+		return
+	}
+	sel := cachedSelection{
+		valid:   true,
+		id:      row.ID,
+		parked:  row.ParkedKey,
+		ignored: row.Ignored,
+		actions: m.rowActions(row),
+	}
+	if s, ok := m.activityTargetSkill(row); ok {
+		sel.activityID = s.ID
+		sel.activity = app.SkillActivity(m.history, m.operations, s)
+	}
+	m.selection = sel
+}
+
+func (m *Model) activityTargetSkill(row SkillRow) (domain.Skill, bool) {
+	switch {
+	case row.Ignored:
+		return m.ignoredByID(row.ID)
+	case row.ParkedKey != "":
+		p, ok := m.parkedByKey(row.ParkedKey)
+		if !ok {
+			return domain.Skill{}, false
+		}
+		return domain.Skill{
+			ID:        domain.LockID(p.Key),
+			Name:      p.Key,
+			Locations: []domain.Location{{AgentID: domain.StoreAgentID, Path: p.Key}},
+		}, true
+	case row.Project != nil:
+		return domain.Skill{}, false
+	default:
+		return m.skillByID(row.ID)
+	}
+}
+
+func (m *Model) currentRowActions(row SkillRow) []panelAction {
+	if m.selection.valid && m.selection.id == row.ID && m.selection.parked == row.ParkedKey && m.selection.ignored == row.Ignored {
+		return m.selection.actions
+	}
+	return m.rowActions(row)
+}
+
+func (m *Model) currentRowActivity(s domain.Skill) []app.ActivityEntry {
+	if m.selection.valid && m.selection.activityID == s.ID {
+		return m.selection.activity
+	}
+	return app.SkillActivity(m.history, m.operations, s)
 }
 
 // panelAction is an action the selected row's panel offers: its key, its
@@ -643,7 +789,7 @@ func (m *Model) rowActions(row SkillRow) []panelAction {
 // The other actions follow under it.
 func (m *Model) guide(row SkillRow, s domain.Skill, acts app.SkillActions) (string, panelAction) {
 	offered := func(key string) panelAction {
-		for _, a := range m.rowActions(row) {
+		for _, a := range m.currentRowActions(row) {
 			if a.key == key {
 				return a
 			}
@@ -725,5 +871,5 @@ func (m *Model) rowShort(r SkillRow) string {
 
 // offers reports whether the panel of row offers key.
 func (m *Model) offers(row SkillRow, key string) bool {
-	return slices.ContainsFunc(m.rowActions(row), func(a panelAction) bool { return a.key == key })
+	return slices.ContainsFunc(m.currentRowActions(row), func(a panelAction) bool { return a.key == key })
 }

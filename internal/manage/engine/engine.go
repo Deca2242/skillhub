@@ -12,32 +12,25 @@
 package engine
 
 import (
-	"context"
 	"errors"
 	"io/fs"
 	"time"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // Files is what the engine reads and writes on disk: the record, the
 // snapshot and the observation of skill folders. Every method is confined by
 // the forbidden-prefix guard of the adapter.
+// MkdirAll and Chmod serve only the engine's own roots: creating a missing
+// level and making a folder in the trash deletable.
 type Files interface {
-	ReadFile(path string) ([]byte, error)
-	WriteFileAtomic(path string, data []byte, perm fs.FileMode) error
-	CopyTree(src, dst string) error
-	RemoveTree(path string) error
-	Mode(path string) (fs.FileMode, error)
-	Exists(path string) (bool, error)
-	// MkdirAll and Chmod serve only the engine's own roots under
-	// ~/.agents/.skillhub: creating a missing level, and making a folder in
-	// the trash deletable.
-	MkdirAll(path string, perm fs.FileMode) error
-	Chmod(path string, perm fs.FileMode) error
+	ports.FileContent
+	ports.FileTree
+	ports.FileMetadata
 }
 
 // DirReader is an optional capability on Files that lists direct directory
@@ -91,12 +84,10 @@ type LockDropper interface {
 // lock, the version 1 operation in progress, the journal and the persisted
 // state the plan's effect changes.
 type State interface {
-	Lock(ctx context.Context) (release func() error, err error)
-	Operation() (domain.Operation, bool, error)
-	Journal() ([]domain.HistoryEntry, error)
-	AppendJournal(entry domain.HistoryEntry) error
-	Load() (domain.PersistedState, error)
-	Save(state domain.PersistedState) error
+	ports.StateLocker
+	ports.OperationReader
+	ports.HistoryJournal
+	ports.StateData
 }
 
 // Dirs lists a directory.
@@ -146,8 +137,17 @@ type Engine struct {
 	d Deps
 }
 
-// New builds an Engine.
+// New builds an Engine. It panics if Files, Links, Lock, State, Dirs,
+// or Clock is nil.
 func New(d Deps) *Engine {
+	const constructor = "engine.New"
+	ports.RequireDependency(constructor, "Files", d.Files)
+	ports.RequireDependency(constructor, "Links", d.Links)
+	ports.RequireDependency(constructor, "Lock", d.Lock)
+	ports.RequireDependency(constructor, "State", d.State)
+	ports.RequireDependency(constructor, "Dirs", d.Dirs)
+	ports.RequireDependency(constructor, "Clock", d.Clock)
+
 	if d.HashDir == nil {
 		d.HashDir = treehash.Dir
 	}

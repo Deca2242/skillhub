@@ -14,10 +14,10 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 // The site of these tests is uizze.sh as L84 found it: the old index,

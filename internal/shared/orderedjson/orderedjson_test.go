@@ -6,11 +6,62 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/shared/orderedjson"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
+
+func TestZeroValueWritesJSONNull(t *testing.T) {
+	var zero orderedjson.Value
+	if got := string(zero.Bytes()); got != "null" {
+		t.Errorf("zero.Bytes() = %q; want null", got)
+	}
+
+	array := orderedjson.NewArray()
+	if err := array.Append(&zero); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(array.Bytes()), "[\n  null\n]"; got != want {
+		t.Errorf("array.Bytes() = %q; want %q", got, want)
+	}
+}
+
+func TestIndexReturnsNilForNonArrays(t *testing.T) {
+	var zero orderedjson.Value
+	for _, tc := range []struct {
+		name  string
+		value *orderedjson.Value
+	}{
+		{"zero", &zero},
+		{"object", orderedjson.NewObject()},
+		{"string", orderedjson.String("item")},
+		{"bool", orderedjson.Bool(true)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.value.Index(0); got != nil {
+				t.Errorf("Index(0) = %v; want nil", got)
+			}
+		})
+	}
+}
+
+func TestIndexKeepsArrayBoundsCheck(t *testing.T) {
+	array := orderedjson.NewArray()
+	item := orderedjson.String("item")
+	if err := array.Append(item); err != nil {
+		t.Fatal(err)
+	}
+	if got := array.Index(0); got != item {
+		t.Fatalf("Index(0) = %v; want %v", got, item)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("Index(1) on a one-item array did not panic")
+		}
+	}()
+	array.Index(1)
+}
 
 // lockLike is shaped like the global lock of npx skills, as JSON.stringify
 // writes it with an indent of 2, plus the cases a rewrite must keep: keys

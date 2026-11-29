@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // childSeq keeps the shim names of concurrent children apart.

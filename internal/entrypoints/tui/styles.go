@@ -1,10 +1,11 @@
 package tui
 
 import (
-	"charm.land/bubbles/v2/table"
+	"strings"
+
 	"charm.land/lipgloss/v2"
 
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 type styles struct {
@@ -13,9 +14,14 @@ type styles struct {
 	tabInactive lipgloss.Style
 	statusBar   lipgloss.Style
 	errorText   lipgloss.Style
+	warnText    lipgloss.Style
+	successText lipgloss.Style
+	infoText    lipgloss.Style
 	box         lipgloss.Style
 	warnBox     lipgloss.Style
 	muted       lipgloss.Style
+	plain       lipgloss.Style
+	right       lipgloss.Style
 
 	// The Skills list and panel, and the confirmations (S13). The colors
 	// follow the terminal's background through lipgloss.LightDark; Bubble
@@ -47,10 +53,15 @@ func newStyles(dark bool) styles {
 		tabActive:   lipgloss.NewStyle().Bold(true).Underline(true).Padding(0, 1),
 		tabInactive: lipgloss.NewStyle().Padding(0, 1),
 		statusBar:   lipgloss.NewStyle().Padding(0, 1),
-		errorText:   lipgloss.NewStyle().Bold(true),
+		errorText:   lipgloss.NewStyle().Bold(true).Foreground(red),
+		warnText:    lipgloss.NewStyle().Bold(true).Foreground(yellow),
+		successText: lipgloss.NewStyle().Bold(true).Foreground(green),
+		infoText:    lipgloss.NewStyle().Foreground(blue),
 		box:         lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(1, 2),
 		warnBox:     lipgloss.NewStyle().Border(lipgloss.ThickBorder()).Padding(1, 2),
 		muted:       lipgloss.NewStyle().Faint(true),
+		plain:       lipgloss.NewStyle(),
+		right:       lipgloss.NewStyle().Align(lipgloss.Right),
 
 		frame:    lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1),
 		title:    lipgloss.NewStyle().Bold(true),
@@ -72,14 +83,9 @@ func newStyles(dark bool) styles {
 	}
 }
 
-func defaultTableStyles() table.Styles {
-	s := table.DefaultStyles()
-	s.Header = s.Header.
-		BorderStyle(lipgloss.NormalBorder()).
-		BorderBottom(true).
-		Bold(true)
-	s.Selected = s.Selected.
-		Bold(true).
-		Reverse(true)
-	return s
+func (s styles) wrapLines(width int) func(string) []string {
+	st := s.plain.Width(width)
+	return func(v string) []string {
+		return strings.Split(st.Render(v), "\n")
+	}
 }

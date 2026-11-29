@@ -4,7 +4,7 @@
 // names are what a person reads.
 package text
 
-import "skillhub/internal/shared/domain"
+import "github.com/Deca2242/skillhub/internal/shared/domain"
 
 // V2OperationPending explains updates.ErrV2OperationPending: a version 2
 // operation record stops every version 1 flow until recover resolves it.

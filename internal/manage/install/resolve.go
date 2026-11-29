@@ -7,9 +7,9 @@ import (
 	"path"
 	"strings"
 
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/staging"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/staging"
 )
 
 var (

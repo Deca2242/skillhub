@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"skillhub/internal/graph"
-	"skillhub/internal/inventory"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // ComparedSkill describes one skill in a homonym comparison: its identity,

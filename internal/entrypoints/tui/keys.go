@@ -4,8 +4,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"charm.land/bubbles/v2/key"
-	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 )
 
@@ -31,26 +29,62 @@ func keyOf(msg tea.KeyPressMsg) string {
 	return s
 }
 
-// listKeyMap moves the lists with the arrows, PgUp and PgDn, and home and
-// end. The half page keys d and u of bubbles are left out: d disables a
-// skill and u undoes an operation; so are g and G: g filters Skills by
-// agent (UX3).
-func listKeyMap() table.KeyMap {
-	return table.KeyMap{
-		LineUp:       key.NewBinding(key.WithKeys("up")),
-		LineDown:     key.NewBinding(key.WithKeys("down")),
-		PageUp:       key.NewBinding(key.WithKeys("pgup")),
-		PageDown:     key.NewBinding(key.WithKeys("pgdown")),
-		HalfPageUp:   key.NewBinding(key.WithDisabled()),
-		HalfPageDown: key.NewBinding(key.WithDisabled()),
-		GotoTop:      key.NewBinding(key.WithKeys("home")),
-		GotoBottom:   key.NewBinding(key.WithKeys("end")),
-	}
+// listCursor tracks a list's selected row index and page height without
+// allocating a table.Model. Half-page keys (d, u) and g/G are intentionally
+// left unbound because d disables a skill, u undoes, and g filters by agent.
+type listCursor struct {
+	cursor int
+	len    int
+	height int
 }
 
-// newList is a table that only keeps a cursor: the screens draw their own
-// list from it.
-func newList() table.Model {
-	return table.New(table.WithFocused(true), table.WithStyles(defaultTableStyles()),
-		table.WithHeight(12), table.WithKeyMap(listKeyMap()))
+func newListCursor() listCursor {
+	return listCursor{height: 12}
+}
+
+func (l *listCursor) Cursor() int { return l.cursor }
+
+func (l *listCursor) SetLen(n int) {
+	l.len = max(0, n)
+	if l.len == 0 {
+		l.cursor = 0
+		return
+	}
+	l.cursor = min(max(0, l.cursor), l.len-1)
+}
+
+func (l *listCursor) SetCursor(n int) {
+	if l.len == 0 {
+		l.cursor = 0
+		return
+	}
+	l.cursor = min(max(0, n), l.len-1)
+}
+
+func (l *listCursor) SetHeight(h int) {
+	l.height = max(1, h)
+}
+
+func (l *listCursor) HandleKey(k string) bool {
+	if l.len == 0 {
+		return false
+	}
+	page := max(1, l.height)
+	switch k {
+	case "up":
+		l.cursor = max(0, l.cursor-1)
+	case "down":
+		l.cursor = min(l.len-1, l.cursor+1)
+	case "pgup":
+		l.cursor = max(0, l.cursor-page)
+	case "pgdown":
+		l.cursor = min(l.len-1, l.cursor+page)
+	case "home":
+		l.cursor = 0
+	case "end":
+		l.cursor = l.len - 1
+	default:
+		return false
+	}
+	return true
 }

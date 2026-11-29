@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"skillhub/internal/app"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // The texts of the version 2 operations (docs/design-v2.md sections 9 and

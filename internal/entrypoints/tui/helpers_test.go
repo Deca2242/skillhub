@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/adapters/settings"
-	"skillhub/internal/adapters/skillslock"
-	"skillhub/internal/adapters/statefile"
-	"skillhub/internal/app"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/adapters/settings"
+	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
+	"github.com/Deca2242/skillhub/internal/adapters/statefile"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }

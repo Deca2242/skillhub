@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -47,6 +47,7 @@ func TestLocations(t *testing.T) {
 				"StateLockFile":     filepath.Join(home, ".local", "state", "skillhub", "lock"),
 				"SnapshotsDir":      filepath.Join(home, ".local", "state", "skillhub", "snapshots"),
 				"JournalFile":       filepath.Join(home, ".local", "state", "skillhub", "journal.jsonl"),
+				"OperationV2File":   filepath.Join(home, ".local", "state", "skillhub", "operation-v2.json"),
 				"SkillsLockFile":    filepath.Join(home, ".agents", ".skill-lock.json"),
 				"StoreDir":          filepath.Join(home, ".agents", "skills"),
 				"ParkedDir":         filepath.Join(home, ".agents", ".skillhub", "disabled"),
@@ -71,6 +72,7 @@ func TestLocations(t *testing.T) {
 				"StateLockFile":     filepath.Join(state, "skillhub", "lock"),
 				"SnapshotsDir":      filepath.Join(state, "skillhub", "snapshots"),
 				"JournalFile":       filepath.Join(state, "skillhub", "journal.jsonl"),
+				"OperationV2File":   filepath.Join(state, "skillhub", "operation-v2.json"),
 				"SkillsLockFile":    filepath.Join(state, "skills", ".skill-lock.json"),
 				"StoreDir":          filepath.Join(home, ".agents", "skills"),
 				"ParkedDir":         filepath.Join(home, ".agents", ".skillhub", "disabled"),
@@ -106,6 +108,7 @@ func TestLocations(t *testing.T) {
 				"StateLockFile":     p.StateLockFile(),
 				"SnapshotsDir":      p.SnapshotsDir(),
 				"JournalFile":       p.JournalFile(),
+				"OperationV2File":   p.OperationV2File(),
 				"SkillsLockFile":    p.SkillsLockFile(),
 				"StoreDir":          p.StoreDir(),
 				"ParkedDir":         p.ParkedDir(),

@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/install"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/staging"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/staging"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func skillMD(name, description string) string {

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // ghostLock is a lock whose entry "tool" has no folder anywhere, between two

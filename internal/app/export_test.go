@@ -1,6 +1,6 @@
 package app
 
-import "skillhub/internal/manage/engine"
+import "github.com/Deca2242/skillhub/internal/manage/engine"
 
 // EnginePlanForTest is the engine plan behind a proposal, for tests that
 // play the engine's part directly (a crash after Begin).

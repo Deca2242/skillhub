@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // Setting keys, as settings.toml and `settings set` name them.
@@ -58,7 +58,7 @@ func (a *App) SetSetting(key, value string, dryRun bool) (domain.Settings, error
 		s.Notifications = b
 	case KeyIgnore:
 		s.Ignore = []string{}
-		for _, item := range strings.Split(value, ",") {
+		for item := range strings.SplitSeq(value, ",") {
 			if item = strings.TrimSpace(item); item != "" && !slices.Contains(s.Ignore, item) {
 				s.Ignore = append(s.Ignore, item)
 			}

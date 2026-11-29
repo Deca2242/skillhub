@@ -8,13 +8,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
-	"skillhub/internal/adapters/fs"
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/adapters/systemd"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/adapters/systemd"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -485,5 +486,48 @@ func verifyUnits(t *testing.T, dir string) {
 		if strings.Contains(line, "skillhub-check.") {
 			t.Errorf("systemd-analyze verify: %s", strings.TrimSpace(line))
 		}
+	}
+}
+
+type deadlineRecordingRunner struct {
+	inner     ports.ProcessRunner
+	deadlines []time.Time
+	has       []bool
+}
+
+func (r *deadlineRecordingRunner) Run(ctx context.Context, cmd ports.Command) (ports.Result, error) {
+	d, ok := ctx.Deadline()
+	r.deadlines = append(r.deadlines, d)
+	r.has = append(r.has, ok)
+	return r.inner.Run(ctx, cmd)
+}
+
+func TestServiceAppliesDefaultTimeoutWhenContextHasNoDeadline(t *testing.T) {
+	home := testsupport.NewHome(t)
+	home.WriteFile(".config/systemd/user/skillhub-check.service", "[Service]\n")
+	home.WriteFile(".config/systemd/user/skillhub-check.timer", "[Timer]\n")
+
+	inner := fakes.NewProcessRunner()
+	inner.ExpectAlways(isEnabledCmd, ok("enabled\n"), nil)
+	inner.ExpectAlways(isActiveCmd, ok("active\n"), nil)
+	rec := &deadlineRecordingRunner{inner: inner}
+	p := home.Paths()
+	svc := systemd.New(p, rec, fs.NewFileOps(p.Guard()))
+
+	if _, err := svc.Status(context.Background()); err != nil {
+		t.Fatalf("Status: %v", err)
+	}
+	if len(rec.has) != 2 || !rec.has[0] || !rec.has[1] {
+		t.Fatalf("expected default deadline on systemctl calls when ctx has none, got has=%v", rec.has)
+	}
+
+	explicit := time.Now().Add(250 * time.Millisecond)
+	ctx, cancel := context.WithDeadline(context.Background(), explicit)
+	defer cancel()
+	if _, err := svc.Status(ctx); err != nil {
+		t.Fatalf("Status with explicit deadline: %v", err)
+	}
+	if len(rec.has) != 4 || !rec.has[2] || !rec.deadlines[2].Equal(explicit) {
+		t.Fatalf("expected explicit deadline %v preserved, got %v (has=%v)", explicit, rec.deadlines[2], rec.has[2])
 	}
 }

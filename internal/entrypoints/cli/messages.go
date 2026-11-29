@@ -12,10 +12,16 @@ const (
   {{.CommandPath}} <comando>{{end}}{{if .HasExample}}
 
 Ejemplos:
-{{.Example}}{{end}}{{if .HasAvailableSubCommands}}
+{{.Example}}{{end}}{{if .HasAvailableSubCommands}}{{$cmds := .Commands}}{{if eq (len .Groups) 0}}
 
-Comandos:{{range .Commands}}{{if (or .IsAvailableCommand (eq .Name "help"))}}
-  {{rpad .Name .NamePadding }} {{.Short}}{{end}}{{end}}{{end}}{{if .HasAvailableLocalFlags}}
+Comandos:{{range $cmds}}{{if (or .IsAvailableCommand (eq .Name "help"))}}
+  {{rpad .Name .NamePadding }} {{.Short}}{{end}}{{end}}{{else}}{{range $group := .Groups}}
+
+{{.Title}}{{range $cmds}}{{if (and (eq .GroupID $group.ID) (or .IsAvailableCommand (eq .Name "help")))}}
+  {{rpad .Name .NamePadding }} {{.Short}}{{end}}{{end}}{{end}}{{if not .AllChildCommandsHaveGroup}}
+
+Comandos:{{range $cmds}}{{if (and (eq .GroupID "") (or .IsAvailableCommand (eq .Name "help")))}}
+  {{rpad .Name .NamePadding }} {{.Short}}{{end}}{{end}}{{end}}{{end}}{{end}}{{if .HasAvailableLocalFlags}}
 
 Opciones:
 {{.LocalFlags.FlagUsages | trimTrailingWhitespaces}}{{end}}{{if .HasAvailableInheritedFlags}}
@@ -27,6 +33,31 @@ Usa «{{.CommandPath}} <comando> --help» para ver la ayuda de un comando.{{end}
 `
 	helpFlagUsage = "muestra esta ayuda"
 	helpShort     = "Muestra la ayuda de un comando"
+
+	// Command groups.
+	groupInspectionID    = "inspection"
+	groupInspectionTitle = "Inspección:"
+	groupUpdatesID       = "updates"
+	groupUpdatesTitle    = "Actualizaciones:"
+	groupManagementID    = "management"
+	groupManagementTitle = "Gestión:"
+	groupConfigID        = "configuration"
+	groupConfigTitle     = "Configuración:"
+	groupCatalogID       = "catalog"
+	groupCatalogTitle    = "Catálogo:"
+
+	// Shell completion help.
+	completionShort     = "Genera el script de autocompletado para la shell"
+	completionLong      = "Genera el script de autocompletado de %s para la shell indicada.\nConsulta la ayuda de cada subcomando para ver cómo cargar el script generado."
+	completionShellDesc = "Genera el script de autocompletado para %s"
+	completionNoDesc    = "desactiva las descripciones en las sugerencias"
+
+	// Examples.
+	installExample     = "  skillhub skills install owner/repo@skill --dry-run\n  skillhub skills install https://sitio.example@skill --to claude-code"
+	fixExample         = "  skillhub doctor fix broken_link:.claude/skills/ghost --dry-run\n  skillhub doctor fix <hallazgo> --repair adopt --canonical <ruta>"
+	undoExample        = "  skillhub undo alpha --dry-run\n  skillhub undo v2:disable --to <snapshot> --dry-run"
+	settingsSetExample = "  skillhub settings set check_interval 2h\n  skillhub settings set notifications false --dry-run\n  skillhub settings set ignore alpha,beta"
+	packsAddExample    = "  skillhub packs add seguridad alpha\n  skillhub packs add seguridad lock:alpha"
 
 	rootShort = "Administra las skills de agentes que instalaste"
 	rootLong  = `skillhub administra las skills de agentes que instalaste: las lista en un solo
@@ -72,12 +103,14 @@ apruebas. Sin argumentos, en una terminal, abre la interfaz de terminal.`
 	flagTo       = "snapshot que se restaura, en lugar del de la última aplicación"
 
 	// Usage errors.
-	msgUnknownCommand = "comando desconocido «%s»; usa «skillhub --help»"
-	msgBadFlag        = "%s; usa «%s --help»"
-	msgArgsExact      = "«%s» necesita %d argumento(s) y recibió %d"
-	msgArgsMin        = "«%s» necesita al menos %d argumento(s)"
-	msgApplyWhat      = "indica una o varias skills, o --all"
-	msgApplyBoth      = "indica skills o --all, no ambos"
+	msgUnknownCommand   = "comando desconocido «%s»; usa «skillhub --help»"
+	msgBadFlag          = "%s; usa «%s --help»"
+	msgRequiredFlag     = "falta la opción obligatoria: --%s"
+	msgFlagGroupMissing = "las opciones %s deben usarse juntas; falta %s"
+	msgArgsExact        = "«%s» necesita %d argumento(s) y recibió %d"
+	msgArgsMin          = "«%s» necesita al menos %d argumento(s)"
+	msgApplyWhat        = "indica una o varias skills, o --all"
+	msgApplyBoth        = "indica skills o --all, no ambos"
 
 	// Errors.
 	msgError             = "error: %v"

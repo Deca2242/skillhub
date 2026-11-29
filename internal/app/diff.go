@@ -9,7 +9,7 @@ import (
 
 	udiff "github.com/aymanbagabas/go-udiff"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // FileDiff is how one file of a candidate changes, from the installed folder

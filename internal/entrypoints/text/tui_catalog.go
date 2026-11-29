@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/app"
 )
 
 const (

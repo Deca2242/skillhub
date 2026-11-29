@@ -14,10 +14,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/teatest/v2"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/entrypoints/tui"
-	"skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/tui"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
 )
 
 // INV10 (S15 #9, A31): Salud groups Doctor's findings first by the skill they

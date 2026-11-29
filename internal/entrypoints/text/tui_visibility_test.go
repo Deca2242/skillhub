@@ -5,7 +5,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 func TestTUISkillsVisibilitySummary(t *testing.T) {

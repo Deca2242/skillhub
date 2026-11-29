@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/shared/paths"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
 // syncLog records every fsync a FileOps makes, by file name, and fails the

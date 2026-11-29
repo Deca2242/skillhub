@@ -5,8 +5,8 @@ import (
 	"errors"
 	iofs "io/fs"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 var errCrash = errors.New("injected crash")

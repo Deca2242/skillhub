@@ -12,9 +12,9 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 const specialTreeBits = iofs.ModeSetuid | iofs.ModeSetgid | iofs.ModeSticky
@@ -25,20 +25,26 @@ type renameat2Func func(olddirfd int, oldpath string, newdirfd int, newpath stri
 // trash, and staging restoration for exact skill directories in the current
 // startup project without following symlinks.
 type ProjectOps struct {
-	guard   paths.Guard
-	scanner *ProjectSkillScanner
-	trees   *ProjectTreeAdapter
-	rename  renameat2Func
+	guard     paths.Guard
+	scanner   *ProjectSkillScanner
+	trees     *ProjectTreeAdapter
+	rename    renameat2Func
+	fsyncDir  func(string) error
+	fchmod    func(*os.File, iofs.FileMode) error
+	fsyncFile func(*os.File) error
 }
 
 // NewProjectOps returns a ProjectOps enforcing guard against relative and
 // forbidden paths.
 func NewProjectOps(guard paths.Guard) *ProjectOps {
 	return &ProjectOps{
-		guard:   guard,
-		scanner: NewProjectSkillScanner(guard),
-		trees:   NewProjectTreeAdapter(guard),
-		rename:  unix.Renameat2,
+		guard:     guard,
+		scanner:   NewProjectSkillScanner(guard),
+		trees:     NewProjectTreeAdapter(guard),
+		rename:    unix.Renameat2,
+		fsyncDir:  fsyncDirPath,
+		fchmod:    (*os.File).Chmod,
+		fsyncFile: (*os.File).Sync,
 	}
 }
 
@@ -438,8 +444,16 @@ func (p *ProjectOps) CreateLink(projectDir, root, name, target string) error {
 	if err != nil {
 		return err
 	}
+	targetLinkPath := filepath.Join(cleanProj, spec.agent, spec.leaf, name)
 	if target == "" {
-		return fmt.Errorf("create link %s: %w: empty target", filepath.Join(cleanProj, spec.agent, spec.leaf, name), ErrProjectSkillInvalid)
+		return fmt.Errorf("create link %s: %w: empty target", targetLinkPath, ErrProjectSkillInvalid)
+	}
+	resolvedTarget := target
+	if !filepath.IsAbs(resolvedTarget) {
+		resolvedTarget = filepath.Join(cleanProj, spec.agent, spec.leaf, target)
+	}
+	if err := p.guard.Check(resolvedTarget); err != nil {
+		return fmt.Errorf("create link %s target %q: %w", targetLinkPath, target, err)
 	}
 
 	projFD, err := p.scanner.openStartupDirNoFollow(cleanProj)
@@ -687,32 +701,37 @@ func (p *ProjectOps) CopySkill(projectDir, root, name, dstDir string) (treehash.
 
 	var dirs []dirPermRecord
 	if err := copyProjectTreeRecursive(pt, ".", cleanDst, &dirs); err != nil {
-		_ = os.RemoveAll(cleanDst)
+		if len(dirs) > 0 {
+			return treehash.Tree{}, errors.Join(err, removeTreeWritable(cleanDst))
+		}
 		return treehash.Tree{}, err
 	}
 	for i := len(dirs) - 1; i >= 0; i-- {
-		if err := os.Chmod(dirs[i].path, dirs[i].perm); err != nil {
-			_ = os.RemoveAll(cleanDst)
-			return treehash.Tree{}, err
-		}
-		if err := fsyncDirPath(dirs[i].path); err != nil {
-			_ = os.RemoveAll(cleanDst)
-			return treehash.Tree{}, err
+		if err := p.fsyncDir(dirs[i].path); err != nil {
+			return treehash.Tree{}, errors.Join(err, removeTreeWritable(cleanDst))
 		}
 	}
-	if err := fsyncDirPath(filepath.Dir(cleanDst)); err != nil {
-		_ = os.RemoveAll(cleanDst)
-		return treehash.Tree{}, err
+	if err := p.fsyncDir(filepath.Dir(cleanDst)); err != nil {
+		return treehash.Tree{}, errors.Join(err, removeTreeWritable(cleanDst))
 	}
 
 	dstHash, err := treehash.Dir(cleanDst)
 	if err != nil {
-		_ = os.RemoveAll(cleanDst)
-		return treehash.Tree{}, err
+		return treehash.Tree{}, errors.Join(err, removeTreeWritable(cleanDst))
 	}
 	if dstHash.SHA != srcHash.SHA || !slices.Equal(dstHash.Nodes, srcHash.Nodes) {
-		_ = os.RemoveAll(cleanDst)
-		return treehash.Tree{}, fmt.Errorf("copy %s: hash mismatch %s vs %s", pt.Skill().Path, dstHash.SHA, srcHash.SHA)
+		return treehash.Tree{}, errors.Join(
+			fmt.Errorf("copy %s: hash mismatch %s vs %s", pt.Skill().Path, dstHash.SHA, srcHash.SHA),
+			removeTreeWritable(cleanDst),
+		)
+	}
+	for i := len(dirs) - 1; i >= 0; i-- {
+		if err := p.chmodAndSyncDir(dirs[i].path, dirs[i].perm); err != nil {
+			return treehash.Tree{}, errors.Join(err, removeTreeWritable(cleanDst))
+		}
+	}
+	if err := p.fsyncDir(filepath.Dir(cleanDst)); err != nil {
+		return treehash.Tree{}, errors.Join(err, removeTreeWritable(cleanDst))
 	}
 	return dstHash, nil
 }
@@ -858,7 +877,7 @@ func (p *ProjectOps) RestoreSkillFromStaging(stagingSrc, projectDir, root, name 
 }
 
 func (p *ProjectOps) validateArgs(op, projectDir, root, name string) (projectRootSpec, string, error) {
-	if p == nil || p.scanner == nil || p.trees == nil || p.rename == nil {
+	if p == nil || p.scanner == nil || p.trees == nil || p.rename == nil || p.fsyncDir == nil || p.fchmod == nil || p.fsyncFile == nil {
 		return projectRootSpec{}, "", fmt.Errorf("%s project skill: %w: uninitialized ops", op, ErrProjectSkillInvalid)
 	}
 	spec, ok := projectRootSpecByKind(ProjectRootKind(root))
@@ -1143,6 +1162,23 @@ func writeNewFileSynced(dst string, data []byte, perm iofs.FileMode) (err error)
 		return err
 	}
 	return f.Sync()
+}
+
+func (p *ProjectOps) chmodAndSyncDir(dir string, perm iofs.FileMode) (err error) {
+	fd, err := unix.Open(dir, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return &iofs.PathError{Op: "open", Path: dir, Err: err}
+	}
+	f := os.NewFile(uintptr(fd), dir)
+	defer func() {
+		if cerr := f.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
+	if err := p.fchmod(f, perm); err != nil {
+		return err
+	}
+	return p.fsyncFile(f)
 }
 
 func fsyncDirPath(dir string) error {

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
 const (

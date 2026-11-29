@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/remove"
-	"skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/remove"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
 // ProjectPort inspects and operates on direct real skill directories in the
@@ -39,8 +39,10 @@ func normalizeProjectDir(p paths.Paths, raw string) string {
 	if raw == "" || !filepath.IsAbs(raw) {
 		return ""
 	}
-	if slices.Contains(strings.Split(filepath.ToSlash(raw), "/"), "..") {
-		return ""
+	for part := range strings.SplitSeq(filepath.ToSlash(raw), "/") {
+		if part == ".." {
+			return ""
+		}
 	}
 	clean := filepath.Clean(raw)
 	if p.Guard().CheckLexical(clean) != nil {

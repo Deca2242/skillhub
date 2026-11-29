@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // A version 2 snapshot lives in its own directory under SnapshotsDir(): the

@@ -14,10 +14,10 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 // realWorld builds the contract layout for the real adapter with hooks.
@@ -242,4 +242,21 @@ func TestRealLinkOpsRefusesTheRealHome(t *testing.T) {
 	if err := ops.RenameNoReplace(tmp, filepath.Join(realHome, ".skillhub-test-dir")); !errors.Is(err, paths.ErrForbidden) {
 		t.Errorf("RenameNoReplace into the real home = %v, want ErrForbidden", err)
 	}
+}
+
+func TestRealSymlinkResolvesParentSymlinkBeforeCheckingRelativeTarget(t *testing.T) {
+	w := realWorld(t, fsadapter.LinkHooks{})
+	mustNoErr(t, "mkdir other", os.MkdirAll(w.at("other"), 0o755))
+	mustNoErr(t, "mkdir deep parent", os.MkdirAll(w.at("deep/x/y"), 0o755))
+	// linkparent lives 4 levels below base/root lexically, but resolves to
+	// base/root/other (2 levels below base). "../../forbidden/keep.txt" is
+	// lexically inside base/root/deep, yet really resolves to base/forbidden/keep.txt.
+	mustNoErr(t, "symlink parent", os.Symlink(w.at("other"), w.at("deep/x/y/linkparent")))
+
+	before := diskTree(t, w.base)
+	err := w.ops.Symlink("../../forbidden/keep.txt", w.at("deep/x/y/linkparent/escape"))
+	if !errors.Is(err, paths.ErrForbidden) {
+		t.Fatalf("Symlink through symlinked parent = %v, want ErrForbidden", err)
+	}
+	assertUnchanged(t, w.base, before)
 }

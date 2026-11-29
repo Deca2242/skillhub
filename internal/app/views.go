@@ -3,13 +3,13 @@ package app
 import (
 	"slices"
 
-	"skillhub/internal/doctor"
-	"skillhub/internal/graph"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/manage/remove"
-	"skillhub/internal/manage/repair"
-	"skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/doctor"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/manage/remove"
+	"github.com/Deca2242/skillhub/internal/manage/repair"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
 )
 
 // The planners' previews as the app's types, so the entry points never

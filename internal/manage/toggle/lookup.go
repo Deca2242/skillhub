@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"slices"
 
-	"skillhub/internal/data"
-	"skillhub/internal/graph"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // active is a skill whose real folder is <store>/<key>, as the graph sees it.

@@ -3,7 +3,7 @@ package ports
 import (
 	"errors"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // Version 2: whole-entry moves of the npx skills global lock, under the

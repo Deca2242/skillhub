@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"skillhub/internal/packs"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/packs"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // MemberPresence reports whether a pack member was observed in the current inventory.

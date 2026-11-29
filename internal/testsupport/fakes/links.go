@@ -9,8 +9,8 @@ import (
 	"sync"
 	"syscall"
 
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 var _ ports.LinkOps = (*LinkOps)(nil)

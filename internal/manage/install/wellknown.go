@@ -17,9 +17,9 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/staging"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/staging"
 )
 
 // A website can publish skills at /.well-known/agent-skills/ (RFC 8615;
@@ -111,12 +111,9 @@ type WebEntry struct {
 // or control character; its path is plain names. A git host npx skills does
 // not read as a website, or a URL ending in .git, is KindURL.
 func parseSite(s string, fail func(SourceKind) (Source, error)) (Source, error) {
-	site, skill := s, ""
-	if i := strings.LastIndex(s, "@"); i >= 0 {
-		site, skill = s[:i], s[i+1:]
-		if !validSkillName(strings.ToLower(skill)) {
-			return fail(KindMalformed)
-		}
+	site, skill, found := strings.CutLast(s, "@")
+	if found && !validSkillName(strings.ToLower(skill)) {
+		return fail(KindMalformed)
 	}
 	if strings.ContainsAny(site, "?#%@") || strings.ContainsFunc(site, func(r rune) bool {
 		return unicode.IsControl(r) || unicode.IsSpace(r) || r == '\\'

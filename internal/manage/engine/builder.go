@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // Builder computes a plan step by step. Each step reads the objects it

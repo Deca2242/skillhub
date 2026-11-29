@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"skillhub/internal/adapters/git"
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/adapters/git"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // realGit runs the real git for test setup, in dir, with an identity and no

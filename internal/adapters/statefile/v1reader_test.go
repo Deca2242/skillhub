@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // This file freezes the reader of a version 1 binary: stateFile and

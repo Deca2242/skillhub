@@ -9,11 +9,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // This file is the git clone origin (docs/design.md section 7, "Clones de
@@ -87,26 +88,10 @@ func trackedBranch(st ports.CloneStatus) (string, bool) {
 	return branch, ok && st.Branch != "" && branch != ""
 }
 
-// githubRepo returns owner/name of a GitHub remote URL, in URL form
-// (https://, ssh://, git://) or scp form (git@github.com:owner/name).
+// githubRepo returns owner/name only when the remote is usable for updates.
 func githubRepo(remote string) (string, bool) {
-	r := strings.TrimSpace(remote)
-	var host, rest string
-	if _, after, ok := strings.Cut(r, "://"); ok {
-		host, rest, _ = strings.Cut(after, "/")
-		host, _, _ = strings.Cut(host[strings.LastIndex(host, "@")+1:], ":")
-	} else {
-		var ok bool
-		if host, rest, ok = strings.Cut(r, ":"); !ok || strings.Contains(host, "/") {
-			return "", false
-		}
-		host = host[strings.LastIndex(host, "@")+1:]
-	}
-	if !strings.EqualFold(host, "github.com") {
-		return "", false
-	}
-	repo := strings.TrimSuffix(strings.TrimSuffix(rest, "/"), ".git")
-	return repo, validRepo(repo)
+	repo, github := domain.GitHubRemoteRepo(remote)
+	return repo, github && validRepo(repo)
 }
 
 // listClones returns the clones to check, by target, without duplicates.
@@ -143,10 +128,14 @@ func metaOf(st ports.CloneStatus) cloneMeta {
 // checkClone compares one clone with the head of the branch it tracks and
 // stages a candidate when needed. It reads the clone and never changes it:
 // no fetch, no merge.
-func (r *checkRun) checkClone(tgt string, cl Clone) TargetCheck {
-	s, ctx := r.s, r.ctx
-	fail := func(err error) TargetCheck { return TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err} }
-	notChecked := func(err error) TargetCheck { return TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: err} }
+func (r *checkRun) checkClone(ctx context.Context, tgt string, cl Clone) checkAction {
+	s := r.s
+	fail := func(err error) checkAction {
+		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}}
+	}
+	notChecked := func(err error) checkAction {
+		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: err}}
+	}
 
 	root, err := s.cloneRoot(tgt)
 	if err != nil || root != cl.Root {
@@ -174,8 +163,7 @@ func (r *checkRun) checkClone(tgt string, cl Clone) TargetCheck {
 		return fail(fmt.Errorf("resolve %s@%s: %w", repo, branch, err))
 	}
 	if commit == status.Head {
-		r.supersede(tgt)
-		return TargetCheck{Target: tgt, Outcome: CheckUpToDate}
+		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckUpToDate}, supersede: true}
 	}
 	installed, err := s.d.Git.TreeSHA(ctx, root, status.Head)
 	if err != nil {
@@ -202,26 +190,25 @@ func (r *checkRun) checkClone(tgt string, cl Clone) TargetCheck {
 			reason = domain.BlockGitAttributes
 		}
 	}
-	if slices.ContainsFunc(r.st.Skips, func(sk domain.Skip) bool { return sk.Target == tgt && sk.ToSHA == upstream.SHA }) {
-		r.supersede(tgt)
-		return TargetCheck{Target: tgt, Outcome: CheckSkipped}
+	if slices.ContainsFunc(r.snapshot.Skips, func(sk domain.Skip) bool { return sk.Target == tgt && sk.ToSHA == upstream.SHA }) {
+		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckSkipped}, supersede: true}
 	}
 	meta := metaOf(status)
-	for _, c := range r.st.Candidates {
+	for _, c := range r.snapshot.Candidates {
 		if c.Target != tgt || !isOpen(c) || c.ToCommit != commit || c.ToSHA != upstream.SHA || c.InstalledSHAAtStage != installed {
 			continue
 		}
 		// A failed fast-forward proved local commits that the clone, put back
 		// as it was, can no longer show: keep that verdict.
 		if c.State == domain.CandidateBlocked && (c.BlockReason == reason || guessed && c.BlockReason == domain.BlockLocalCommits) {
-			return TargetCheck{Target: tgt, Outcome: CheckBlocked, CandidateID: c.ID}
+			return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckBlocked, CandidateID: c.ID}}
 		}
 		if c.State == domain.CandidatePending && reason == "" {
 			if m, err := s.stagedMeta(c); err != nil || m.Clone != meta {
 				continue
 			}
 			if staged, err := s.d.HashDir(c.StagedPath); err == nil && staged.SHA == c.ToSHA {
-				return TargetCheck{Target: tgt, Outcome: CheckUpdateAvailable, CandidateID: c.ID}
+				return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckUpdateAvailable, CandidateID: c.ID}}
 			}
 		}
 	}
@@ -260,13 +247,11 @@ func (r *checkRun) checkClone(tgt string, cl Clone) TargetCheck {
 			}
 		}
 	}
-	r.supersede(tgt)
-	r.st.Candidates = append(r.st.Candidates, c)
-	r.created = append(r.created, c.ID)
+	tc := TargetCheck{Target: tgt, Outcome: CheckUpdateAvailable, CandidateID: c.ID}
 	if c.State == domain.CandidateBlocked {
-		return TargetCheck{Target: tgt, Outcome: CheckBlocked, CandidateID: c.ID}
+		tc.Outcome = CheckBlocked
 	}
-	return TargetCheck{Target: tgt, Outcome: CheckUpdateAvailable, CandidateID: c.ID}
+	return checkAction{check: tc, supersede: true, newCandidate: &c}
 }
 
 // cloneBlockReason says why a clone cannot fast-forward to commit, or "":
@@ -478,24 +463,91 @@ func transformsCheckout(content []byte) bool {
 	return false
 }
 
+const maxBlobWorkers = 6
+
 // cloneAttributes reports whether any .gitattributes of the given GitHub
 // trees, or the clone's .git/info/attributes, transforms a checkout. Blobs
 // are read through GitHub and checked against their SHA.
 func (s *Service) cloneAttributes(ctx context.Context, repo, root string, trees ...treehash.Tree) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	var attrNodes []treehash.Node
 	for _, tree := range trees {
 		for _, n := range tree.Nodes {
 			if n.IsTree() || path.Base(n.Path) != ".gitattributes" {
 				continue
 			}
-			content, err := s.d.GitHub.Blob(ctx, repo, n.SHA)
-			if err != nil {
-				return false, fmt.Errorf("blob %s of %s: %w", n.SHA, n.Path, err)
+			attrNodes = append(attrNodes, n)
+		}
+	}
+	if len(attrNodes) == 1 {
+		content, err := s.d.GitHub.Blob(ctx, repo, attrNodes[0].SHA)
+		if err != nil {
+			return false, fmt.Errorf("blob %s of %s: %w", attrNodes[0].SHA, attrNodes[0].Path, err)
+		}
+		if treehash.BlobSHA(content) != attrNodes[0].SHA {
+			return false, fmt.Errorf("blob %s of %s: %w", attrNodes[0].SHA, attrNodes[0].Path, errBlobMismatch)
+		}
+		if transformsCheckout(content) {
+			return true, nil
+		}
+	} else if len(attrNodes) > 1 {
+		workCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+
+		workers := min(maxBlobWorkers, len(attrNodes))
+		sem := make(chan struct{}, workers)
+		transforms := make([]bool, len(attrNodes))
+		errs := make([]error, len(attrNodes))
+		var wg sync.WaitGroup
+
+		for i, n := range attrNodes {
+			if err := workCtx.Err(); err != nil {
+				errs[i] = err
+				continue
 			}
-			if treehash.BlobSHA(content) != n.SHA {
-				return false, fmt.Errorf("blob %s of %s: %w", n.SHA, n.Path, errBlobMismatch)
+			select {
+			case sem <- struct{}{}:
+			case <-workCtx.Done():
+				errs[i] = workCtx.Err()
+				continue
 			}
-			if transformsCheckout(content) {
+			wg.Add(1)
+			go func(idx int, node treehash.Node) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				if err := workCtx.Err(); err != nil {
+					errs[idx] = err
+					return
+				}
+				content, err := s.d.GitHub.Blob(workCtx, repo, node.SHA)
+				if err != nil {
+					errs[idx] = fmt.Errorf("blob %s of %s: %w", node.SHA, node.Path, err)
+					cancel()
+					return
+				}
+				if treehash.BlobSHA(content) != node.SHA {
+					errs[idx] = fmt.Errorf("blob %s of %s: %w", node.SHA, node.Path, errBlobMismatch)
+					cancel()
+					return
+				}
+				transforms[idx] = transformsCheckout(content)
+			}(i, n)
+		}
+		wg.Wait()
+
+		for i := range attrNodes {
+			if errs[i] != nil && (!errors.Is(errs[i], context.Canceled) || ctx.Err() != nil) {
+				return false, errs[i]
+			}
+			if transforms[i] {
 				return true, nil
+			}
+		}
+		for _, err := range errs {
+			if err != nil {
+				return false, err
 			}
 		}
 	}

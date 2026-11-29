@@ -138,6 +138,9 @@ func (p Paths) SnapshotsDir() string { return filepath.Join(p.StateDir(), "snaps
 // JournalFile is the append-only history.
 func (p Paths) JournalFile() string { return filepath.Join(p.StateDir(), "journal.jsonl") }
 
+// OperationV2File is the durable record of a version 2 operation in progress.
+func (p Paths) OperationV2File() string { return filepath.Join(p.StateDir(), "operation-v2.json") }
+
 // SkillsLockFile is the global lock of npx skills.
 func (p Paths) SkillsLockFile() string { return p.skillsLock }
 

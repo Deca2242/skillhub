@@ -4,7 +4,7 @@ import (
 	"maps"
 	"time"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // recordResults returns results with the outcome of every checked target in

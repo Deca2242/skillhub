@@ -2,11 +2,11 @@ skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)   h historial �
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Atajos de teclado
 │
-│ En todas: 1-4 pestañas • tab siguiente • h historial • c ajustes • z deshacer lo último • r
-│ revisar ahora • ? ayuda • q salir
+│ En todas: 1-4 pestañas • tab siguiente • shift+tab anterior • h historial • c ajustes • z
+│ deshacer lo último • r revisar ahora • ? ayuda • q salir
 │ Listas: ↑/↓ mover • PgUp/PgDn una página • home/end inicio y fin
-│ 1 Skills: / buscar • f filtrar • g ver por agente • l elegir agentes • d desactivar • a activar
-│ • e eliminar
+│ 1 Skills: / buscar • f filtrar • g ver por agente • v ver SKILL.md • l elegir agentes • d
+│ desactivar • a activar • e eliminar
 │ 1 Skills: o desactivarla de verdad (OFF/) • p arreglar el enlace roto • x ignorar o dejar de
 │ ignorar (filtro ignoradas) • enter ver todo
 │ Fuera: skills de proveedor, plugins de Claude Code, gentle-ai y de proyecto.

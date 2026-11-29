@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"unicode/utf8"
 
-	"skillhub/internal/inventory"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // SkillDocumentMaxBytes caps the SKILL.md bytes returned/rendered for the

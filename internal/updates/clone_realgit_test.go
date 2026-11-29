@@ -11,13 +11,13 @@ import (
 	"strings"
 	"testing"
 
-	gitadapter "skillhub/internal/adapters/git"
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport/fakes"
-	"skillhub/internal/updates"
+	gitadapter "github.com/Deca2242/skillhub/internal/adapters/git"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // realGit runs the real git for test setup, in dir, with an identity, no

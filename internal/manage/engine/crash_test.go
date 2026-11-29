@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // beginWrites is how many writes a successful Begin of disablePlan makes: two

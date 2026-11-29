@@ -5,8 +5,8 @@ package skillssh_test
 import (
 	"testing"
 
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/adapters/skillssh"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/adapters/skillssh"
 )
 
 // TestSearch_Network runs one real search against skills.sh with the real

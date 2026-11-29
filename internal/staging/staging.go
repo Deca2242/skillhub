@@ -17,11 +17,14 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
+
+const maxBlobWorkers = 6
 
 // Staging limits. A skill is a handful of text files; anything beyond these
 // is refused rather than downloaded.
@@ -188,27 +191,92 @@ func printablePath(p string) bool {
 // file there has the same blob SHA, otherwise from GitHub. Every content is
 // hashed again before it is written.
 func (s Stager) fill(ctx context.Context, req Request) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	local := map[string]string{}
 	for _, n := range req.ReuseNodes {
 		if n.Mode == treehash.ModeFile || n.Mode == treehash.ModeExecutable {
 			local[n.SHA] = n.Path
 		}
 	}
+	blobs := make([]treehash.Node, 0, len(req.Nodes))
 	for _, n := range req.Nodes {
-		if n.IsTree() {
+		if !n.IsTree() {
+			blobs = append(blobs, n)
+		}
+	}
+	if len(blobs) == 0 {
+		return nil
+	}
+	if len(blobs) == 1 {
+		return s.writeBlob(ctx, req, blobs[0], local)
+	}
+
+	workCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	workers := min(maxBlobWorkers, len(blobs))
+	sem := make(chan struct{}, workers)
+	errs := make([]error, len(blobs))
+	var wg sync.WaitGroup
+
+	for i, n := range blobs {
+		if err := workCtx.Err(); err != nil {
+			errs[i] = err
 			continue
 		}
-		content, err := s.blob(ctx, req, n.SHA, local)
-		if err != nil {
-			return err
+		select {
+		case sem <- struct{}{}:
+		case <-workCtx.Done():
+			errs[i] = workCtx.Err()
+			continue
 		}
-		perm := fs.FileMode(0o644)
-		if n.Mode == treehash.ModeExecutable {
-			perm = 0o755
+		wg.Add(1)
+		go func(idx int, node treehash.Node) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			if err := workCtx.Err(); err != nil {
+				errs[idx] = err
+				return
+			}
+			if err := s.writeBlob(workCtx, req, node, local); err != nil {
+				errs[idx] = err
+				cancel()
+			}
+		}(i, n)
+	}
+	wg.Wait()
+
+	var firstErr, firstNonCancel error
+	for _, err := range errs {
+		if err == nil {
+			continue
 		}
-		if err := s.Files.WriteFileAtomic(filepath.Join(req.Dir, filepath.FromSlash(n.Path)), content, perm); err != nil {
-			return fmt.Errorf("stage %s: %w", n.Path, err)
+		if firstErr == nil {
+			firstErr = err
 		}
+		if !errors.Is(err, context.Canceled) && firstNonCancel == nil {
+			firstNonCancel = err
+		}
+	}
+	if firstNonCancel != nil && ctx.Err() == nil {
+		return firstNonCancel
+	}
+	return firstErr
+}
+
+func (s Stager) writeBlob(ctx context.Context, req Request, n treehash.Node, local map[string]string) error {
+	content, err := s.blob(ctx, req, n.SHA, local)
+	if err != nil {
+		return err
+	}
+	perm := fs.FileMode(0o644)
+	if n.Mode == treehash.ModeExecutable {
+		perm = 0o755
+	}
+	if err := s.Files.WriteFileAtomic(filepath.Join(req.Dir, filepath.FromSlash(n.Path)), content, perm); err != nil {
+		return fmt.Errorf("stage %s: %w", n.Path, err)
 	}
 	return nil
 }

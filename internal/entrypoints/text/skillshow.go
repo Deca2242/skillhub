@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"skillhub/internal/app"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // Help of the skills show command, in neutral Spanish (S11).

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // editJSON rewrites a JSON file through edit.

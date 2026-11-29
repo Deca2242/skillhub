@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"skillhub/internal/shared/orderedjson"
+	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
 )
 
 // semantics checks what shape does not: that a step's images say what its

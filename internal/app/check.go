@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"skillhub/internal/background"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/background"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // CheckOptions are the options of a check (docs/design.md sections 8 and 9).

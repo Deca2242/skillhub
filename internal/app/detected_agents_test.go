@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/app"
-	"skillhub/internal/data"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/data"
 )
 
 func TestDetectedAgentsIncludesZeroSkillHarnessesAndUndetected(t *testing.T) {

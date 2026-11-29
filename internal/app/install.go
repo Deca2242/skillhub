@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"skillhub/internal/manage/install"
-	"skillhub/internal/staging"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/staging"
 )
 
 // The refusals of a website install (S14, L84): a site that publishes

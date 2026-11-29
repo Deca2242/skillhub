@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 var _ ports.SkillDirScanner = (*Scanner)(nil)
@@ -35,9 +35,13 @@ func (s *Scanner) Scan(dir string) ([]ports.DirEntry, error) {
 	if err != nil {
 		return nil, err
 	}
+	resolvedDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]ports.DirEntry, 0, len(entries))
 	for _, entry := range entries {
-		e, err := s.describe(filepath.Join(dir, entry.Name()))
+		e, err := s.describe(filepath.Join(dir, entry.Name()), resolvedDir, entry.Name())
 		if err != nil {
 			return nil, err
 		}
@@ -46,45 +50,58 @@ func (s *Scanner) Scan(dir string) ([]ports.DirEntry, error) {
 	return out, nil
 }
 
-func (s *Scanner) describe(path string) (ports.DirEntry, error) {
-	if err := s.guard.Check(path); err != nil {
+func (s *Scanner) describe(path, resolvedDir, name string) (ports.DirEntry, error) {
+	if err := s.guard.CheckLexical(path); err != nil {
 		return ports.DirEntry{}, fmt.Errorf("scan: %w", err)
 	}
-	e := ports.DirEntry{Name: filepath.Base(path), Path: path}
+	e := ports.DirEntry{Name: name, Path: path}
 	info, err := os.Lstat(path)
 	if err != nil {
 		return ports.DirEntry{}, err
 	}
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		if info.Mode()&iofs.ModeSymlink != 0 {
+
+	var entryIsDir bool
+	mode := info.Mode()
+	if mode&iofs.ModeSymlink != 0 {
+		if err := s.guard.Check(path); err != nil {
+			return ports.DirEntry{}, fmt.Errorf("scan: %w", err)
+		}
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil {
 			// A dangling link, a link loop or a target that cannot be
 			// reached: either way the link leads nowhere usable.
 			e.Kind = ports.EntryBrokenLink
 			return e, nil
 		}
-		return ports.DirEntry{}, err
-	}
-	e.ResolvedPath = resolved
-	target, err := os.Stat(resolved)
-	if err != nil {
-		return ports.DirEntry{}, err
-	}
-	switch mode := info.Mode(); {
-	case mode&iofs.ModeSymlink != 0:
-		e.Kind = ports.EntrySymlink
-	case mode.IsDir():
-		e.Kind = ports.EntryDir
-	case mode.IsRegular():
-		e.Kind = ports.EntryFile
-	default:
-		e.Kind = ports.EntryOther
-	}
-	if target.IsDir() {
-		if e.HasSkillMD, err = isRegularFile(filepath.Join(resolved, "SKILL.md")); err != nil {
+		target, err := os.Stat(resolved)
+		if err != nil {
 			return ports.DirEntry{}, err
 		}
-		if e.HasGit, err = isDir(filepath.Join(resolved, ".git")); err != nil {
+		e.ResolvedPath = resolved
+		e.Kind = ports.EntrySymlink
+		entryIsDir = target.IsDir()
+	} else {
+		resolved := filepath.Join(resolvedDir, name)
+		if err := s.guard.CheckLexical(resolved); err != nil {
+			return ports.DirEntry{}, fmt.Errorf("scan: %w", err)
+		}
+		e.ResolvedPath = resolved
+		switch {
+		case mode.IsDir():
+			e.Kind = ports.EntryDir
+			entryIsDir = true
+		case mode.IsRegular():
+			e.Kind = ports.EntryFile
+		default:
+			e.Kind = ports.EntryOther
+		}
+	}
+
+	if entryIsDir {
+		if e.HasSkillMD, err = isRegularFile(filepath.Join(e.ResolvedPath, "SKILL.md")); err != nil {
+			return ports.DirEntry{}, err
+		}
+		if e.HasGit, err = isDir(filepath.Join(e.ResolvedPath, ".git")); err != nil {
 			return ports.DirEntry{}, err
 		}
 	}

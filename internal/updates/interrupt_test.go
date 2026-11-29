@@ -6,8 +6,8 @@ import (
 	"maps"
 	"testing"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // interrupted runs action and reports whether the tripwire killed it. A

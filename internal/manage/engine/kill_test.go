@@ -10,14 +10,14 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"skillhub/internal/adapters/clock"
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/adapters/skillslock"
-	"skillhub/internal/adapters/statefile"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/adapters/clock"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
+	"github.com/Deca2242/skillhub/internal/adapters/statefile"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 // The child process of TestAKillDuringARestoreLeavesNothingInTheHarnesses

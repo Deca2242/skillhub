@@ -1,6 +1,7 @@
 package skillssh_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,10 +10,10 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/adapters/skillssh"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/adapters/skillssh"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -21,6 +22,7 @@ func TestMain(m *testing.M) { testsupport.Main(m) }
 var curlArgs = []string{
 	"-q", "--silent", "--show-error", "--fail", "--max-time", "15",
 	"--proto", "=https", "--location", "--max-redirs", "0",
+	"--max-filesize", "4194304", "--globoff",
 }
 
 func curl(url string) ports.Command {
@@ -190,6 +192,8 @@ func TestSearchErrorsAreTyped(t *testing.T) {
 		{"no skills key", ports.Result{Stdout: []byte(`{"results":[]}`)}, nil, skillssh.ReasonBadResponse, 0},
 		{"top level list", ports.Result{Stdout: []byte(`[]`)}, nil, skillssh.ReasonBadResponse, 0},
 		{"trailing data", ports.Result{Stdout: []byte(`{"skills":[]} {}`)}, nil, skillssh.ReasonBadResponse, 0},
+		{"declared size over limit", ports.Result{ExitCode: 63, Stderr: []byte("curl: (63) Maximum file size exceeded\n")}, nil, skillssh.ReasonBadResponse, 0},
+		{"body over limit", ports.Result{Stdout: bytes.Repeat([]byte("a"), 4*1024*1024+1)}, nil, skillssh.ReasonBadResponse, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := search(t, url, "react", 10, tc.res, tc.runErr)
@@ -236,8 +240,10 @@ func TestNewTakesTheBaseURL(t *testing.T) {
 func TestNewRefusesAnUnsafeBaseURL(t *testing.T) {
 	runner := fakes.NewProcessRunner()
 	for _, base := range []string{
-		"http://skills.sh", "skills.sh", "https://", "https://user:pw@skills.sh",
+		"http://skills.sh", "skills.sh", "https://", "https://:443", "https://user:pw@skills.sh",
 		"https://skills.sh/?q=1", "https://skills.sh/#x", "file:///etc", "https://skills.sh\n",
+		"https://skills.sh/a b", "https://skills.sh/a\tb", `https://skills.sh/a\b`,
+		"https://skills.sh/[a]", "https://skills.sh/{a,b}",
 	} {
 		if _, err := skillssh.New(runner, base); !errors.Is(err, skillssh.ErrInvalidBaseURL) {
 			t.Errorf("New(%q) = %v, want ErrInvalidBaseURL", base, err)

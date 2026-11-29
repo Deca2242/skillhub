@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 // The fixtures were written by the version 1 adapter of the base (feat/v2 at

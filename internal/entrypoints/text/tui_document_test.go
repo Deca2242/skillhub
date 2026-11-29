@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/inventory"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 func TestTUIDocumentFormat(t *testing.T) {

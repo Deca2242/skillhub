@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"skillhub/internal/app"
-	"skillhub/internal/packs"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/packs"
 )
 
 // Help and messages for the packs command, in neutral Spanish (S11).

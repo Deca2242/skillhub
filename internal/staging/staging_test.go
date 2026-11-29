@@ -7,13 +7,16 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/staging"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/staging"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -359,4 +362,75 @@ func TestStageDownloadsALocalFileThatChangedSinceItWasHashed(t *testing.T) {
 	if got.SHA != f.tree.SHA {
 		t.Errorf("staged SHA = %s, want %s", got.SHA, f.tree.SHA)
 	}
+}
+
+type concurrentBlobGate struct {
+	*fakes.GitHub
+	active    atomic.Int32
+	maxActive atomic.Int32
+	arrived   atomic.Int32
+	bothIn    chan struct{}
+	once      sync.Once
+}
+
+func (g *concurrentBlobGate) Blob(ctx context.Context, r, sha string) ([]byte, error) {
+	cur := g.active.Add(1)
+	defer g.active.Add(-1)
+	for {
+		prev := g.maxActive.Load()
+		if cur <= prev || g.maxActive.CompareAndSwap(prev, cur) {
+			break
+		}
+	}
+	if g.arrived.Add(1) >= 2 {
+		g.once.Do(func() { close(g.bothIn) })
+	}
+	select {
+	case <-g.bothIn:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(150 * time.Millisecond):
+	}
+	return g.GitHub.Blob(ctx, r, sha)
+}
+
+func TestStageDownloadsBlobsConcurrently(t *testing.T) {
+	files := map[string]string{
+		"SKILL.md": "---\nname: alpha\ndescription: Alpha.\n---\n",
+	}
+	for i := range 10 {
+		files[fmt.Sprintf("docs/file-%02d.md", i)] = fmt.Sprintf("content %02d\n", i)
+	}
+	f := newFixtureWith(t, files)
+	gate := &concurrentBlobGate{GitHub: f.gh, bothIn: make(chan struct{})}
+	f.st.Blobs = gate
+
+	got, err := f.st.Stage(context.Background(), f.request())
+	if err != nil {
+		t.Fatalf("Stage: %v", err)
+	}
+	if got.SHA != f.tree.SHA {
+		t.Fatalf("staged SHA = %s, want %s", got.SHA, f.tree.SHA)
+	}
+	if gate.maxActive.Load() < 2 {
+		t.Fatalf("peak concurrent Blob calls = %d, want >= 2", gate.maxActive.Load())
+	}
+}
+
+func TestStageCancelsPromptlyOnContextDone(t *testing.T) {
+	files := map[string]string{
+		"SKILL.md": "---\nname: alpha\n---\n",
+		"a.md":     "a\n",
+		"b.md":     "b\n",
+		"c.md":     "c\n",
+	}
+	f := newFixtureWith(t, files)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := f.st.Stage(ctx, f.request())
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Stage with canceled ctx = %v, want context.Canceled", err)
+	}
+	f.assertNoDir()
 }

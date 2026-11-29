@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 func TestMain(m *testing.M) { Main(m) }

@@ -12,8 +12,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 var _ ports.LinkOps = (*LinkOps)(nil)
@@ -78,6 +78,7 @@ func (l *LinkOps) check(op string, pathList ...string) error {
 type parentDir struct {
 	fd   int
 	name string // the final component, relative to fd
+	real string // kernel-resolved path of fd
 }
 
 // openParent opens the parent of path and checks where the handle really
@@ -99,7 +100,7 @@ func (l *LinkOps) openParent(op, path string) (parentDir, error) {
 	if err != nil {
 		return parentDir{}, errors.Join(fmt.Errorf("%s: %s: %w", op, dir, err), unix.Close(fd))
 	}
-	return parentDir{fd: fd, name: name}, nil
+	return parentDir{fd: fd, name: name, real: real}, nil
 }
 
 func (p parentDir) close() error { return unix.Close(p.fd) }
@@ -114,19 +115,24 @@ func (l *LinkOps) Symlink(target, path string) (err error) {
 	if err := l.check("symlink", path); err != nil {
 		return err
 	}
-	// The content must not lead into a forbidden prefix either.
-	resolved := target
-	if !filepath.IsAbs(resolved) {
-		resolved = filepath.Join(filepath.Dir(filepath.Clean(path)), target)
-	}
-	if err := l.guard.Check(resolved); err != nil {
-		return fmt.Errorf("symlink content %q: %w", target, err)
+	if filepath.IsAbs(target) {
+		if err := l.guard.Check(target); err != nil {
+			return fmt.Errorf("symlink content %q: %w", target, err)
+		}
 	}
 	dir, err := l.openParent("symlink", path)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, dir.close()) }()
+
+	// Resolve relative targets from the opened real parent directory so a
+	// symlinked parent cannot shift traversal depth past the guard.
+	if !filepath.IsAbs(target) {
+		if err := l.guard.Check(filepath.Join(dir.real, target)); err != nil {
+			return fmt.Errorf("symlink content %q: %w", target, err)
+		}
+	}
 
 	tmp := ".skillhub-link-" + rand.Text()
 	if err := unix.Symlinkat(target, dir.fd, tmp); err != nil {

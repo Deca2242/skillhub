@@ -2,15 +2,19 @@ package inventory_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/inventory"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 // scanOneClone scans a home holding only a GitHub clone with its skill at
@@ -81,5 +85,78 @@ func TestScanMarksAClonesLocalCommits(t *testing.T) {
 				t.Errorf("issues = %v, want %v", got.Issues, tt.want)
 			}
 		})
+	}
+}
+
+type concurrentGit struct {
+	*fakes.Git
+	active    atomic.Int32
+	maxActive atomic.Int32
+	arrived   atomic.Int32
+	bothIn    chan struct{}
+	once      sync.Once
+}
+
+func (g *concurrentGit) Describe(ctx context.Context, root string) (ports.CloneStatus, error) {
+	cur := g.active.Add(1)
+	defer g.active.Add(-1)
+	for {
+		prev := g.maxActive.Load()
+		if cur <= prev || g.maxActive.CompareAndSwap(prev, cur) {
+			break
+		}
+	}
+	if g.arrived.Add(1) >= 2 {
+		g.once.Do(func() { close(g.bothIn) })
+	}
+	select {
+	case <-g.bothIn:
+	case <-ctx.Done():
+		return ports.CloneStatus{}, ctx.Err()
+	case <-time.After(150 * time.Millisecond):
+	}
+	return g.Git.Describe(ctx, root)
+}
+
+func TestScanClassifiesClonesConcurrentlyWithDeterministicOrder(t *testing.T) {
+	h := testsupport.NewHome(t)
+	git := &concurrentGit{Git: fakes.NewGit(), bothIn: make(chan struct{})}
+	const nClones = 6
+	for i := range nClones {
+		rel := fmt.Sprintf(".claude/skills/repo-%02d", i)
+		name := fmt.Sprintf("skill-%02d", i)
+		h.WriteFile(rel+"/SKILL.md", skillMD(name, "Clone"))
+		h.Mkdir(rel + "/.git")
+		git.AddClone(h.Path(rel), ports.CloneStatus{
+			Remote:   fmt.Sprintf("https://github.com/owner/repo-%02d.git", i),
+			Branch:   "main",
+			Upstream: "origin/main",
+			Head:     fmt.Sprintf("%040d", i+1),
+			Clean:    true,
+		})
+	}
+	guard := h.Paths().Guard()
+	skills, err := inventory.Scan(context.Background(), inventory.Deps{
+		Paths:  h.Paths(),
+		Agents: []domain.AgentProfile{{ID: "claude-code", GlobalDir: ".claude/skills"}},
+		Dirs:   fsadapter.NewScanner(guard),
+		Files:  fsadapter.NewFileOps(guard),
+		Lock:   fakes.NewSkillsLockStore(),
+		Git:    git,
+	}, nil)
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	if git.maxActive.Load() < 2 {
+		t.Fatalf("peak concurrent Describe calls = %d, want >= 2", git.maxActive.Load())
+	}
+	if len(skills) != nClones {
+		t.Fatalf("len(skills) = %d, want %d", len(skills), nClones)
+	}
+	for i := range nClones {
+		want := fmt.Sprintf("git:.claude/skills/repo-%02d", i)
+		if skills[i].ID != want {
+			t.Errorf("skills[%d].ID = %q, want %q", i, skills[i].ID, want)
+		}
 	}
 }

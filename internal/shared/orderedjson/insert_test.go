@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/shared/orderedjson"
+	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
 )
 
 // threeSkills is an object whose members a test takes out and puts back.

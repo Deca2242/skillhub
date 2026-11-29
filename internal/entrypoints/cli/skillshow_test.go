@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 type skillShowJSON struct {

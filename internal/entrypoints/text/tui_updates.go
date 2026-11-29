@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/app"
 )
 
 // TUIUpdatesNeverChecked is shown on the Actualizaciones tab when no

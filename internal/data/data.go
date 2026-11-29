@@ -14,7 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 //go:embed agents.json

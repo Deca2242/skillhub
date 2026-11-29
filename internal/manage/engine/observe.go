@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"skillhub/internal/shared/orderedjson"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // supportedLockVersion is the only lock version the engine plans against

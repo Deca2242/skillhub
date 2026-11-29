@@ -5,9 +5,9 @@ package httpsget_test
 import (
 	"testing"
 
-	"skillhub/internal/adapters/httpsget"
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/adapters/httpsget"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/manage/install"
 )
 
 // TestUizzeIndex_Network reads the well-known index of uizze.sh with the

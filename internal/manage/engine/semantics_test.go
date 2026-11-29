@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // reID recomputes a plan's identifier after an edit, as a forged record

@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"skillhub/internal/packs"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestStorePacksSidecarRoundTripAndIsolation(t *testing.T) {
@@ -27,7 +28,7 @@ func TestStorePacksSidecarRoundTripAndIsolation(t *testing.T) {
 	}
 
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	want := []packs.Pack{
+	want := []domain.Pack{
 		{
 			Name:        "seguridad",
 			Description: "Auditoría",
@@ -70,11 +71,11 @@ func TestStorePacksRejectsUnsupportedVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := s.LoadPacks(); !errors.Is(err, ErrUnsupportedPacksVersion) {
-		t.Fatalf("LoadPacks(v99) error = %v, want ErrUnsupportedPacksVersion", err)
+	if _, err := s.LoadPacks(); !errors.Is(err, ErrUnsupportedPacksVersion) || !errors.Is(err, ports.ErrUnsupportedSidecarVersion) {
+		t.Fatalf("LoadPacks(v99) error = %v, want ErrUnsupportedPacksVersion and ErrUnsupportedSidecarVersion", err)
 	}
-	if err := s.SavePacks([]packs.Pack{}); !errors.Is(err, ErrUnsupportedPacksVersion) {
-		t.Fatalf("SavePacks(v99) error = %v, want ErrUnsupportedPacksVersion", err)
+	if err := s.SavePacks([]domain.Pack{}); !errors.Is(err, ErrUnsupportedPacksVersion) || !errors.Is(err, ports.ErrUnsupportedSidecarVersion) {
+		t.Fatalf("SavePacks(v99) error = %v, want ErrUnsupportedPacksVersion and ErrUnsupportedSidecarVersion", err)
 	}
 }
 
@@ -105,10 +106,10 @@ func TestStorePacksRejectsDuplicateNamesAndEmptyMemberOnLoadAndSave(t *testing.T
 				t.Fatal(err)
 			}
 
-			if _, err := s.LoadPacks(); !errors.Is(err, packs.ErrCorruptSidecar) {
+			if _, err := s.LoadPacks(); !errors.Is(err, ports.ErrCorruptSidecar) {
 				t.Fatalf("LoadPacks(%s) error = %v, want ErrCorruptSidecar", tc.name, err)
 			}
-			if err := s.SavePacks([]packs.Pack{{Name: "ok", Members: []string{}}}); !errors.Is(err, packs.ErrCorruptSidecar) {
+			if err := s.SavePacks([]domain.Pack{{Name: "ok", Members: []string{}}}); !errors.Is(err, ports.ErrCorruptSidecar) {
 				t.Fatalf("SavePacks(%s) over corrupt file error = %v, want ErrCorruptSidecar", tc.name, err)
 			}
 			gotRaw, err := os.ReadFile(sidecar)
@@ -124,15 +125,15 @@ func TestStorePacksRejectsDuplicateNamesAndEmptyMemberOnLoadAndSave(t *testing.T
 	// Also reject invalid pack invariants passed directly to SavePacks.
 	home := testsupport.NewHome(t)
 	s := New(home.Paths())
-	if err := s.SavePacks([]packs.Pack{
+	if err := s.SavePacks([]domain.Pack{
 		{Name: "dup", Members: []string{}},
 		{Name: "dup", Members: []string{}},
-	}); !errors.Is(err, packs.ErrCorruptSidecar) {
+	}); !errors.Is(err, ports.ErrCorruptSidecar) {
 		t.Fatalf("SavePacks(duplicate) error = %v, want ErrCorruptSidecar", err)
 	}
-	if err := s.SavePacks([]packs.Pack{
+	if err := s.SavePacks([]domain.Pack{
 		{Name: "core", Members: []string{""}},
-	}); !errors.Is(err, packs.ErrCorruptSidecar) {
+	}); !errors.Is(err, ports.ErrCorruptSidecar) {
 		t.Fatalf("SavePacks(empty member) error = %v, want ErrCorruptSidecar", err)
 	}
 }

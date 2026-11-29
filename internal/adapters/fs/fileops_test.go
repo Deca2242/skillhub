@@ -13,12 +13,12 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -555,5 +555,104 @@ func TestRealFileOpsEntryMetadata(t *testing.T) {
 	mustNoErr(t, "hash forbidden after", err)
 	if before.SHA != after.SHA {
 		t.Errorf("forbidden dir changed: %s -> %s", before.SHA, after.SHA)
+	}
+}
+
+func TestRealFileOpsChmodRejectsFinalSymlink(t *testing.T) {
+	base := t.TempDir()
+	ops := fsadapter.NewFileOps(paths.Guard{})
+
+	targetFile := filepath.Join(base, "target.txt")
+	mustNoErr(t, "write target", os.WriteFile(targetFile, []byte("ok"), 0o644))
+	targetDir := filepath.Join(base, "targetdir")
+	mustNoErr(t, "mkdir targetdir", os.Mkdir(targetDir, 0o755))
+
+	linkToFile := filepath.Join(base, "link-file")
+	mustNoErr(t, "symlink file", os.Symlink(targetFile, linkToFile))
+	linkToDir := filepath.Join(base, "link-dir")
+	mustNoErr(t, "symlink dir", os.Symlink(targetDir, linkToDir))
+	brokenLink := filepath.Join(base, "broken")
+	mustNoErr(t, "symlink broken", os.Symlink("nowhere", brokenLink))
+
+	if err := ops.Chmod(linkToFile, 0o777); err == nil {
+		t.Fatal("Chmod(linkToFile) succeeded, want error")
+	}
+	info, err := os.Lstat(targetFile)
+	mustNoErr(t, "lstat targetFile", err)
+	if info.Mode().Perm() != 0o644 {
+		t.Fatalf("targetFile perm changed through symlink: got %04o, want 0644", info.Mode().Perm())
+	}
+
+	if err := ops.Chmod(linkToDir, 0o700); err == nil {
+		t.Fatal("Chmod(linkToDir) succeeded, want error")
+	}
+	dinfo, err := os.Lstat(targetDir)
+	mustNoErr(t, "lstat targetDir", err)
+	if dinfo.Mode().Perm() != 0o755 {
+		t.Fatalf("targetDir perm changed through symlink: got %04o, want 0755", dinfo.Mode().Perm())
+	}
+
+	if err := ops.Chmod(brokenLink, 0o600); err == nil {
+		t.Fatal("Chmod(brokenLink) succeeded, want error")
+	}
+
+	// Chmod on a mode-0000 file must succeed without needing read permissions.
+	lockedFile := filepath.Join(base, "locked.txt")
+	mustNoErr(t, "write locked", os.WriteFile(lockedFile, []byte("x"), 0o000))
+	mustNoErr(t, "Chmod(0000 -> 0644)", ops.Chmod(lockedFile, 0o644))
+	linfo, err := os.Lstat(lockedFile)
+	mustNoErr(t, "lstat lockedFile", err)
+	if linfo.Mode().Perm() != 0o644 {
+		t.Fatalf("lockedFile perm = %04o, want 0644", linfo.Mode().Perm())
+	}
+
+	// Chmod through an intermediate symlinked directory (non-final) is allowed.
+	viaDir := filepath.Join(base, "via-dir")
+	mustNoErr(t, "mkdir via-dir", os.Mkdir(viaDir, 0o755))
+	inner := filepath.Join(viaDir, "inner.txt")
+	mustNoErr(t, "write inner", os.WriteFile(inner, []byte("x"), 0o644))
+	viaLink := filepath.Join(base, "via-link")
+	mustNoErr(t, "symlink via-link", os.Symlink(viaDir, viaLink))
+	mustNoErr(t, "Chmod through intermediate dir symlink", ops.Chmod(filepath.Join(viaLink, "inner.txt"), 0o600))
+	iinfo, err := os.Lstat(inner)
+	mustNoErr(t, "lstat inner", err)
+	if iinfo.Mode().Perm() != 0o600 {
+		t.Fatalf("inner perm = %04o, want 0600", iinfo.Mode().Perm())
+	}
+}
+
+func TestRealCopyFileRefusesSymlinkAndSwappedInode(t *testing.T) {
+	base := t.TempDir()
+	ops := fsadapter.NewFileOps(paths.Guard{})
+
+	realFile := filepath.Join(base, "real.txt")
+	mustNoErr(t, "write real", os.WriteFile(realFile, []byte("secret"), 0o644))
+	realInfo, err := os.Lstat(realFile)
+	mustNoErr(t, "lstat real", err)
+
+	sym := filepath.Join(base, "sym.txt")
+	mustNoErr(t, "symlink", os.Symlink(realFile, sym))
+
+	// Direct symlink as src must fail via O_NOFOLLOW without copying target bytes.
+	dst1 := filepath.Join(base, "dst1.txt")
+	if err := fsadapter.CopyFileForTest(ops, sym, dst1, realInfo); err == nil {
+		t.Fatal("copyFile(symlink) succeeded, want error")
+	}
+	if _, err := os.Lstat(dst1); !errors.Is(err, iofs.ErrNotExist) {
+		t.Fatalf("dst1 exists after refused copyFile: %v", err)
+	}
+
+	// Swapped inode between Lstat and OpenFile must fail dev/ino verification.
+	otherFile := filepath.Join(base, "other.txt")
+	mustNoErr(t, "write other", os.WriteFile(otherFile, []byte("other"), 0o644))
+	otherInfo, err := os.Lstat(otherFile)
+	mustNoErr(t, "lstat other", err)
+
+	dst2 := filepath.Join(base, "dst2.txt")
+	if err := fsadapter.CopyFileForTest(ops, realFile, dst2, otherInfo); err == nil {
+		t.Fatal("copyFile(mismatched dev/ino) succeeded, want error")
+	}
+	if _, err := os.Lstat(dst2); !errors.Is(err, iofs.ErrNotExist) {
+		t.Fatalf("dst2 exists after refused copyFile: %v", err)
 	}
 }

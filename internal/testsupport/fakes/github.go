@@ -12,8 +12,8 @@ import (
 	"sync"
 	"testing"
 
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // fakeRepo is one repository of the fake GitHub.

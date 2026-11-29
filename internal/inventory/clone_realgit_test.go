@@ -10,15 +10,15 @@ import (
 	"strings"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	gitadapter "skillhub/internal/adapters/git"
-	"skillhub/internal/adapters/proc"
-	"skillhub/internal/inventory"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	gitadapter "github.com/Deca2242/skillhub/internal/adapters/git"
+	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func realGit(t *testing.T, dir string, args ...string) {

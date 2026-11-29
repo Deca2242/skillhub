@@ -12,11 +12,29 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"reflect"
 	"time"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
+
+// RequireDependency panics if a required constructor dependency is nil,
+// including a typed nil passed through an interface.
+func RequireDependency(constructor, name string, dependency any) {
+	if dependency != nil {
+		v := reflect.ValueOf(dependency)
+		switch v.Kind() {
+		case reflect.Chan, reflect.Func, reflect.Map, reflect.Pointer, reflect.Slice:
+			if !v.IsNil() {
+				return
+			}
+		default:
+			return
+		}
+	}
+	panic(constructor + ": missing dependency: " + name)
+}
 
 // ---------------------------------------------------------------------------
 // SkillDirScanner
@@ -62,14 +80,25 @@ type SkillDirScanner interface {
 // FileOps is every file operation on skill directories, the store, staging
 // and snapshots. Nothing else writes there.
 type FileOps interface {
+	FileContent
+	FileTree
+	FileMetadata
+	// Rename renames oldPath to newPath atomically; both are on the same
+	// file system.
+	Rename(oldPath, newPath string) error
+}
+
+// FileContent reads and atomically writes whole files.
+type FileContent interface {
 	// ReadFile returns the content of a file.
 	ReadFile(path string) ([]byte, error)
 	// WriteFileAtomic writes data to a temporary file in the same directory
 	// and renames it over path, creating missing parents.
 	WriteFileAtomic(path string, data []byte, perm fs.FileMode) error
-	// Rename renames oldPath to newPath atomically; both are on the same
-	// file system.
-	Rename(oldPath, newPath string) error
+}
+
+// FileTree creates, copies, and removes directory trees.
+type FileTree interface {
 	// CopyTree copies the directory src to dst, which must not exist,
 	// keeping file contents, mode bits and symlinks as links.
 	CopyTree(src, dst string) error
@@ -78,6 +107,10 @@ type FileOps interface {
 	RemoveTree(path string) error
 	// MkdirAll creates a directory and its missing parents.
 	MkdirAll(path string, perm fs.FileMode) error
+}
+
+// FileMetadata reads file existence and mode, and modifies permissions.
+type FileMetadata interface {
 	// Mode returns the mode bits of path, without following a final
 	// symlink.
 	Mode(path string) (fs.FileMode, error)
@@ -214,23 +247,53 @@ var ErrStateLocked = errors.New("another skillhub process holds the state lock")
 // StateStore keeps skillhub's own state: state.json, the journal and the
 // advisory file lock shared by every skillhub process.
 type StateStore interface {
+	StateLocker
+	StateData
+	OperationStore
+	HistoryJournal
+}
+
+// StateLocker serializes access to skillhub's state.
+type StateLocker interface {
 	// Lock takes the state lock, waiting briefly for another holder, and
 	// returns the function that releases it. It returns an error matching
 	// ErrStateLocked when the lock stays held.
 	Lock(ctx context.Context) (release func() error, err error)
+}
+
+// StateReader reads skillhub's persisted state.
+type StateReader interface {
 	// Load reads the candidates, skips and check moments. A missing file is
 	// an empty state.
 	Load() (domain.PersistedState, error)
+}
+
+// StateData reads and saves skillhub's persisted state.
+type StateData interface {
+	StateReader
 	// Save writes the candidates, skips and check moments, keeping the
 	// operation in progress as it is.
 	Save(state domain.PersistedState) error
+}
+
+// OperationReader reads the operation in progress.
+type OperationReader interface {
 	// Operation returns the operation in progress and whether there is one.
 	Operation() (domain.Operation, bool, error)
+}
+
+// OperationStore tracks the operation in progress.
+type OperationStore interface {
+	OperationReader
 	// RecordOperation persists op as the operation in progress before the
 	// first change of an apply or an undo.
 	RecordOperation(op domain.Operation) error
 	// ClearOperation removes the operation in progress.
 	ClearOperation() error
+}
+
+// HistoryJournal reads and appends operation history.
+type HistoryJournal interface {
 	// AppendJournal appends one line to the journal; lines are never
 	// rewritten.
 	AppendJournal(entry domain.HistoryEntry) error

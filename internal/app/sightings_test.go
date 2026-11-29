@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/app"
-	"skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
 )
 
 func TestSightingsReportsKindAndEntryPerHarness(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 // The skills.sh catalog (S14): skills search and skills popular. Both only
@@ -50,7 +50,7 @@ func (r *runner) searchCmd() *cobra.Command {
 			if err := cf.check(); err != nil {
 				return err
 			}
-			a, err := r.facade(false)
+			a, err := r.facade(cmd.ErrOrStderr(), false)
 			if err != nil {
 				return err
 			}
@@ -74,7 +74,7 @@ func (r *runner) popularCmd() *cobra.Command {
 			if err := cf.check(); err != nil {
 				return err
 			}
-			a, err := r.facade(false)
+			a, err := r.facade(cmd.ErrOrStderr(), false)
 			if err != nil {
 				return err
 			}

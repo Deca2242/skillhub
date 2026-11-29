@@ -5,11 +5,11 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/adapters/statefile"
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/repair"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/adapters/statefile"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/repair"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // disableFindSkills disables find-skills, whose links in .claude/skills and

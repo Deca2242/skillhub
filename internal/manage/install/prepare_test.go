@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/staging"
-	"skillhub/internal/updates/risk"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/staging"
+	"github.com/Deca2242/skillhub/internal/updates/risk"
 )
 
 func (w *world) preparer() install.Preparer {

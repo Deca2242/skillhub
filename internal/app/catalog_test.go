@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/adapters/skillslock"
-	"skillhub/internal/adapters/skillssh"
-	"skillhub/internal/app"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport/fakes"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
+	"github.com/Deca2242/skillhub/internal/adapters/skillssh"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 // withCatalog builds a second App over the fixture's home and doubles, with
@@ -291,7 +291,7 @@ func TestSearchCatalogIgnoresACorruptCache(t *testing.T) {
 // recorded curl results.
 func TestCatalogErrorsFromTheAdapter(t *testing.T) {
 	const url = "https://skills.sh/api/search?limit=10&q=react"
-	args := []string{"-q", "--silent", "--show-error", "--fail", "--max-time", "15", "--proto", "=https", "--location", "--max-redirs", "0", url}
+	args := []string{"-q", "--silent", "--show-error", "--fail", "--max-time", "15", "--proto", "=https", "--location", "--max-redirs", "0", "--max-filesize", "4194304", "--globoff", url}
 	for _, tc := range []struct {
 		name   string
 		res    ports.Result

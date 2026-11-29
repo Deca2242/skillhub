@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 // pendingMsg is the refusal of a run, or a dry run, while a version 2

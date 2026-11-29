@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/doctor"
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/repair"
-	"skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/doctor"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/repair"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
 )
 
 // TestReportOnlyFindingsOfferNothing: gentle-ai copies, homonyms, a lock key

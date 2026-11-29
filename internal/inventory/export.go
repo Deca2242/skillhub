@@ -1,8 +1,8 @@
 package inventory
 
 import (
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // Version 2 exports (docs/design-v2.md section 11, items 3 and 7): the

@@ -12,7 +12,6 @@ Visibles: 15 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 │ ⚠ domain-driven-design                                           enlace roto
 │ ● find-skills                                                    sin revisar
 │ ⚠ git-guardrails-claude-code                                     enlace roto
-│ ● grill-me                                                       sin revisar
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ agent-browser
@@ -26,5 +25,6 @@ Visibles: 15 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 │   Cursor, Droid, GitHub Copilot, Kilo Code y OpenCode: indeterminado
 │ (carpeta o enlaces sin verificar)
 ╰──────────────────────────────────────────────────────────────────────────────╯
-d desactivar • e eliminar • l elegir agentes • enter ver todo • x ignorar • /
-buscar • f filtrar • g ver por agente • ? ayuda • q salir
+d desactivar • e eliminar • l elegir agentes • enter ver todo • v ver SKILL.md •
+x ignorar • / buscar • f filtrar • g ver por agente • ? ayuda • q salir • h hist
+• c ajus

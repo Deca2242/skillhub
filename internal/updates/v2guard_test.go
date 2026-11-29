@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // pendV2 writes a version 2 operation record, as an interrupted operation of

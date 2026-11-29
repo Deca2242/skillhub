@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"skillhub/internal/app"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // strayCopy leaves in the install staging what a crash of install leaves

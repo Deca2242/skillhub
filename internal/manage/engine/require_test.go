@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 // requireTree is the image of the real folder at path as it is now.

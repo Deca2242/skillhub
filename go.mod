@@ -1,4 +1,4 @@
-module skillhub
+module github.com/Deca2242/skillhub
 
 go 1.27
 

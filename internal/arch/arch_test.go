@@ -4,12 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 
-	"skillhub/internal/arch"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/arch"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -34,7 +33,7 @@ func TestRepositoryHonorsTheArchitecture(t *testing.T) {
 // cleanModule is a module that honors every rule, including the allowed
 // exceptions, plus a planted violation under testdata that must be ignored.
 var cleanModule = map[string]string{
-	"go.mod": "module skillhub\n\ngo 1.27\n",
+	"go.mod": "module github.com/Deca2242/skillhub\n\ngo 1.27\n",
 	"cmd/skillhub/main.go": `package main
 
 import "os"
@@ -71,7 +70,7 @@ import (
 	"testing"
 
 	_ "github.com/charmbracelet/x/exp/teatest/v2"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -93,7 +92,7 @@ var _ = os.ReadFile
 import (
 	"testing"
 
-	ts "skillhub/internal/testsupport"
+	ts "github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestMain(m *testing.M) { ts.Main(m) }
@@ -289,7 +288,7 @@ func TestEachRuleCatchesAPlantedViolation(t *testing.T) {
 		{
 			name: "a TestMain only in a build-tagged file",
 			plant: map[string]string{
-				"internal/updates/main_test.go": "//go:build network\n\npackage updates\n\nimport (\n\t\"testing\"\n\n\t\"skillhub/internal/testsupport\"\n)\n\nfunc TestMain(m *testing.M) { testsupport.Main(m) }\n",
+				"internal/updates/main_test.go": "//go:build network\n\npackage updates\n\nimport (\n\t\"testing\"\n\n\t\"github.com/Deca2242/skillhub/internal/testsupport\"\n)\n\nfunc TestMain(m *testing.M) { testsupport.Main(m) }\n",
 				"internal/updates/x_test.go":    "package updates\n\nimport \"testing\"\n\nfunc TestX(t *testing.T) {}\n",
 			},
 			want: []string{"testmain internal/updates"},
@@ -301,12 +300,12 @@ func TestEachRuleCatchesAPlantedViolation(t *testing.T) {
 		},
 		{
 			name:  "non-test code importing testsupport",
-			plant: map[string]string{"internal/inventory/fixture.go": "package inventory\n\nimport _ \"skillhub/internal/testsupport\"\n"},
+			plant: map[string]string{"internal/inventory/fixture.go": "package inventory\n\nimport _ \"github.com/Deca2242/skillhub/internal/testsupport\"\n"},
 			want:  []string{"testsupport internal/inventory/fixture.go"},
 		},
 		{
 			name:  "the composition root importing testsupport",
-			plant: map[string]string{"cmd/skillhub/fake.go": "package main\n\nimport _ \"skillhub/internal/testsupport\"\n"},
+			plant: map[string]string{"cmd/skillhub/fake.go": "package main\n\nimport _ \"github.com/Deca2242/skillhub/internal/testsupport\"\n"},
 			want:  []string{"testsupport cmd/skillhub/fake.go"},
 		},
 		{
@@ -360,20 +359,95 @@ func TestEachRuleCatchesAPlantedViolation(t *testing.T) {
 			want:  []string{"env internal/updates/env.go"},
 		},
 		{
-			name: "graph or doctor importing the engine or an adapter",
+			name: "graph, doctor or inventory importing the engine or an adapter",
 			plant: map[string]string{
-				"internal/graph/run.go":      "package graph\n\nimport _ \"skillhub/internal/manage/engine\"\n",
-				"internal/doctor/files.go":   "package doctor\n\nimport _ \"skillhub/internal/adapters/fs\"\n",
-				"internal/graph/sub/lock.go": "package sub\n\nimport _ \"skillhub/internal/adapters/skillslock\"\n",
+				"internal/graph/run.go":      "package graph\n\nimport _ \"github.com/Deca2242/skillhub/internal/manage/engine\"\n",
+				"internal/doctor/files.go":   "package doctor\n\nimport _ \"github.com/Deca2242/skillhub/internal/adapters/fs\"\n",
+				"internal/graph/sub/lock.go": "package sub\n\nimport _ \"github.com/Deca2242/skillhub/internal/adapters/skillslock\"\n",
+				"internal/inventory/mgr.go":  "package inventory\n\nimport _ \"github.com/Deca2242/skillhub/internal/manage/remove\"\n",
+				"internal/inventory/fs.go":   "package inventory\n\nimport _ \"github.com/Deca2242/skillhub/internal/adapters/fs\"\n",
 			},
-			want: []string{"readonly internal/doctor/files.go", "readonly internal/graph/run.go", "readonly internal/graph/sub/lock.go"},
+			want: []string{
+				"readonly internal/doctor/files.go",
+				"readonly internal/graph/run.go",
+				"readonly internal/graph/sub/lock.go",
+				"readonly internal/inventory/fs.go",
+				"readonly internal/inventory/mgr.go",
+			},
+		},
+		{
+			name: "shared importing features or adapters",
+			plant: map[string]string{
+				"internal/shared/domain/bad_inv.go": "package domain\n\nimport _ \"github.com/Deca2242/skillhub/internal/inventory\"\n",
+				"internal/shared/ports/bad_upd.go":  "package ports\n\nimport _ \"github.com/Deca2242/skillhub/internal/updates\"\n",
+				"internal/shared/paths/bad_mgr.go":  "package paths\n\nimport _ \"github.com/Deca2242/skillhub/internal/manage/engine\"\n",
+				"internal/shared/domain/bad_doc.go": "package domain\n\nimport _ \"github.com/Deca2242/skillhub/internal/doctor\"\n",
+				"internal/shared/ports/bad_pck.go":  "package ports\n\nimport _ \"github.com/Deca2242/skillhub/internal/packs\"\n",
+				"internal/shared/domain/bad_bg.go":  "package domain\n\nimport _ \"github.com/Deca2242/skillhub/internal/background\"\n",
+				"internal/shared/ports/bad_adp.go":  "package ports\n\nimport _ \"github.com/Deca2242/skillhub/internal/adapters/fs\"\n",
+				"internal/shared/domain/bad_app.go": "package domain\n\nimport _ \"github.com/Deca2242/skillhub/internal/app\"\n",
+				"internal/shared/ports/bad_ent.go":  "package ports\n\nimport _ \"github.com/Deca2242/skillhub/internal/entrypoints/cli\"\n",
+				"internal/shared/domain/bad_grp.go": "package domain\n\nimport _ \"github.com/Deca2242/skillhub/internal/graph\"\n",
+				"internal/shared/ports/bad_stg.go":  "package ports\n\nimport _ \"github.com/Deca2242/skillhub/internal/staging\"\n",
+			},
+			want: []string{
+				"shared internal/shared/domain/bad_app.go",
+				"shared internal/shared/domain/bad_bg.go",
+				"shared internal/shared/domain/bad_doc.go",
+				"shared internal/shared/domain/bad_grp.go",
+				"shared internal/shared/domain/bad_inv.go",
+				"shared internal/shared/paths/bad_mgr.go",
+				"shared internal/shared/ports/bad_adp.go",
+				"shared internal/shared/ports/bad_ent.go",
+				"shared internal/shared/ports/bad_pck.go",
+				"shared internal/shared/ports/bad_stg.go",
+				"shared internal/shared/ports/bad_upd.go",
+			},
+		},
+		{
+			name: "adapters importing features",
+			plant: map[string]string{
+				"internal/adapters/fs/bad_inv.go":        "package fs\n\nimport _ \"github.com/Deca2242/skillhub/internal/inventory\"\n",
+				"internal/adapters/git/bad_upd.go":       "package git\n\nimport _ \"github.com/Deca2242/skillhub/internal/updates\"\n",
+				"internal/adapters/fs/bad_mgr.go":        "package fs\n\nimport _ \"github.com/Deca2242/skillhub/internal/manage/engine\"\n",
+				"internal/adapters/fs/bad_doc.go":        "package fs\n\nimport _ \"github.com/Deca2242/skillhub/internal/doctor\"\n",
+				"internal/adapters/statefile/bad_pck.go": "package statefile\n\nimport _ \"github.com/Deca2242/skillhub/internal/packs\"\n",
+				"internal/adapters/systemd/bad_bg.go":    "package systemd\n\nimport _ \"github.com/Deca2242/skillhub/internal/background\"\n",
+				"internal/adapters/fs/bad_app.go":        "package fs\n\nimport _ \"github.com/Deca2242/skillhub/internal/app\"\n",
+				"internal/adapters/fs/bad_ent.go":        "package fs\n\nimport _ \"github.com/Deca2242/skillhub/internal/entrypoints/text\"\n",
+				"internal/adapters/fs/bad_grp.go":        "package fs\n\nimport _ \"github.com/Deca2242/skillhub/internal/graph\"\n",
+				"internal/adapters/fs/bad_stg.go":        "package fs\n\nimport _ \"github.com/Deca2242/skillhub/internal/staging\"\n",
+			},
+			want: []string{
+				"adapters internal/adapters/fs/bad_app.go",
+				"adapters internal/adapters/fs/bad_doc.go",
+				"adapters internal/adapters/fs/bad_ent.go",
+				"adapters internal/adapters/fs/bad_grp.go",
+				"adapters internal/adapters/fs/bad_inv.go",
+				"adapters internal/adapters/fs/bad_mgr.go",
+				"adapters internal/adapters/fs/bad_stg.go",
+				"adapters internal/adapters/git/bad_upd.go",
+				"adapters internal/adapters/statefile/bad_pck.go",
+				"adapters internal/adapters/systemd/bad_bg.go",
+			},
+		},
+		{
+			name: "updates importing manage",
+			plant: map[string]string{
+				"internal/updates/bad_eng.go":      "package updates\n\nimport _ \"github.com/Deca2242/skillhub/internal/manage/engine\"\n",
+				"internal/updates/risk/bad_rem.go": "package risk\n\nimport _ \"github.com/Deca2242/skillhub/internal/manage/remove\"\n",
+			},
+			want: []string{
+				"updates internal/updates/bad_eng.go",
+				"updates internal/updates/risk/bad_rem.go",
+			},
 		},
 		{
 			name: "an entry point importing the operations, the graph or doctor",
 			plant: map[string]string{
-				"internal/entrypoints/cli/remove.go": "package cli\n\nimport _ \"skillhub/internal/manage/remove\"\n",
-				"internal/entrypoints/tui/graph.go":  "package tui\n\nimport (\n\t_ \"skillhub/internal/graph\"\n\t_ \"skillhub/internal/doctor\"\n)\n",
-				"internal/entrypoints/text/eng.go":   "package text\n\nimport _ \"skillhub/internal/manage/engine\"\n",
+				"internal/entrypoints/cli/remove.go": "package cli\n\nimport _ \"github.com/Deca2242/skillhub/internal/manage/remove\"\n",
+				"internal/entrypoints/tui/graph.go":  "package tui\n\nimport (\n\t_ \"github.com/Deca2242/skillhub/internal/graph\"\n\t_ \"github.com/Deca2242/skillhub/internal/doctor\"\n)\n",
+				"internal/entrypoints/text/eng.go":   "package text\n\nimport _ \"github.com/Deca2242/skillhub/internal/manage/engine\"\n",
 			},
 			want: []string{"facade internal/entrypoints/cli/remove.go", "facade internal/entrypoints/text/eng.go",
 				"facade internal/entrypoints/tui/graph.go", "facade internal/entrypoints/tui/graph.go"},
@@ -381,11 +455,15 @@ func TestEachRuleCatchesAPlantedViolation(t *testing.T) {
 		{
 			name: "tests and look-alike packages stay outside the new boundaries",
 			plant: map[string]string{
-				"internal/entrypoints/cli/fixture_test.go": testWithMain("cli_test", "skillhub/internal/graph/graphtest"),
-				"internal/graph/graph_test.go":             testWithMain("graph_test", "skillhub/internal/adapters/fs"),
-				"internal/entrypoints/cli/app.go":          "package cli\n\nimport _ \"skillhub/internal/app\"\n",
-				"internal/graphite/run.go":                 "package graphite\n\nimport _ \"skillhub/internal/manage/engine\"\n",
-				"internal/doctor/read.go":                  "package doctor\n\nimport _ \"skillhub/internal/managed\"\n",
+				"internal/entrypoints/cli/fixture_test.go": testWithMain("cli_test", "github.com/Deca2242/skillhub/internal/graph/graphtest"),
+				"internal/graph/graph_test.go":             testWithMain("graph_test", "github.com/Deca2242/skillhub/internal/adapters/fs"),
+				"internal/updates/v2guard_test.go":         testWithMain("updates_test", "github.com/Deca2242/skillhub/internal/manage/engine"),
+				"internal/adapters/statefile/st_test.go":   testWithMain("statefile_test", "github.com/Deca2242/skillhub/internal/packs"),
+				"internal/shared/ports/ports.go":           "package ports\n\nimport _ \"github.com/Deca2242/skillhub/internal/shared/domain\"\n",
+				"internal/adapters/fs/ok.go":               "package fs\n\nimport _ \"github.com/Deca2242/skillhub/internal/shared/ports\"\n",
+				"internal/entrypoints/cli/app.go":          "package cli\n\nimport _ \"github.com/Deca2242/skillhub/internal/app\"\n",
+				"internal/graphite/run.go":                 "package graphite\n\nimport _ \"github.com/Deca2242/skillhub/internal/manage/engine\"\n",
+				"internal/doctor/read.go":                  "package doctor\n\nimport _ \"github.com/Deca2242/skillhub/internal/managed\"\n",
 			},
 		},
 	}
@@ -403,9 +481,9 @@ func TestEachRuleCatchesAPlantedViolation(t *testing.T) {
 			for _, v := range report.Violations {
 				got = append(got, v.Rule+" "+v.File)
 			}
-			sort.Strings(got)
+			slices.Sort(got)
 			want := slices.Clone(tt.want)
-			sort.Strings(want)
+			slices.Sort(want)
 			if strings.Join(got, "\n") != strings.Join(want, "\n") {
 				t.Fatalf("violations:\n%s\nwant:\n%s\nfull report: %v", strings.Join(got, "\n"), strings.Join(want, "\n"), report.Violations)
 			}
@@ -435,6 +513,6 @@ func writeTree(t *testing.T, root string, files map[string]string) {
 // testWithMain is a test file of package pkg that blank-imports imp and has
 // the TestMain the testmain rule asks for.
 func testWithMain(pkg, imp string) string {
-	return "package " + pkg + "\n\nimport (\n\t\"testing\"\n\n\t_ \"" + imp + "\"\n\t\"skillhub/internal/testsupport\"\n)\n\n" +
+	return "package " + pkg + "\n\nimport (\n\t\"testing\"\n\n\t_ \"" + imp + "\"\n\t\"github.com/Deca2242/skillhub/internal/testsupport\"\n)\n\n" +
 		"func TestMain(m *testing.M) { testsupport.Main(m) }\n"
 }

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/app"
 )
 
 // shown are the harnesses the plan's preview lists for the links it removes

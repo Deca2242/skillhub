@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/app"
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // Visibility tells, per skill, the detected harnesses that see it: the

@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
-	"skillhub/internal/app"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // The plain-language texts of the TUI (S13): the Skills panel, the summary
@@ -815,7 +817,7 @@ func TUIOperationDid(action domain.HistoryAction, op app.OperationView) string {
 	if op.Undo {
 		name := lookup(plainActions, op.Action)
 		if r, ok := plainRepairs[op.Action]; ok {
-			name = strings.ToLower(r[:1]) + r[1:]
+			name = lowerFirst(r)
 		}
 		if len(op.Keys) == 0 && op.Label == "" {
 			return fmt.Sprintf("Deshiciste «%s»", name)
@@ -830,11 +832,22 @@ func TUIOperationDid(action domain.HistoryAction, op app.OperationView) string {
 	}
 	if r, ok := plainRepairs[op.Action]; ok {
 		if len(op.Keys) == 0 {
-			return fmt.Sprintf("Reparaste: %s", strings.ToLower(r[:1])+r[1:])
+			return fmt.Sprintf("Reparaste: %s", lowerFirst(r))
 		}
-		return fmt.Sprintf("Reparaste %s: %s", what, strings.ToLower(r[:1])+r[1:])
+		return fmt.Sprintf("Reparaste %s: %s", what, lowerFirst(r))
 	}
 	return fmt.Sprintf("Hiciste una operación sobre %s", what)
+}
+
+func lowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	r, size := utf8.DecodeRuneInString(s)
+	if r == utf8.RuneError && size == 1 {
+		return s
+	}
+	return string(unicode.ToLower(r)) + s[size:]
 }
 
 // TUIAgo tells how long ago at was, seen at now.

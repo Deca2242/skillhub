@@ -5,10 +5,11 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -125,5 +126,46 @@ func TestNotifyPropagatesErrors(t *testing.T) {
 				t.Fatalf("Notify() err = %v, want %v", err, tt.runErr)
 			}
 		})
+	}
+}
+
+type deadlineRecordingRunner struct {
+	inner     ports.ProcessRunner
+	deadlines []time.Time
+	has       []bool
+}
+
+func (r *deadlineRecordingRunner) Run(ctx context.Context, cmd ports.Command) (ports.Result, error) {
+	d, ok := ctx.Deadline()
+	r.deadlines = append(r.deadlines, d)
+	r.has = append(r.has, ok)
+	return r.inner.Run(ctx, cmd)
+}
+
+func TestNotifyAppliesDefaultTimeoutWhenContextHasNoDeadline(t *testing.T) {
+	inner := fakes.NewProcessRunner()
+	inner.ExpectAlways(
+		ports.Command{Name: "notify-send", Args: []string{"--", "t", "b"}},
+		ports.Result{ExitCode: 0},
+		nil,
+	)
+	rec := &deadlineRecordingRunner{inner: inner}
+	n := New(rec)
+
+	if err := n.Notify(context.Background(), "t", "b"); err != nil {
+		t.Fatalf("Notify: %v", err)
+	}
+	if len(rec.has) != 1 || !rec.has[0] {
+		t.Fatalf("expected default deadline when ctx has none, got has=%v", rec.has)
+	}
+
+	explicit := time.Now().Add(250 * time.Millisecond)
+	ctx, cancel := context.WithDeadline(context.Background(), explicit)
+	defer cancel()
+	if err := n.Notify(ctx, "t", "b"); err != nil {
+		t.Fatalf("Notify with explicit deadline: %v", err)
+	}
+	if len(rec.has) != 2 || !rec.has[1] || !rec.deadlines[1].Equal(explicit) {
+		t.Fatalf("expected explicit deadline %v preserved, got %v (has=%v)", explicit, rec.deadlines[1], rec.has[1])
 	}
 }

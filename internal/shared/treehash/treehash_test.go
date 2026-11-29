@@ -12,8 +12,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -251,5 +251,47 @@ func TestHashMatchesDirAndRefusesUnsupported(t *testing.T) {
 	}
 	if _, err := treehash.Hash(fstest.MapFS{".": {Mode: 0o644}}); !errors.Is(err, treehash.ErrUnsupportedEntry) {
 		t.Errorf("Hash(non-dir root) = %v, want ErrUnsupportedEntry", err)
+	}
+}
+
+func TestDirSortingEdgeCasesAndLargeFile(t *testing.T) {
+	root := t.TempDir()
+	// Tree "foo" must sort after "foo-bar" ('-'=45) and "foo.txt" ('.'=46)
+	// and before "foo0" ('0'=48) because git appends '/' ('/'=47) to trees.
+	for _, rel := range []string{"foo-bar", "foo.txt", "foo0"} {
+		if err := os.WriteFile(filepath.Join(root, rel), []byte(rel+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(root, "foo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "foo", "a.md"), []byte("inner\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Large file (> 32 KiB) to exercise multi-chunk pooled CopyBuffer.
+	large := strings.Repeat("0123456789abcdef", 4*1024+7) // 65,648 bytes
+	if err := os.WriteFile(filepath.Join(root, "large.bin"), []byte(large), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := treehash.Dir(root)
+	if err != nil {
+		t.Fatalf("Dir: %v", err)
+	}
+	var pathsOrder []string
+	var largeSHA string
+	for _, n := range got.Nodes {
+		pathsOrder = append(pathsOrder, n.Path)
+		if n.Path == "large.bin" {
+			largeSHA = n.SHA
+		}
+	}
+	wantOrder := []string{"foo-bar", "foo.txt", "foo", "foo/a.md", "foo0", "large.bin"}
+	if !slices.Equal(pathsOrder, wantOrder) {
+		t.Fatalf("order = %v, want %v", pathsOrder, wantOrder)
+	}
+	if wantLarge := treehash.BlobSHA([]byte(large)); largeSHA != wantLarge {
+		t.Errorf("large.bin SHA = %s, want %s", largeSHA, wantLarge)
 	}
 }

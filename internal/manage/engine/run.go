@@ -11,8 +11,8 @@ import (
 	"strings"
 	"syscall"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // Outcome is an operation that closed: its plan and its snapshot, which the

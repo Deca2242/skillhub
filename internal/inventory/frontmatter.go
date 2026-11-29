@@ -10,7 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // gentleAuthor marks gentle-ai's copies in their frontmatter
@@ -43,14 +43,25 @@ func (s *scan) frontmatter(dir string) (frontmatter, error) {
 }
 
 func parseFrontmatter(data []byte) frontmatter {
-	data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
-	rest, ok := bytes.CutPrefix(data, []byte("---\n"))
-	if !ok {
+	var rest []byte
+	switch {
+	case bytes.HasPrefix(data, []byte("---\n")):
+		rest = data[4:]
+	case bytes.HasPrefix(data, []byte("---\r\n")):
+		rest = data[5:]
+	default:
 		return frontmatter{}
 	}
-	header, _, ok := bytes.Cut(rest, []byte("\n---"))
-	if !ok {
+	idx := bytes.Index(rest, []byte("\n---"))
+	if idx < 0 {
 		return frontmatter{}
+	}
+	header := rest[:idx]
+	if len(header) > 0 && header[len(header)-1] == '\r' {
+		header = header[:len(header)-1]
+	}
+	if bytes.Contains(header, []byte("\r\n")) {
+		header = bytes.ReplaceAll(header, []byte("\r\n"), []byte("\n"))
 	}
 	var fields map[string]any
 	if err := yaml.Unmarshal(header, &fields); err != nil {

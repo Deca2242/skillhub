@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/orderedjson"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
 )
 
 // betaReplaced is beta's entry as a reinstall leaves it: the same keys in the

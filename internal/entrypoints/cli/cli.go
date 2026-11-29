@@ -17,10 +17,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // Exit codes are part of the interface (docs/design.md section 9).
@@ -42,6 +42,8 @@ type Env struct {
 	// Executable is the path of the running binary, which background enable
 	// points the timer at.
 	Executable string
+	// Version is the formatted build version shown by the root command.
+	Version string
 	// NewApp builds the facade; commands that need it call it once.
 	NewApp func() (*app.App, error)
 	// TUI runs the terminal UI and returns its exit code.
@@ -81,10 +83,16 @@ func Run(args []string, env Env) int {
 	r := &runner{env: env, ctx: context.Background(), in: bufio.NewReader(env.Stdin)}
 	root := r.root()
 	root.SetArgs(args)
-	root.SetIn(env.Stdin)
-	root.SetOut(env.Stdout)
-	root.SetErr(env.Stderr)
-	err := root.Execute()
+	if env.Stdin != nil {
+		root.SetIn(env.Stdin)
+	}
+	if env.Stdout != nil {
+		root.SetOut(env.Stdout)
+	}
+	if env.Stderr != nil {
+		root.SetErr(env.Stderr)
+	}
+	executedCmd, err := root.ExecuteC()
 	if err == nil {
 		return exitOK
 	}
@@ -95,8 +103,43 @@ func Run(args []string, env Env) int {
 		}
 		return ce.code
 	}
-	fmt.Fprintln(env.Stderr, msgErrorPrefix+explain(err))
+	fmt.Fprintln(env.Stderr, msgErrorPrefix+explainCmd(executedCmd, err))
 	return exitError
+}
+
+// explainCmd translates Cobra's flag-validation errors in context before
+// falling back to explain.
+func explainCmd(cmd *cobra.Command, err error) string {
+	msg := err.Error()
+	if inner, ok := strings.CutPrefix(msg, `required flag(s) "`); ok {
+		if names, ok := strings.CutSuffix(inner, `" not set`); ok {
+			parts := strings.Split(names, `", "`)
+			if len(parts) == 1 && cmd != nil && (cmd.Name() == "link" || cmd.Name() == "unlink") && (parts[0] == "to" || parts[0] == "from") {
+				return text.NeedsHarness(cmd.CommandPath(), parts[0])
+			}
+			formatted := strings.Join(parts, ", --")
+			if cmd != nil {
+				return fmt.Sprintf(msgBadFlag, fmt.Sprintf(msgRequiredFlag, formatted), cmd.CommandPath())
+			}
+			return fmt.Sprintf(msgRequiredFlag, formatted)
+		}
+	}
+	if inner, ok := strings.CutPrefix(msg, "if any flags in the group ["); ok {
+		if group, missing, ok := strings.Cut(inner, "] are set they must all be set; missing ["); ok {
+			missing = strings.TrimSuffix(missing, "]")
+			if (group == "yes plan" || group == "plan yes") && missing == "plan" {
+				return text.YesNeedsPlan
+			}
+			if (group == "yes plan" || group == "plan yes") && missing == "yes" {
+				return text.PlanWithoutYes
+			}
+			if cmd != nil {
+				return fmt.Sprintf(msgBadFlag, fmt.Sprintf(msgFlagGroupMissing, group, missing), cmd.CommandPath())
+			}
+			return fmt.Sprintf(msgFlagGroupMissing, group, missing)
+		}
+	}
+	return explain(err)
 }
 
 // explain turns an error of the facade into a sentence for the user.
@@ -128,7 +171,7 @@ func explain(err error) string {
 
 // facade builds the App once and warns about an interrupted operation; every
 // command that reads skillhub's state goes through it.
-func (r *runner) facade(warn bool) (*app.App, error) {
+func (r *runner) facade(errOut io.Writer, warn bool) (*app.App, error) {
 	if r.app == nil {
 		a, err := r.env.NewApp()
 		if err != nil {
@@ -143,8 +186,13 @@ func (r *runner) facade(warn bool) (*app.App, error) {
 			return nil, err
 		}
 		if ok {
-			fmt.Fprintf(r.env.Stderr, msgInterruptedWarning,
-				opKind(op.Kind), text.SafeLine(op.Target), formatTime(op.StartedAt))
+			if errOut == nil {
+				errOut = r.env.Stderr
+			}
+			if errOut != nil {
+				fmt.Fprintf(errOut, msgInterruptedWarning,
+					opKind(op.Kind), text.SafeLine(op.Target), formatTime(op.StartedAt))
+			}
 		}
 	}
 	return r.app, nil
@@ -179,6 +227,7 @@ func (r *runner) root() *cobra.Command {
 		Use:           "skillhub",
 		Short:         rootShort,
 		Long:          rootLong,
+		Version:       r.env.Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args: func(_ *cobra.Command, args []string) error {
@@ -189,8 +238,20 @@ func (r *runner) root() *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	root.CompletionOptions.DisableDefaultCmd = true
+	if r.env.Stdin != nil {
+		root.SetIn(r.env.Stdin)
+	}
+	if r.env.Stdout != nil {
+		root.SetOut(r.env.Stdout)
+	}
+	if r.env.Stderr != nil {
+		root.SetErr(r.env.Stderr)
+	}
 	root.PersistentFlags().BoolP("help", "h", false, helpFlagUsage)
+	if root.Version != "" {
+		root.Flags().BoolP("version", "v", false, "muestra la versión de skillhub")
+		root.SetVersionTemplate("{{.Name}} versión {{.Version}}\n")
+	}
 	root.SetUsageTemplate(usageTemplate)
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return fail(msgBadFlag, translateFlagError(err), cmd.CommandPath())
@@ -206,13 +267,51 @@ func (r *runner) root() *cobra.Command {
 			return target.Help()
 		},
 	})
-	root.AddCommand(
-		r.tuiCmd(), r.scanCmd(), r.checkCmd(), r.updatesCmd(), r.historyCmd(),
-		r.undoCmd(), r.recoverCmd(), r.settingsCmd(), r.backgroundCmd(),
-		r.skillsCmd(), r.packsCmd(), r.doctorCmd(),
+	root.AddGroup(
+		&cobra.Group{ID: groupInspectionID, Title: groupInspectionTitle},
+		&cobra.Group{ID: groupUpdatesID, Title: groupUpdatesTitle},
+		&cobra.Group{ID: groupManagementID, Title: groupManagementTitle},
+		&cobra.Group{ID: groupConfigID, Title: groupConfigTitle},
 	)
+	root.AddCommand(
+		withGroup(groupInspectionID, r.scanCmd()),
+		withGroup(groupInspectionID, r.historyCmd()),
+		withGroup(groupInspectionID, r.doctorCmd()),
+		withGroup(groupUpdatesID, r.checkCmd()),
+		withGroup(groupUpdatesID, r.updatesCmd()),
+		withGroup(groupUpdatesID, r.undoCmd()),
+		withGroup(groupUpdatesID, r.recoverCmd()),
+		withGroup(groupManagementID, r.skillsCmd()),
+		withGroup(groupManagementID, r.packsCmd()),
+		withGroup(groupManagementID, r.tuiCmd()),
+		withGroup(groupConfigID, r.settingsCmd()),
+		withGroup(groupConfigID, r.backgroundCmd()),
+	)
+	root.InitDefaultCompletionCmd()
+	localizeCompletionCmd(root)
 	forEach(root, func(c *cobra.Command) { c.DisableFlagsInUseLine = true })
 	return root
+}
+
+func withGroup(id string, c *cobra.Command) *cobra.Command {
+	c.GroupID = id
+	return c
+}
+
+func localizeCompletionCmd(root *cobra.Command) {
+	comp, _, err := root.Find([]string{"completion"})
+	if err != nil || comp == nil || comp.Name() != "completion" {
+		return
+	}
+	comp.Short = completionShort
+	comp.Long = fmt.Sprintf(completionLong, root.Name())
+	for _, sub := range comp.Commands() {
+		sub.Short = fmt.Sprintf(completionShellDesc, sub.Name())
+		sub.Long = fmt.Sprintf(completionShellDesc, sub.Name())
+		if f := sub.Flags().Lookup("no-descriptions"); f != nil {
+			f.Usage = completionNoDesc
+		}
+	}
 }
 
 // translateFlagError puts pflag's English error prefixes in Spanish.
@@ -238,10 +337,13 @@ func group(use, short string, subs ...*cobra.Command) *cobra.Command {
 	c := &cobra.Command{
 		Use:   use,
 		Short: short,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return fail(msgUnknownCommand, cmd.Name()+" "+args[0])
 			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
 	}

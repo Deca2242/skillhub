@@ -13,12 +13,12 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/app"
-	"skillhub/internal/graph/graphtest"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/manage/repair"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/manage/repair"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // stowClaude moves ~/.claude to ~/dotfiles/a/claude and leaves ~/.claude as

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // WebError is how the fake Web fails, with the stable codes the curl

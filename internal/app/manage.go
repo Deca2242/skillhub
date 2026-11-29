@@ -4,23 +4,27 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
-	"skillhub/internal/data"
-	"skillhub/internal/doctor"
-	"skillhub/internal/graph"
-	"skillhub/internal/inventory"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/manage/remove"
-	"skillhub/internal/manage/repair"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/doctor"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/manage/remove"
+	"github.com/Deca2242/skillhub/internal/manage/repair"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // The version 2 operations: the composition of the engine and the planners,
@@ -44,7 +48,6 @@ type manager struct {
 	profiles  []data.DiagnosticProfile
 	engine    *engine.Engine
 	toggle    *toggle.Planner
-	remove    *remove.Remover
 	repair    *repair.Planner
 }
 
@@ -52,6 +55,54 @@ type manager struct {
 type observer struct{ m *manager }
 
 func (o observer) Observe() (graph.Graph, error) { return o.m.observe() }
+
+// harnessCache keeps only the last successfully parsed table. Read the current
+// overlay on every call so edits, removals and I/O errors remain visible.
+type harnessCache struct {
+	mu      sync.Mutex
+	content string
+	missing bool
+	table   []data.Harness
+}
+
+func (c *harnessCache) load(p paths.Paths, files ports.FileOps) ([]data.Harness, error) {
+	file := p.AgentsLocalFile()
+	content, err := files.ReadFile(file)
+	missing := errors.Is(err, fs.ErrNotExist)
+	if err != nil && !missing {
+		return nil, fmt.Errorf("read %s: %w", file, err)
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.table != nil && c.missing == missing && c.content == string(content) {
+		return c.table, nil
+	}
+	// Parse the same bytes used for the cache key, not a second disk read.
+	table, loadErr := data.LoadHarnesses(p, harnessOverlay{files, file, content, err})
+	if loadErr != nil {
+		return nil, loadErr
+	}
+	c.content, c.missing, c.table = string(content), missing, table
+	return table, nil
+}
+
+type harnessOverlay struct {
+	ports.FileOps
+	file    string
+	content []byte
+	err     error
+}
+
+func (o harnessOverlay) ReadFile(file string) ([]byte, error) {
+	if file == o.file {
+		return o.content, o.err
+	}
+	return o.FileOps.ReadFile(file)
+}
+
+// Diagnostic profiles come only from embedded data and the planners read them.
+var diagnosticProfiles = sync.OnceValues(data.DiagnosticProfiles)
 
 // v2 composes the engine and the planners over the ports the App holds.
 func (a *App) v2(ctx context.Context) (*manager, error) {
@@ -65,11 +116,11 @@ func (a *App) v2(ctx context.Context) (*manager, error) {
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("%w: %s", ErrMissingDependency, strings.Join(missing, ", "))
 	}
-	harnesses, err := data.LoadHarnesses(a.d.Paths, a.d.Files)
+	harnesses, err := a.v2Config.load(a.d.Paths, a.d.Files)
 	if err != nil {
 		return nil, fmt.Errorf("load the harness table: %w", err)
 	}
-	profiles, err := data.DiagnosticProfiles()
+	profiles, err := diagnosticProfiles()
 	if err != nil {
 		return nil, fmt.Errorf("load the diagnostic profiles: %w", err)
 	}
@@ -84,18 +135,23 @@ func (a *App) v2(ctx context.Context) (*manager, error) {
 		Paths: a.d.Paths, Harnesses: harnesses, Profiles: profiles,
 		Plans: m.engine, State: a.d.State, Lock: a.d.ManagedLock, Stat: a.d.Files, Dirs: a.d.Dirs,
 	})
-	m.remove = remove.New(remove.Deps{
-		Paths: a.d.Paths, Planner: m.engine, Lock: a.d.ManagedLock, State: a.d.State,
-		Observe: m.observe, Harnesses: harnesses, Profiles: profiles,
-		Dirs: a.d.Dirs, Links: a.d.Links, Files: a.d.Files, HashDir: a.d.HashDir,
-		ProjectDir: a.projectDir, Project: a.d.Project,
-	})
 	m.repair = repair.New(repair.Deps{
 		Paths: a.d.Paths, Harnesses: harnesses, Profiles: profiles,
 		Observe: observer{m}, Plans: m.engine, Toggle: m.toggle,
 		State: a.d.State, Lock: a.d.ManagedLock, Stat: a.d.Files, HashDir: a.d.HashDir, Dirs: a.d.Dirs,
 	})
 	return m, nil
+}
+
+// newRemover binds the graph observation for a single planning operation.
+func (m *manager) newRemover(observe func() (graph.Graph, error)) *remove.Remover {
+	a := m.a
+	return remove.New(remove.Deps{
+		Paths: a.d.Paths, Planner: m.engine, Lock: a.d.ManagedLock, State: a.d.State,
+		Observe: observe, Harnesses: m.harnesses, Profiles: m.profiles,
+		Dirs: a.d.Dirs, Links: a.d.Links, Files: a.d.Files, HashDir: a.d.HashDir,
+		ProjectDir: a.projectDir, Project: a.d.Project,
+	})
 }
 
 // observe builds the graph from the inventory without the ignore list: an
@@ -109,6 +165,11 @@ func (m *manager) observe() (graph.Graph, error) {
 	if err != nil {
 		return graph.Graph{}, fmt.Errorf("scan the skills: %w", err)
 	}
+	return m.observeInventory(skills)
+}
+
+func (m *manager) observeInventory(skills []domain.Skill) (graph.Graph, error) {
+	a := m.a
 	g, err := graph.Build(graph.Deps{
 		Paths: a.d.Paths, Harnesses: m.harnesses, Profiles: m.profiles, Inventory: skills,
 		Dirs: a.d.Dirs, Files: a.d.Files, Links: a.d.Links, HashDir: a.d.HashDir,
@@ -328,11 +389,11 @@ func (m *manager) finding(id string) (graph.Graph, doctor.Finding, error) {
 // plan runs the planner of req.Action and turns its proposal into the
 // app's, with the running harnesses and the reload list.
 func (m *manager) plan(req Request) (Proposal, error) {
-	p, err := m.planOnly(req)
+	p, g, err := m.planOnly(req)
 	if err != nil {
 		return Proposal{}, err
 	}
-	if err := m.decorate(&p); err != nil {
+	if err := m.decorate(&p, g); err != nil {
 		return Proposal{}, err
 	}
 	return p, nil
@@ -341,35 +402,37 @@ func (m *manager) plan(req Request) (Proposal, error) {
 // planOnly is plan without the running harnesses and the reload list: what
 // ApplyPlan compares, with nothing slow between planning again and Begin
 // (A1 of L51).
-func (m *manager) planOnly(req Request) (Proposal, error) {
-	p, err := m.planRaw(req)
+func (m *manager) planOnly(req Request) (Proposal, *graph.Graph, error) {
+	p, g, err := m.planRaw(req)
 	if err != nil {
 		// A pending operation may be what the planner tripped over (an
 		// enable of what it disables finds nothing parked): recover comes
 		// first, as for every other command (L65).
 		if perr := m.a.CheckPending(); errors.Is(perr, ErrOperationPending) {
-			return Proposal{}, perr
+			return Proposal{}, nil, perr
 		}
-		return Proposal{}, refusal(err)
+		return Proposal{}, nil, refusal(err)
 	}
 	p.Request = req
 	if p.PlanID == "" {
-		return p, nil
+		return p, g, nil
 	}
 	p.Steps = steps(p.plan)
 	p.Operation = engine.JournalTarget(p.plan)
 	p.Targets = slices.Clone(p.plan.Targets)
-	return p, nil
+	return p, g, nil
 }
 
 // decorate adds to a plan the harness processes running now and the
 // harnesses to reload. Both are warnings, never part of the plan.
-func (m *manager) decorate(p *Proposal) error {
+// When g is non-nil (from the same read-only plan call), reload reuses g
+// instead of running a second observation.
+func (m *manager) decorate(p *Proposal, g *graph.Graph) error {
 	if p.PlanID == "" {
 		return nil
 	}
 	p.Running = m.running()
-	reload, err := m.reload(p.plan)
+	reload, err := m.reload(p.plan, g)
 	if err != nil {
 		return err
 	}
@@ -377,12 +440,12 @@ func (m *manager) decorate(p *Proposal) error {
 	return nil
 }
 
-func (m *manager) planRaw(req Request) (Proposal, error) {
+func (m *manager) planRaw(req Request) (Proposal, *graph.Graph, error) {
 	switch req.Action {
 	case ActionDisable, ActionUnlink, ActionLink, ActionAdoptOff:
 		g, err := m.observe()
 		if err != nil {
-			return Proposal{}, err
+			return Proposal{}, nil, err
 		}
 		var tp toggle.Proposal
 		switch req.Action {
@@ -396,46 +459,56 @@ func (m *manager) planRaw(req Request) (Proposal, error) {
 			tp, err = m.toggle.AdoptOff(g)
 		}
 		if err != nil {
-			return Proposal{}, err
+			return Proposal{}, nil, err
 		}
-		return Proposal{PlanID: tp.Plan.ID, plan: tp.Plan, Toggle: toggleView(tp.Preview)}, nil
+		return Proposal{PlanID: tp.Plan.ID, plan: tp.Plan, Toggle: toggleView(tp.Preview)}, &g, nil
 	case ActionEnable:
 		tp, err := m.toggle.Enable(req.Key)
 		if err != nil {
-			return Proposal{}, err
+			return Proposal{}, nil, err
 		}
-		return Proposal{PlanID: tp.Plan.ID, plan: tp.Plan, Toggle: toggleView(tp.Preview)}, nil
+		return Proposal{PlanID: tp.Plan.ID, plan: tp.Plan, Toggle: toggleView(tp.Preview)}, nil, nil
 	case ActionRemove:
+		var lastG *graph.Graph
+		rem := m.newRemover(func() (graph.Graph, error) {
+			g, err := m.observe()
+			if err == nil {
+				lastG = &g
+			}
+			return g, err
+		})
 		var rp remove.Plan
 		var err error
 		opts := remove.Options{AllowProvider: req.AllowProvider}
 		if req.Group {
-			rp, err = m.remove.RemoveGroupWithOptions(req.Key, opts)
+			rp, err = rem.RemoveGroupWithOptions(req.Key, opts)
 		} else {
-			rp, err = m.remove.RemoveWithOptions(req.Key, opts)
+			rp, err = rem.RemoveWithOptions(req.Key, opts)
 		}
 		if err != nil {
-			return Proposal{}, err
+			return Proposal{}, nil, err
 		}
-		return Proposal{PlanID: rp.Plan.ID, plan: rp.Plan, Remove: removeView(rp.Preview, m.a.providerForZone(rp.Preview.ProviderZone, rp.Preview.ProviderEntry))}, nil
+		return Proposal{PlanID: rp.Plan.ID, plan: rp.Plan, Remove: removeView(rp.Preview, m.a.providerForZone(rp.Preview.ProviderZone, rp.Preview.ProviderEntry))}, lastG, nil
 	case ActionInstall:
-		return m.planInstall(req)
+		p, err := m.planInstall(req)
+		return p, nil, err
 	case ActionReinstall:
-		return m.planInstall(req)
+		p, err := m.planInstall(req)
+		return p, nil, err
 	case ActionRepair:
 		return m.planRepair(req)
 	case ActionUndo:
 		plan, err := m.engine.UndoPlan(req.Snapshot)
 		if err != nil {
-			return Proposal{}, err
+			return Proposal{}, nil, err
 		}
 		snap, err := m.engine.ReadSnapshot(req.Snapshot)
 		if err != nil {
-			return Proposal{}, err
+			return Proposal{}, nil, err
 		}
-		return Proposal{PlanID: plan.ID, plan: plan, Undo: &UndoPreview{Snapshot: req.Snapshot, Of: snap.Plan.Action}}, nil
+		return Proposal{PlanID: plan.ID, plan: plan, Undo: &UndoPreview{Snapshot: req.Snapshot, Of: snap.Plan.Action}}, nil, nil
 	}
-	return Proposal{}, fmt.Errorf("%w: unknown action %q", ErrInvalidRequest, req.Action)
+	return Proposal{}, nil, fmt.Errorf("%w: unknown action %q", ErrInvalidRequest, req.Action)
 }
 
 // planInstall plans an install, or a reinstall when req.Action is
@@ -460,26 +533,26 @@ func (m *manager) planInstall(req Request) (Proposal, error) {
 	return Proposal{PlanID: ip.Plan.ID, plan: ip.Plan, Install: installView(ip.Preview, req.Install.Revision)}, nil
 }
 
-func (m *manager) planRepair(req Request) (Proposal, error) {
-	_, seen, err := m.finding(req.Finding)
+func (m *manager) planRepair(req Request) (Proposal, *graph.Graph, error) {
+	g, seen, err := m.finding(req.Finding)
 	if err != nil {
-		return Proposal{}, err
+		return Proposal{}, nil, err
 	}
 	if req.Canonical != "" && repair.Kind(req.Repair) != repair.Adopt {
 		// Only adopt chooses a canonical folder: never ignore the choice.
-		return Proposal{}, &RefusalError{Kind: ErrCanonicalNotUsed,
+		return Proposal{}, nil, &RefusalError{Kind: ErrCanonicalNotUsed,
 			Err: fmt.Errorf("%w: %s takes no canonical folder (%s)", ErrCanonicalNotUsed, req.Repair, req.Canonical)}
 	}
 	rp, err := m.repair.Plan(seen, repair.Kind(req.Repair), repair.Options{Canonical: req.Canonical})
 	if err != nil {
-		return Proposal{}, err
+		return Proposal{}, nil, err
 	}
 	pv := repairView(rp.Preview)
 	if rp.Reinstall != nil {
 		pv.Reinstall = reinstallView(*rp.Reinstall)
-		return Proposal{Repair: pv}, nil
+		return Proposal{Repair: pv}, &g, nil
 	}
-	return Proposal{PlanID: rp.Plan.ID, plan: rp.Plan, Repair: pv}, nil
+	return Proposal{PlanID: rp.Plan.ID, plan: rp.Plan, Repair: pv}, &g, nil
 }
 
 // reinstallView derives the install source of a lock entry: owner/repo, and
@@ -512,7 +585,7 @@ func (c fixedClock) Now() time.Time { return time.Time(c) }
 // ~/.claude/skills too) and the list never has fewer than the plan shows
 // (L65); and every detected harness that reads the store when a step
 // changes something in it.
-func (m *manager) reload(plan engine.Plan) ([]string, error) {
+func (m *manager) reload(plan engine.Plan, g *graph.Graph) ([]string, error) {
 	out := slices.Clone(plan.Targets)
 	store := m.a.d.Paths.StoreDir()
 	in := func(p string) bool { return p != "" && (p == store || strings.HasPrefix(p, store+"/")) }
@@ -526,9 +599,15 @@ func (m *manager) reload(plan engine.Plan) ([]string, error) {
 	}
 	touches := slices.ContainsFunc(plan.Steps, func(s engine.Step) bool { return in(s.Src) || in(s.Dst) || in(s.Path) })
 	if touches {
-		detected, err := m.detected()
-		if err != nil {
-			return nil, err
+		var detected []string
+		if g != nil {
+			detected = g.Harnesses
+		} else {
+			var err error
+			detected, err = m.detected()
+			if err != nil {
+				return nil, err
+			}
 		}
 		for _, h := range m.harnesses {
 			if h.ReadsStore == data.Yes && slices.Contains(detected, h.ID) {
@@ -602,7 +681,7 @@ func (a *App) ApplyPlan(ctx context.Context, req Request, approvedID string) (re
 			}()
 		}
 	}
-	p, err := m.planOnly(req)
+	p, _, err := m.planOnly(req)
 	if err != nil {
 		return Result{}, err
 	}
@@ -637,7 +716,7 @@ func (a *App) ApplyPlan(ctx context.Context, req Request, approvedID string) (re
 		err = errors.Join(err, fmt.Errorf("the operation ran; empty the install staging: %w", serr))
 	}
 	err = errors.Join(err, run.Release())
-	if derr := m.decorate(&p); derr != nil {
+	if derr := m.decorate(&p, nil); derr != nil {
 		err = errors.Join(err, fmt.Errorf("the operation ran; list the harnesses to reload: %w", derr))
 	}
 	return Result{Proposal: p, SnapshotID: out.SnapshotID, Superseded: superseded}, err

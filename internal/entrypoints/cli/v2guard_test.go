@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 const v2Pending = "hay una operación de gestión de skills sin terminar; ejecuta «skillhub recover»"

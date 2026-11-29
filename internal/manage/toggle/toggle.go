@@ -16,12 +16,12 @@ import (
 	"slices"
 	"strings"
 
-	"skillhub/internal/data"
-	"skillhub/internal/graph"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // Plans builds engine plans and reads the snapshots of earlier operations;
@@ -33,7 +33,7 @@ type Plans interface {
 
 // StateReader reads skillhub's persisted state.
 type StateReader interface {
-	Load() (domain.PersistedState, error)
+	ports.StateReader
 }
 
 // LockReader reads the npx skills global lock.
@@ -75,8 +75,15 @@ type Planner struct {
 	d Deps
 }
 
-// New builds a Planner.
-func New(d Deps) *Planner { return &Planner{d: d} }
+// New builds a Planner. It panics if Plans, State, Lock, or Stat is nil.
+func New(d Deps) *Planner {
+	const constructor = "toggle.New"
+	ports.RequireDependency(constructor, "Plans", d.Plans)
+	ports.RequireDependency(constructor, "State", d.State)
+	ports.RequireDependency(constructor, "Lock", d.Lock)
+	ports.RequireDependency(constructor, "Stat", d.Stat)
+	return &Planner{d: d}
+}
 
 // Action names an operation of this package; it is the plan's Meta.Action.
 type Action string

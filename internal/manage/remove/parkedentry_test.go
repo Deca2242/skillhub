@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // parkEntry parks the lock entry of key alone, as repair's park_entry does:

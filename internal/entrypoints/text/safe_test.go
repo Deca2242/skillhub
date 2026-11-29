@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 // bidiControls are the Unicode bidi controls (A28): the Arabic letter mark,

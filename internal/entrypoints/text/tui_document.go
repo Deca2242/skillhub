@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"skillhub/internal/app"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // Texts for the read-only local SKILL.md document view (INV7, S15 #2, S11).

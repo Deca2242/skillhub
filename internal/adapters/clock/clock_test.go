@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"skillhub/internal/adapters/clock"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/adapters/clock"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }

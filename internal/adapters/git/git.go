@@ -47,9 +47,12 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
+
+const defaultCommandTimeout = 60 * time.Second
 
 var _ ports.GitPort = (*Client)(nil)
 
@@ -235,6 +238,11 @@ func (c *Client) write(ctx context.Context, root, commit string, args ...string)
 // git runs one git command inside root. A process that ran is returned with
 // its exit code; only a refused or unstartable command is an error.
 func (c *Client) git(ctx context.Context, root string, args ...string) (ports.Result, error) {
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultCommandTimeout)
+		defer cancel()
+	}
 	full := make([]string, 0, len(baseArgs)+2+len(args))
 	full = append(full, baseArgs...)
 	full = append(full, "--git-dir="+filepath.Join(root, ".git"), "--work-tree="+root)

@@ -10,20 +10,29 @@ import (
 	"strings"
 	"time"
 
-	"charm.land/bubbles/v2/table"
+	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 type viewMode int
+
+type statusKind int
+
+const (
+	statusInfo statusKind = iota
+	statusSuccess
+	statusWarn
+	statusError
+)
 
 const (
 	modeNormal viewMode = iota
@@ -57,6 +66,7 @@ const (
 )
 
 type dataLoadedMsg struct {
+	seq   int
 	hasOp bool
 	op    domain.Operation
 	// managedPending reports a version 2 operation record pending: the TUI
@@ -66,6 +76,7 @@ type dataLoadedMsg struct {
 	projectSkills  []app.ProjectSkillView
 	visibility     map[string][]string
 	sightings      map[string][]app.Sighting
+	detectedAgents app.AgentPresence
 	skills         []domain.Skill
 	ignored        []app.IgnoredSkill
 	candidates     []domain.UpdateCandidate
@@ -79,12 +90,14 @@ type dataLoadedMsg struct {
 }
 
 type checkFinishedMsg struct {
+	seq        int
 	res        app.CheckResult
 	candidates []domain.UpdateCandidate
 	err        error
 }
 
 type diffLoadedMsg struct {
+	id        int
 	candidate domain.UpdateCandidate
 	review    app.ReviewDiff
 	err       error
@@ -135,7 +148,13 @@ type Model struct {
 	// loadFailed reports that the initial data could not be read.
 	loadFailed bool
 	busy       bool
+	spinner    spinner.Model
 	status     string
+	statusKind statusKind
+
+	checkCancel   context.CancelFunc
+	resolveCancel context.CancelFunc
+	catalogCancel context.CancelFunc
 
 	interruptedOp domain.Operation
 	// managedPending is set while the recover screen offers to resolve a
@@ -145,14 +164,23 @@ type Model struct {
 	skills []domain.Skill
 	// parked are the disabled skills, listed after skills on the Skills
 	// screen so that A enables one from its row.
-	parked        []app.ParkedSkill
-	projectSkills []app.ProjectSkillView
-	skillRows     []SkillRow
-	skillsTable   table.Model
+	parked           []app.ParkedSkill
+	projectSkills    []app.ProjectSkillView
+	skillRows        []SkillRow
+	ignoredRows      []SkillRow
+	skillsByID       map[string]domain.Skill
+	skillsList       listCursor
+	selection        cachedSelection
+	displayItems     []listItem
+	displayGlobalLen int
+	countsValid      bool
+	cachedCounts     text.SkillCounts
+	cachedVisCounts  text.SkillVisibilityCounts
 	// visibility names, per skill ID, the harnesses that see it; nil when
 	// the app could not tell, and the panel falls back to the locations.
-	visibility map[string][]string
-	sightings  map[string][]app.Sighting
+	visibility     map[string][]string
+	sightings      map[string][]app.Sighting
+	detectedAgents app.AgentPresence
 	// actions are, per skill ID, what the app can plan for it now: the
 	// panel offers only those (L83). nil when the app could not tell, and
 	// then no write action is offered.
@@ -164,6 +192,10 @@ type Model struct {
 	// actionsPending is set while one is read.
 	actionsSeq     int
 	actionsPending bool
+	dataSeq        int
+	checkSeq       int
+	diffSeq        int
+	diffAsked      asked
 	// listTop is the first row the Skills list shows.
 	listTop int
 	// details shows the technical detail of the confirmation on screen,
@@ -197,24 +229,29 @@ type Model struct {
 	// last is the operation z undoes.
 	last lastOp
 
-	candidates   []domain.UpdateCandidate
-	lastCheck    time.Time
-	unchecked    []app.UncheckedSkill
-	updateRows   []UpdateRow
-	updatesTable table.Model
-	updatesTop   int
+	candidates  []domain.UpdateCandidate
+	lastCheck   time.Time
+	unchecked   []app.UncheckedSkill
+	updateRows  []UpdateRow
+	updatesList listCursor
+	updatesTop  int
 
 	activeCandidate domain.UpdateCandidate
 	activeReview    app.ReviewDiff
 	diffView        DiffView
 	diffViewport    viewport.Model
+	detailViewport  viewport.Model
+	detailScroll    bool
+	diffLoading     bool
+	diffReady       bool
+	diffRequired    bool
 
 	applyAllPlan ApplyAllPlan
 
-	history      []domain.HistoryEntry
-	historyRows  []HistoryRow
-	historyTable table.Model
-	historyTop   int
+	history     []domain.HistoryEntry
+	historyRows []HistoryRow
+	historyList listCursor
+	historyTop  int
 	// operations tells, by snapshot, what each version 2 journal line did.
 	operations map[string]app.OperationView
 
@@ -261,26 +298,27 @@ func NewModel(a *app.App) *Model {
 	ii.Placeholder = "1h"
 	ii.CharLimit = 20
 
-	skTable, upTable, hiTable := newList(), newList(), newList()
-
 	vp := viewport.New(viewport.WithWidth(94), viewport.WithHeight(16))
+	sp := spinner.New(spinner.WithSpinner(spinner.Dot))
 
 	m := &Model{
-		app:           a,
-		styles:        defaultStyles(),
-		width:         100,
-		height:        30,
-		screen:        ScreenSkills,
-		mode:          modeNormal,
-		skillsTable:   skTable,
-		updatesTable:  upTable,
-		historyTable:  hiTable,
-		filterInput:   fi,
-		intervalInput: ii,
-		catalogInput:  newCatalogInput(),
-		diffViewport:  vp,
-		v2:            newManage(),
-		health:        -1,
+		app:            a,
+		styles:         defaultStyles(),
+		width:          100,
+		height:         30,
+		screen:         ScreenSkills,
+		mode:           modeNormal,
+		spinner:        sp,
+		skillsList:     newListCursor(),
+		updatesList:    newListCursor(),
+		historyList:    newListCursor(),
+		filterInput:    fi,
+		intervalInput:  ii,
+		catalogInput:   newCatalogInput(),
+		diffViewport:   vp,
+		detailViewport: viewport.New(),
+		v2:             newManage(),
+		health:         -1,
 	}
 	m.resizeComponents()
 	m.refreshTables()
@@ -292,17 +330,163 @@ func (m *Model) ActiveScreen() Screen { return m.screen }
 
 // Init loads the initial state from the facade.
 func (m *Model) Init() tea.Cmd {
-	return loadDataCmd(m.app)
+	return m.loadData()
+}
+
+func (m *Model) loadData() tea.Cmd {
+	m.dataSeq++
+	return loadDataCmd(m.app, m.dataSeq)
+}
+
+func (m *Model) isSpinning() bool {
+	return m.busy || m.catalogLoading || m.v2.searching
+}
+
+func (m *Model) setStatus(kind statusKind, msg string) {
+	m.status = msg
+	m.statusKind = kind
+}
+
+func (m *Model) clearStatus() {
+	m.status = ""
+	m.statusKind = statusInfo
+}
+
+func (m *Model) cancelCheck() {
+	if m.checkCancel != nil {
+		m.checkCancel()
+		m.checkCancel = nil
+	}
+}
+
+func (m *Model) cancelResolve() {
+	if m.resolveCancel != nil {
+		m.resolveCancel()
+		m.resolveCancel = nil
+	}
+}
+
+func (m *Model) cancelCatalog() {
+	if m.catalogCancel != nil {
+		m.catalogCancel()
+		m.catalogCancel = nil
+	}
+}
+
+func (m *Model) cancelAllInFlight() {
+	if m.checkCancel != nil {
+		m.cancelCheck()
+		m.checkSeq++
+	}
+	if m.resolveCancel != nil {
+		m.cancelResolve()
+		m.v2.pendingResolve = nil
+		m.ask()
+	}
+	if m.catalogCancel != nil {
+		m.cancelCatalog()
+		m.catalogSeq++
+	}
+	m.busy = false
+	m.catalogLoading = false
+	m.v2.searching = false
+}
+
+func (m *Model) cancelInFlightOnEsc() bool {
+	cancelled := false
+	if m.checkCancel != nil {
+		m.cancelCheck()
+		m.checkSeq++
+		m.busy = false
+		cancelled = true
+	}
+	if m.resolveCancel != nil {
+		m.cancelResolve()
+		m.v2.pendingResolve = nil
+		m.ask()
+		m.busy = false
+		cancelled = true
+	}
+	if m.catalogCancel != nil {
+		m.cancelCatalog()
+		m.catalogSeq++
+		m.catalogLoading = false
+		cancelled = true
+	}
+	if cancelled {
+		m.setStatus(statusWarn, text.TUICancelled)
+	}
+	return cancelled
+}
+
+func (m *Model) checkNow() tea.Cmd {
+	m.cancelCheck()
+	m.checkSeq++
+	ctx, cancel := context.WithCancel(context.Background())
+	m.checkCancel = cancel
+	return checkNowCmd(ctx, m.app, m.checkSeq)
+}
+
+func (m *Model) clearActiveDiff() {
+	m.activeReview = app.ReviewDiff{}
+	m.diffView = DiffViewUser
+	m.diffLoading = false
+	m.diffReady = false
+	m.diffViewport.SetContent("")
+	m.diffViewport.GotoTop()
+}
+
+func (m *Model) loadDiff(c domain.UpdateCandidate) tea.Cmd {
+	m.diffSeq++
+	m.diffAsked = asked{id: m.diffSeq, screen: m.screen, mode: m.mode}
+	m.clearActiveDiff()
+	m.activeCandidate = c
+	m.diffLoading = true
+	m.diffRequired = true
+	return loadDiffCmd(m.app, c, m.diffSeq)
+}
+
+func (m *Model) freshDiff(id int) bool {
+	return id == m.diffAsked.id && m.screen == m.diffAsked.screen && m.mode == m.diffAsked.mode
 }
 
 // Update handles Bubble Tea messages and user input.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	previousMode, previousStatus := m.mode, m.status
+	wasSpinning := m.isSpinning()
+	defer func() {
+		// A child modal may have been resized before returning to the detail.
+		returning := previousMode == modeSkillDocument || previousMode == modeCompareSkills
+		if m.mode == modeSkillDetail && (returning || previousStatus != m.status) {
+			m.layoutSkillDetail()
+		}
+		if previousMode == modeInstallReview && m.mode == modeInstallReview && previousStatus != m.status {
+			m.layoutInstallReview()
+		}
+	}()
+	if tick, ok := msg.(spinner.TickMsg); ok {
+		if !m.isSpinning() {
+			return m, nil
+		}
+		var cmd tea.Cmd
+		m.spinner, cmd = m.spinner.Update(tick)
+		return m, cmd
+	}
+	next, cmd := m.update(msg)
+	if !wasSpinning && m.isSpinning() && m.v2.pendingResolve == nil {
+		return next, tea.Batch(cmd, m.spinner.Tick)
+	}
+	return next, cmd
+}
+
+func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if next, cmd, ok := m.updateManage(msg); ok {
 		return next, cmd
 	}
 	switch msg := msg.(type) {
 	case tea.BackgroundColorMsg:
 		m.styles = newStyles(msg.IsDark())
+		m.refreshSkillsDisplay()
 		return m, nil
 
 	case tea.WindowSizeMsg:
@@ -312,6 +496,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case dataLoadedMsg:
+		if msg.seq != m.dataSeq {
+			return m, nil
+		}
 		m.handleDataLoaded(msg)
 		cmd := m.searchIfWaiting()
 		if msg.err == nil && !msg.managedPending && !msg.hasOp {
@@ -322,6 +509,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmd = tea.Batch(cmd, actionsCmd(m.app, m.actionsSeq), m.catalogAfterDataLoad())
 		}
 		return m, cmd
+
+	case skillDocumentLoadedMsg:
+		m.handleSkillDocumentLoaded(msg)
+		return m, nil
+
+	case compareSkillsLoadedMsg:
+		m.handleCompareSkillsLoaded(msg)
+		return m, nil
 
 	case catalogLoadedMsg:
 		m.handleCatalogLoaded(msg)
@@ -334,7 +529,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.overviewFindings = msg.findings
 			m.actionsPending = false
 			// The problems filter and the summary count broken links.
-			m.refreshTables()
+			m.refreshSkillsCounts()
+			m.refreshSkillsTable()
+			if m.v2.findingsLoaded {
+				m.refreshHealth()
+			}
 		}
 		return m, nil
 
@@ -349,20 +548,24 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case applyAllFinishedMsg:
 		m.busy = false
-		m.mode = modeNormal
-		m.status = PresentApplyAllResults(msg.results)
+		if m.mode == modeConfirmApplyAll {
+			m.mode = modeNormal
+		}
+		m.setStatus(statusSuccess, PresentApplyAllResults(msg.results))
 		m.last = lastOp{why: text.TUIZApplyAll}
-		return m, loadDataCmd(m.app)
+		return m, m.loadData()
 
 	case skipFinishedMsg:
 		m.busy = false
-		m.mode = modeNormal
-		if msg.err != nil {
-			m.status = ExplainError(msg.err)
-		} else {
-			m.status = "Actualización omitida."
+		if m.mode == modeDiff {
+			m.mode = modeNormal
 		}
-		return m, loadDataCmd(m.app)
+		if msg.err != nil {
+			m.setStatus(statusError, ExplainError(msg.err))
+		} else {
+			m.setStatus(statusSuccess, "Actualización omitida.")
+		}
+		return m, m.loadData()
 
 	case undoFinishedMsg:
 		return m.handleUndoFinished(msg)
@@ -370,29 +573,33 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case recoverFinishedMsg:
 		m.busy = false
 		if msg.err != nil && !msg.rec.V2.Resolved {
-			m.status = explainRecover(msg.rec, msg.err)
+			m.setStatus(statusError, explainRecover(msg.rec, msg.err))
 			return m, nil
 		}
 		m.mode = modeNormal
 		m.managedPending = false
-		m.status = strings.TrimSpace(text.Recovered(msg.rec))
+		recovered := strings.TrimSpace(text.Recovered(msg.rec))
 		if msg.err != nil {
-			m.status += "\n" + strings.TrimSpace(text.RecoverCleanupWarning(msg.err))
+			m.setStatus(statusWarn, recovered+"\n"+strings.TrimSpace(text.RecoverCleanupWarning(msg.err)))
+		} else {
+			m.setStatus(statusSuccess, recovered)
 		}
-		return m, loadDataCmd(m.app)
+		return m, m.loadData()
 
 	case settingsSavedMsg:
 		m.busy = false
 		if msg.err != nil {
 			m.unignoreReload = false
 			m.unignoreFocus = ""
-			m.status = ExplainError(msg.err)
+			m.setStatus(statusError, ExplainError(msg.err))
 			return m, nil
 		}
-		m.intervalInput.Blur()
-		m.mode = modeNormal
-		m.status = msg.status
-		return m, loadDataCmd(m.app)
+		if m.mode == modeEditInterval {
+			m.intervalInput.Blur()
+			m.mode = modeNormal
+		}
+		m.setStatus(statusSuccess, msg.status)
+		return m, m.loadData()
 
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
@@ -402,7 +609,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		*input, cmd = input.Update(msg)
 		if m.mode == modeFilter && input.Value() != prev {
-			m.refreshTables()
+			m.refreshSkillsTable()
 		}
 		return m, cmd
 	}
@@ -432,7 +639,7 @@ func (m *Model) handleDataLoaded(msg dataLoadedMsg) *Model {
 		m.reloading = false
 		m.unignoreReload = false
 		m.unignoreFocus = ""
-		m.status = ExplainError(msg.err)
+		m.setStatus(statusError, ExplainError(msg.err))
 		m.loadFailed = true
 		return m
 	}
@@ -457,6 +664,7 @@ func (m *Model) handleDataLoaded(msg dataLoadedMsg) *Model {
 	m.projectSkills = msg.projectSkills
 	m.visibility = msg.visibility
 	m.sightings = msg.sightings
+	m.detectedAgents = msg.detectedAgents
 	m.candidates = msg.candidates
 	m.lastCheck = msg.lastCheck
 	m.unchecked = msg.unchecked
@@ -471,7 +679,7 @@ func (m *Model) handleDataLoaded(msg dataLoadedMsg) *Model {
 		m.unignoreFocus = ""
 		if m.stateFilter == text.FilterIgnored && len(m.ignored) == 0 {
 			m.stateFilter = text.FilterAll
-			m.refreshTables()
+			m.refreshSkillsTable()
 			cursor := 0
 			if focus != "" {
 				if idx := slices.IndexFunc(m.skillRows, func(r SkillRow) bool {
@@ -480,29 +688,38 @@ func (m *Model) handleDataLoaded(msg dataLoadedMsg) *Model {
 					cursor = idx
 				}
 			}
-			m.skillsTable.SetCursor(cursor)
+			m.skillsList.SetCursor(cursor)
+			m.syncSkillsScroll()
+			m.refreshSelectionCache()
 		}
 	}
 	if m.reloading {
 		m.reloading = false
 		m.busy = false
-		m.status = msgReloaded
+		m.setStatus(statusSuccess, msgReloaded)
 	}
 	return m
 }
 
 func (m *Model) handleCheckFinished(msg checkFinishedMsg) (tea.Model, tea.Cmd) {
+	if msg.seq != m.checkSeq {
+		return m, nil
+	}
+	m.cancelCheck()
 	m.busy = false
+	if errors.Is(msg.err, context.Canceled) {
+		return m, nil
+	}
 	if msg.err != nil {
-		m.status = ExplainError(msg.err)
-		return m, loadDataCmd(m.app)
+		m.setStatus(statusError, ExplainError(msg.err))
+		return m, m.loadData()
 	}
 	if (m.mode == modeDiff || m.mode == modeConfirmApply) && m.activeCandidate.ID != "" {
 		foundSame := slices.ContainsFunc(msg.candidates, func(c domain.UpdateCandidate) bool {
 			return c.ID == m.activeCandidate.ID && c.ToSHA == m.activeCandidate.ToSHA && c.State == domain.CandidatePending
 		})
 		if !foundSame {
-			m.status = msgErrCandidateReplaced
+			m.setStatus(statusWarn, msgErrCandidateReplaced)
 			var newer *domain.UpdateCandidate
 			for i := range msg.candidates {
 				if msg.candidates[i].Target == m.activeCandidate.Target && msg.candidates[i].State == domain.CandidatePending {
@@ -511,31 +728,47 @@ func (m *Model) handleCheckFinished(msg checkFinishedMsg) (tea.Model, tea.Cmd) {
 				}
 			}
 			if newer != nil {
-				m.activeCandidate = *newer
+				m.busy = true
 				m.mode = modeDiff
-				return m, tea.Batch(loadDataCmd(m.app), loadDiffCmd(m.app, *newer))
+				return m, tea.Batch(m.loadData(), m.loadDiff(*newer))
 			}
+			m.clearActiveDiff()
+			m.diffRequired = false
 			m.mode = modeNormal
-			return m, loadDataCmd(m.app)
+			return m, m.loadData()
 		}
-		m.status = "Revisión completada."
+		m.setStatus(statusSuccess, "Revisión completada.")
 	} else if msg.res.Failed {
-		m.status = "Revisión completada con errores en algún destino."
+		m.setStatus(statusWarn, "Revisión completada con errores en algún destino.")
 	} else {
-		m.status = "Revisión completada."
+		m.setStatus(statusSuccess, "Revisión completada.")
 	}
-	return m, loadDataCmd(m.app)
+	return m, m.loadData()
 }
 
 func (m *Model) handleDiffLoaded(msg diffLoadedMsg) *Model {
-	m.busy = false
-	if msg.err != nil {
-		m.status = ExplainError(msg.err)
+	if msg.id == m.diffAsked.id {
+		m.busy = false
+		m.diffLoading = false
+	}
+	if !m.freshDiff(msg.id) {
+		if !m.busy {
+			m.dropStale()
+		}
 		return m
 	}
+	if msg.err != nil {
+		m.clearActiveDiff()
+		m.diffRequired = true
+		m.setStatus(statusError, ExplainError(msg.err))
+		return m
+	}
+	m.clearStatus()
 	m.activeCandidate = msg.candidate
 	m.activeReview = msg.review
 	m.diffView = DiffViewUser
+	m.diffReady = true
+	m.diffRequired = true
 	m.mode = modeDiff
 	m.showDiff()
 	return m
@@ -553,22 +786,31 @@ func (m *Model) handleApplyFinished(msg applyFinishedMsg) (tea.Model, tea.Cmd) {
 		errors.Is(msg.err, updates.ErrNotPending) ||
 		errors.Is(msg.err, updates.ErrApprovalMismatch)
 	if isReplaced && msg.newCandidate != nil {
-		m.status = ExplainError(msg.err)
-		m.activeCandidate = *msg.newCandidate
-		m.mode = modeDiff
-		return m, tea.Batch(loadDataCmd(m.app), loadDiffCmd(m.app, *msg.newCandidate))
+		m.setStatus(statusError, ExplainError(msg.err))
+		m.clearActiveDiff()
+		if m.mode == modeNormal || m.mode == modeConfirmApply || m.mode == modeDiff {
+			m.busy = true
+			m.mode = modeDiff
+			return m, tea.Batch(m.loadData(), m.loadDiff(*msg.newCandidate))
+		}
+		return m, m.loadData()
 	}
-	m.mode = modeNormal
+	if isReplaced {
+		m.clearActiveDiff()
+	}
+	if m.mode == modeConfirmApply {
+		m.mode = modeNormal
+	}
 	switch {
 	case msg.err != nil:
-		m.status = ExplainError(msg.err)
+		m.setStatus(statusError, ExplainError(msg.err))
 	case msg.result.Outcome == updates.OutcomeRejected:
-		m.status = msgErrRejected
+		m.setStatus(statusError, msgErrRejected)
 	default:
-		m.status = text.TUIWithUndo(text.TUIUpdated(targetName(msg.result.Target)))
+		m.setStatus(statusSuccess, text.TUIWithUndo(text.TUIUpdated(targetName(msg.result.Target))))
 		m.last = lastOp{update: updates.UndoRequest{Target: msg.result.Target, SnapshotID: msg.result.SnapshotID}}
 	}
-	return m, loadDataCmd(m.app)
+	return m, m.loadData()
 }
 
 func (m *Model) handleUndoFinished(msg undoFinishedMsg) (tea.Model, tea.Cmd) {
@@ -577,7 +819,7 @@ func (m *Model) handleUndoFinished(msg undoFinishedMsg) (tea.Model, tea.Cmd) {
 		// The user left Historial: the confirmation is not asked, so that
 		// a key typed for another screen never undoes anything.
 		m.dropStale()
-		return m, loadDataCmd(m.app)
+		return m, m.loadData()
 	}
 	if errors.Is(msg.err, updates.ErrUndoNeedsConfirmation) {
 		m.pendingUndoReq = updates.UndoRequest{
@@ -591,26 +833,28 @@ func (m *Model) handleUndoFinished(msg undoFinishedMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if msg.err != nil {
-		m.status = ExplainError(msg.err)
-		return m, loadDataCmd(m.app)
+		m.setStatus(statusError, ExplainError(msg.err))
+		return m, m.loadData()
 	}
-	m.status = text.TUIUpdateUndone(targetName(msg.req.Target))
+	m.setStatus(statusSuccess, text.TUIUpdateUndone(targetName(msg.req.Target)))
 	m.last = lastOp{why: text.TUIZUndone}
-	return m, loadDataCmd(m.app)
+	return m, m.loadData()
 }
 
 func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if msg.String() == "ctrl+c" {
+		m.cancelAllInFlight()
 		return m, tea.Quit
 	}
 	k := keyOf(msg)
 	if m.mode == modeRecover {
 		if k == "q" {
+			m.cancelAllInFlight()
 			return m, tea.Quit
 		}
 		if (k == "r" || k == "enter") && !m.busy {
 			m.busy = true
-			m.status = msgRecovering
+			m.setStatus(statusInfo, msgRecovering)
 			return m, recoverCmd(m.app)
 		}
 		return m, nil
@@ -630,11 +874,18 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case modeEditInterval:
 		return m.handleEditIntervalKey(msg)
 	case modeSkillDetail:
+		switch k {
+		case "esc", "enter", "q":
+			m.selectedProj = nil
+			m.selectedSk = domain.Skill{}
+			m.mode = modeNormal
+			return m, nil
+		case "up", "down", "pgup", "pgdown":
+			var cmd tea.Cmd
+			m.detailViewport, cmd = m.detailViewport.Update(msg)
+			return m, cmd
+		}
 		if m.selectedProj != nil {
-			if k == "esc" || k == "enter" || k == "q" {
-				m.selectedProj = nil
-				m.mode = modeNormal
-			}
 			return m, nil
 		}
 		if k == keySkillDocument {
@@ -645,9 +896,6 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				return m.openCompareSkills(first, second, modeSkillDetail)
 			}
 			return m, nil
-		}
-		if k == "esc" || k == "enter" || k == "q" {
-			m.mode = modeNormal
 		}
 		return m, nil
 	case modeSkillDocument:
@@ -688,32 +936,37 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	switch k {
 	case "q":
+		m.cancelAllInFlight()
 		return m, tea.Quit
 	case "?":
 		m.mode = modeHelp
 		m.layoutHelp()
 		m.v2.help.GotoTop()
 		return m, nil
-	case "1", "2", "3", "4", "tab", "h", "c", "z":
+	case "1", "2", "3", "4", "tab", "shift+tab", "h", "c", "z":
 		return m, m.handleNavKey(k)
 	case "esc":
+		if m.cancelInFlightOnEsc() {
+			return m, nil
+		}
 		if m.screen == ScreenHistory || m.screen == ScreenSettings {
 			m.screen = m.back
+			m.syncActiveScroll()
 			return m, m.loadCatalogOnEntry()
 		}
 	case "r":
 		if m.loaded && !m.busy {
 			m.busy = true
-			m.status = msgChecking
-			return m, checkNowCmd(m.app)
+			m.setStatus(statusInfo, msgChecking)
+			return m, m.checkNow()
 		}
 		return m, nil
 	case "ctrl+r", "f5":
 		if m.loaded && !m.busy {
 			m.busy = true
 			m.reloading = true
-			m.status = msgReloading
-			return m, loadDataCmd(m.app)
+			m.setStatus(statusInfo, msgReloading)
+			return m, m.loadData()
 		}
 		return m, nil
 	}
@@ -749,12 +1002,12 @@ func (m *Model) handleFilterKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.filterInput.SetValue("")
 		m.filterInput.Blur()
 		m.mode = modeNormal
-		m.refreshTables()
+		m.refreshSkillsTable()
 		return m, nil
 	}
 	var cmd tea.Cmd
 	m.filterInput, cmd = m.filterInput.Update(msg)
-	m.refreshTables()
+	m.refreshSkillsTable()
 	return m, cmd
 }
 
@@ -781,15 +1034,17 @@ func (m *Model) handleDiffKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 	switch k {
 	case "esc":
 		m.mode = modeNormal
+		m.clearActiveDiff()
+		m.diffRequired = false
 		return m, nil
 	case "v":
-		if m.activeReview.Split() {
+		if m.diffReady && m.activeReview.Split() {
 			m.diffView = m.diffView.Toggle()
 			m.showDiff()
 		}
 		return m, nil
 	case "a":
-		if m.busy {
+		if m.busy || m.diffLoading || !m.diffReady {
 			return m, nil
 		}
 		if m.activeCandidate.State != domain.CandidatePending {
@@ -800,7 +1055,7 @@ func (m *Model) handleDiffKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 		m.mode = modeConfirmApply
 		return m, nil
 	case "o":
-		if m.activeCandidate.State == domain.CandidatePending && !m.busy {
+		if !m.busy && !m.diffLoading && m.diffReady && m.activeCandidate.State == domain.CandidatePending {
 			m.busy = true
 			m.status = msgSkipping
 			return m, skipCmd(m.app, updates.Approval{
@@ -821,7 +1076,10 @@ func (m *Model) handleConfirmApplyKey(k string) (tea.Model, tea.Cmd) {
 		m.details = !m.details
 		return m, nil
 	case "s", "y", "enter":
-		if m.busy {
+		if m.busy || m.diffLoading || (m.diffRequired && !m.diffReady) {
+			return m, nil
+		}
+		if m.activeCandidate.ID == "" || m.activeCandidate.State != domain.CandidatePending {
 			return m, nil
 		}
 		m.busy = true
@@ -898,13 +1156,14 @@ func (m *Model) handleSkillsKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.C
 		if row, ok := m.selectedRow(); ok && row.Project != nil {
 			cp := *row.Project
 			m.selectedProj = &cp
-			m.mode = modeSkillDetail
+			m.selectedSk = domain.Skill{}
+			m.openSkillDetail()
 			return m, nil
 		}
 		if sk, ok := m.selectedSkill(); ok {
 			m.selectedProj = nil
 			m.selectedSk = sk
-			m.mode = modeSkillDetail
+			m.openSkillDetail()
 		}
 		return m, nil
 	case keySkillDocument:
@@ -933,22 +1192,24 @@ func (m *Model) handleSkillsKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.C
 		}
 		return m, nil
 	}
-	var cmd tea.Cmd
-	m.skillsTable, cmd = m.skillsTable.Update(msg)
-	return m, cmd
+	if m.skillsList.HandleKey(k) {
+		m.syncSkillsScroll()
+		m.refreshSelectionCache()
+	}
+	return m, nil
 }
 
-func (m *Model) handleUpdatesKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+func (m *Model) handleUpdatesKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch k {
 	case "enter":
 		if c, ok := m.selectedCandidate(); ok && !m.busy {
 			m.busy = true
 			m.status = msgLoadingDiff
-			return m, loadDiffCmd(m.app, c)
+			return m, m.loadDiff(c)
 		}
 		return m, nil
 	case "a":
-		if m.busy {
+		if m.busy || m.diffLoading {
 			return m, nil
 		}
 		if c, ok := m.selectedCandidate(); ok {
@@ -956,6 +1217,8 @@ func (m *Model) handleUpdatesKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.
 				m.status = fmt.Sprintf(msgBlockedNoApply, text.SafeLine(c.ID), text.BlockReason(c.BlockReason))
 				return m, nil
 			}
+			m.clearActiveDiff()
+			m.diffRequired = false
 			m.activeCandidate = c
 			m.details = false
 			m.mode = modeConfirmApply
@@ -982,14 +1245,15 @@ func (m *Model) handleUpdatesKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.
 		m.mode = modeConfirmApplyAll
 		return m, nil
 	}
-	var cmd tea.Cmd
-	m.updatesTable, cmd = m.updatesTable.Update(msg)
-	return m, cmd
+	if m.updatesList.HandleKey(k) {
+		m.syncUpdatesScroll()
+	}
+	return m, nil
 }
 
-func (m *Model) handleHistoryKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+func (m *Model) handleHistoryKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if k == "u" && !m.busy {
-		idx := m.historyTable.Cursor()
+		idx := m.historyList.Cursor()
 		if idx >= 0 && idx < len(m.historyRows) {
 			row := m.historyRows[idx]
 			if row.CanUndo && strings.HasPrefix(row.Target, "v2:") {
@@ -1006,9 +1270,10 @@ func (m *Model) handleHistoryKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.
 		}
 		return m, nil
 	}
-	var cmd tea.Cmd
-	m.historyTable, cmd = m.historyTable.Update(msg)
-	return m, cmd
+	if m.historyList.HandleKey(k) {
+		m.syncHistoryScroll()
+	}
+	return m, nil
 }
 
 func (m *Model) handleSettingsKey(k string) (tea.Model, tea.Cmd) {
@@ -1046,7 +1311,7 @@ func (m *Model) handleSettingsKey(k string) (tea.Model, tea.Cmd) {
 
 // View renders the current screen or modal.
 func (m *Model) View() tea.View {
-	boxW := max(20, m.width)
+	boxW := m.boxWidth()
 	if m.mode == modeRecover {
 		screen := PresentInterrupted(m.interruptedOp)
 		if m.managedPending {
@@ -1056,7 +1321,9 @@ func (m *Model) View() tea.View {
 		if m.status != "" {
 			content += "\n" + m.status
 		}
-		return tea.NewView(content)
+		v := tea.NewView(content)
+		v.AltScreen = true
+		return v
 	}
 
 	var body string
@@ -1064,18 +1331,7 @@ func (m *Model) View() tea.View {
 	case modeHelp:
 		body = m.renderHelp(boxW)
 	case modeSkillDetail:
-		if m.selectedProj != nil {
-			body = m.styles.box.Width(boxW).Render(PresentProjectSkillDetail(*m.selectedProj))
-			break
-		}
-		activity := app.SkillActivity(m.history, m.operations, m.selectedSk)
-		body = m.styles.box.Width(boxW).Render(PresentSkillDetailWithActivity(
-			m.selectedSk,
-			m.sightings[m.selectedSk.ID],
-			m.app.AgentName,
-			activity,
-			m.app.Now(),
-		))
+		body = m.styles.box.Width(boxW).Render(m.detailViewport.View())
 	case modeSkillDocument:
 		body = m.renderSkillDocument(boxW)
 	case modeDiff:
@@ -1107,7 +1363,9 @@ func (m *Model) View() tea.View {
 	}
 
 	parts := []string{m.renderHeader(), body, m.renderFooter()}
-	return tea.NewView(strings.Join(parts, "\n"))
+	v := tea.NewView(strings.Join(parts, "\n"))
+	v.AltScreen = true
+	return v
 }
 
 func (m *Model) renderActiveScreen() string {
@@ -1140,7 +1398,11 @@ func (m *Model) renderDiffView(boxW int) string {
 	if m.activeReview.Split() {
 		help = text.TUIKeysDiffSplit
 	}
-	return m.styles.box.Width(boxW).Render(m.diffViewport.View()) + "\n" + m.styles.muted.Width(boxW).Render(help)
+	content := m.diffViewport.View()
+	if m.diffLoading {
+		content = msgLoadingDiff
+	}
+	return m.styles.box.Width(boxW).Render(content) + "\n" + m.styles.muted.Width(boxW).Render(help)
 }
 
 func (m *Model) renderConfirmApply(boxW int) string {
@@ -1190,7 +1452,7 @@ func (m *Model) renderSummary(boxW int, s text.Summary) string {
 	for _, l := range s.Lines {
 		b.WriteString(l + "\n")
 	}
-	b.WriteString(lipgloss.NewStyle().Width(inner).Align(lipgloss.Right).Render(m.styles.keys.Render(keys)))
+	b.WriteString(m.styles.right.Width(inner).Render(m.styles.keys.Render(keys)))
 	return m.styles.frame.Width(boxW).Render(b.String())
 }
 
@@ -1235,7 +1497,7 @@ func (m *Model) helpLines() []string {
 func (m *Model) layoutHelp() {
 	boxW := max(20, m.width)
 	inner := max(10, boxW-4) // the frame's border and padding
-	wrapped := lipgloss.NewStyle().Width(inner).Render(strings.Join(m.helpLines(), "\n"))
+	wrapped := m.styles.plain.Width(inner).Render(strings.Join(m.helpLines(), "\n"))
 	footer := lipgloss.Height(m.renderFooter())
 	// header, frame border, and the footer
 	room := m.height - 1 - 2 - footer
@@ -1272,8 +1534,13 @@ func (m *Model) renderFooter() string {
 		keys = text.TUICatalogSearchKeys
 	case modeSkillDetail:
 		keys = text.TUIKeysSkillDetail
-		if _, _, ok := m.homonymPair(m.selectedSk.ID); ok {
+		if m.selectedProj != nil {
+			keys = "enter/esc volver"
+		} else if _, _, ok := m.homonymPair(m.selectedSk.ID); ok {
 			keys = text.TUIKeysSkillDetailCompare
+		}
+		if m.detailScroll {
+			keys += " • ↑/↓ y RePág/AvPág desplazar"
 		}
 	case modeSkillDocument:
 		keys = text.TUIKeysDocument
@@ -1289,13 +1556,43 @@ func (m *Model) renderFooter() string {
 		keys = text.TUIKeysInstallPick
 	}
 	var parts []string
-	if m.status != "" {
-		parts = append(parts, m.styles.statusBar.Width(w).Render(m.status))
+	if m.isSpinning() {
+		label := m.status
+		if label == "" && m.catalogLoading {
+			label = text.TUICatalogLoading
+		}
+		line := m.spinner.View()
+		if label != "" {
+			line += " " + label
+		}
+		parts = append(parts, m.styles.statusBar.Inherit(m.styles.infoText).Width(w).Render(line))
+	} else if m.status != "" {
+		parts = append(parts, m.renderSemanticStatus(w))
+	}
+	if m.mode == modeNormal && m.screen != ScreenHistory && m.screen != ScreenSettings && !m.headerFitsCompactShortcuts() {
+		if keys != "" {
+			keys += " • " + text.TUIHeaderShortcutsCompact
+		} else {
+			keys = text.TUIHeaderShortcutsCompact
+		}
 	}
 	if keys != "" {
 		parts = append(parts, m.styles.muted.Width(w).Render(keys))
 	}
 	return strings.Join(parts, "\n")
+}
+
+func (m *Model) renderSemanticStatus(w int) string {
+	switch m.statusKind {
+	case statusError:
+		return m.styles.errorText.Padding(0, 1).Width(w).Render("✗ " + m.status)
+	case statusWarn:
+		return m.styles.warnText.Padding(0, 1).Width(w).Render("! " + m.status)
+	case statusSuccess:
+		return m.styles.successText.Padding(0, 1).Width(w).Render("✓ " + m.status)
+	default:
+		return m.styles.statusBar.Width(w).Render(m.status)
+	}
 }
 
 // screenKeys are the keys of the active screen, and of its selected row.
@@ -1328,184 +1625,186 @@ func (m *Model) screenKeys() string {
 
 func (m *Model) resizeComponents() {
 	tableHeight := max(6, m.height-8)
-	w := max(40, m.width)
 
-	m.skillsTable.SetWidth(w)
-	m.skillsTable.SetHeight(tableHeight)
-	m.updatesTable.SetWidth(w)
-	m.updatesTable.SetHeight(tableHeight)
-	m.historyTable.SetWidth(w)
-	m.historyTable.SetHeight(tableHeight)
+	m.skillsList.SetHeight(tableHeight)
+	m.updatesList.SetHeight(tableHeight)
+	m.historyList.SetHeight(tableHeight)
 
-	m.diffViewport.SetWidth(max(30, w-8))
+	w := m.boxWidth()
+	m.diffViewport.SetWidth(w - 8)
 	m.diffViewport.SetHeight(max(8, m.height-10))
-	m.refreshTables()
+	m.intervalInput.SetWidth(max(1, w-m.styles.box.GetHorizontalFrameSize()-lipgloss.Width(m.intervalInput.Prompt)))
+	if m.mode == modeSkillDetail {
+		m.layoutSkillDetail()
+	}
 	m.resizeManage()
 	m.layoutHelp()
+	m.syncAllScrolls()
+}
+
+func (m *Model) syncActiveScroll() {
+	switch m.mode {
+	case modeSkillDocument:
+		m.clampDocScroll()
+		return
+	case modeCompareAgents:
+		m.clampCompareScroll()
+		return
+	case modeCompareSkills:
+		m.clampSkillCompScroll()
+		return
+	}
+	switch m.screen {
+	case ScreenSkills:
+		m.syncSkillsScroll()
+	case ScreenUpdates:
+		m.syncUpdatesScroll()
+	case ScreenHistory:
+		m.syncHistoryScroll()
+	case ScreenInstall:
+		if m.app != nil && m.app.HasCatalog() {
+			m.syncCatalogScroll()
+		}
+	case ScreenDoctor:
+		if m.v2.findingsLoaded {
+			m.syncDoctorScroll()
+		}
+	}
+}
+
+func (m *Model) syncAllScrolls() {
+	m.syncSkillsScroll()
+	m.syncUpdatesScroll()
+	m.syncHistoryScroll()
+	if m.app != nil && m.app.HasCatalog() {
+		m.syncCatalogScroll()
+	}
+	if m.v2.findingsLoaded {
+		m.syncDoctorScroll()
+	}
+	if m.mode == modeSkillDocument {
+		m.clampDocScroll()
+	}
+	if m.mode == modeCompareAgents {
+		m.clampCompareScroll()
+	}
+	if m.mode == modeCompareSkills {
+		m.clampSkillCompScroll()
+	}
 }
 
 func (m *Model) refreshTables() {
-	w := max(40, m.width)
-	m.allRows = append(PresentSkills(m.skills, ""), PresentParked(m.parked, "")...)
-	q := m.filterInput.Value()
-	globalRows := slices.Concat(PresentSkills(m.skills, q), PresentParked(m.parked, q), m.presentIgnored(q))
-	if len(m.projectSkills) == 0 {
-		m.skillRows = m.filterRows(globalRows)
-	} else {
-		m.allRows = append(m.allRows, PresentProjectSkills(m.projectSkills, "")...)
-		m.skillRows = m.filterRows(slices.Concat(globalRows, PresentProjectSkills(m.projectSkills, q)))
+	m.skillsByID = make(map[string]domain.Skill, len(m.skills))
+	for _, s := range m.skills {
+		m.skillsByID[s.ID] = s
 	}
-	skW := allocateColumns(w, []int{12, 12, 10, 20, 12}, []int{2, 1, 1, 3, 2})
-	m.skillsTable.SetColumns([]table.Column{
-		{Title: colSkillName, Width: skW[0]},
-		{Title: colSkillOrigin, Width: skW[1]},
-		{Title: colSkillHarns, Width: skW[2]},
-		{Title: colSkillState, Width: skW[3]},
-		{Title: colSkillIssues, Width: skW[4]},
-	})
-	skRows := make([]table.Row, 0, len(m.skillRows))
-	for _, r := range m.skillRows {
-		skRows = append(skRows, table.Row{r.Name, r.Origin, r.Harnesses, r.State, r.Issues})
-	}
-	m.skillsTable.SetRows(skRows)
+
+	m.allRows = slices.Concat(
+		PresentSkills(m.skills, ""),
+		PresentParked(m.parked, ""),
+		PresentProjectSkills(m.projectSkills, ""),
+	)
+	m.ignoredRows = m.presentIgnored("")
+	m.refreshSkillsCounts()
+	m.refreshSkillsTable()
 
 	m.updateRows = PresentUpdates(m.candidates)
-	upW := allocateColumns(w, []int{14, 12, 10, 14, 14}, []int{2, 1, 1, 2, 2})
-	m.updatesTable.SetColumns([]table.Column{
-		{Title: colUpdTarget, Width: upW[0]},
-		{Title: colUpdID, Width: upW[1]},
-		{Title: colUpdCommit, Width: upW[2]},
-		{Title: colUpdState, Width: upW[3]},
-		{Title: colUpdLabels, Width: upW[4]},
-	})
-	upRows := make([]table.Row, 0, len(m.updateRows))
-	for _, r := range m.updateRows {
-		upRows = append(upRows, table.Row{text.SafeLine(r.Target), text.SafeLine(r.CandidateID), r.ToCommit, r.State, r.Labels})
-	}
-	m.updatesTable.SetRows(upRows)
+	m.updatesList.SetLen(len(m.candidates))
+	m.syncUpdatesScroll()
 
 	m.historyRows = PresentHistory(m.history)
-	hiW := allocateColumns(w, []int{16, 8, 12, 16, 10, 6}, []int{0, 0, 2, 1, 1, 1})
-	m.historyTable.SetColumns([]table.Column{
-		{Title: colHistAt, Width: hiW[0]},
-		{Title: colHistAction, Width: hiW[1]},
-		{Title: colHistTarget, Width: hiW[2]},
-		{Title: colHistVersions, Width: hiW[3]},
-		{Title: colHistSnapshot, Width: hiW[4]},
-		{Title: colHistDetail, Width: hiW[5]},
-	})
-	hiRows := make([]table.Row, 0, len(m.historyRows))
-	for _, r := range m.historyRows {
-		hiRows = append(hiRows, table.Row{r.At, r.Action, text.SafeLine(r.Target), r.Versions, text.SafeLine(r.SnapshotID), text.SafeLine(r.Detail)})
+	m.historyList.SetLen(len(m.historyRows))
+	m.syncHistoryScroll()
+
+	if m.v2.findingsLoaded {
+		m.refreshHealth()
 	}
-	m.historyTable.SetRows(hiRows)
+}
+
+func (m *Model) refreshSkillsTable() {
+	q := strings.ToLower(strings.TrimSpace(m.filterInput.Value()))
+	source := m.allRows
+	if m.stateFilter == text.FilterIgnored {
+		source = m.ignoredRows
+	}
+	filtered := make([]SkillRow, 0, len(source))
+	for _, r := range source {
+		if !m.keeps(m.stateFilter, r) {
+			continue
+		}
+		if m.agentFilter != "" && !slices.Contains(m.seenBy(r), m.agentFilter) {
+			continue
+		}
+		if q != "" {
+			if r.ParkedKey != "" || r.Project != nil {
+				if !matchesSkillQuery(r, q) {
+					continue
+				}
+			} else {
+				matched, hidden := skillQueryMatches(r, q)
+				if !matched {
+					continue
+				}
+				r.MatchFields = hidden
+			}
+		}
+		filtered = append(filtered, r)
+	}
+	m.skillRows = filtered
+	m.skillsList.SetLen(len(m.skillRows))
+	m.refreshSkillsDisplay()
+	m.syncSkillsScroll()
+	m.refreshSelectionCache()
 }
 
 func (m *Model) selectedSkill() (domain.Skill, bool) {
-	idx := m.skillsTable.Cursor()
+	idx := m.skillsList.Cursor()
 	if idx < 0 || idx >= len(m.skillRows) {
 		return domain.Skill{}, false
 	}
 	id := m.skillRows[idx].ID
-	for _, s := range m.skills {
-		if s.ID == id {
-			return s, true
-		}
+	if s, ok := m.skillByID(id); ok {
+		return s, true
 	}
 	return m.ignoredByID(id)
 }
 
 func (m *Model) selectedCandidate() (domain.UpdateCandidate, bool) {
-	idx := m.updatesTable.Cursor()
+	idx := m.updatesList.Cursor()
 	if idx < 0 || idx >= len(m.candidates) {
 		return domain.UpdateCandidate{}, false
 	}
 	return m.candidates[idx], true
 }
 
-func loadDataCmd(a *app.App) tea.Cmd {
+func loadDataCmd(a *app.App, seq int) tea.Cmd {
 	return func() tea.Msg {
-		ctx := context.Background()
-		// A version 2 record is resolved first, as RecoverOperation does.
-		pending, err := a.ManagedPending()
+		snap, err := a.LoadDashboard(context.Background())
 		if err != nil {
-			return dataLoadedMsg{err: err}
+			return dataLoadedMsg{seq: seq, err: err}
 		}
-		if pending {
-			return dataLoadedMsg{managedPending: true}
+		if snap.ManagedPending {
+			return dataLoadedMsg{seq: seq, managedPending: true}
 		}
-		op, hasOp, err := a.Interrupted()
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		if hasOp {
-			return dataLoadedMsg{hasOp: true, op: op}
-		}
-		skills, err := a.Skills(ctx)
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		cands, err := a.Candidates()
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		lastCheck, err := a.LastSuccessfulCheck()
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		unchecked, err := a.UncheckedSkills(ctx)
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		hist, err := a.History()
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		st, err := a.Settings()
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		bg, err := a.BackgroundStatus(ctx)
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		parked, err := a.Parked()
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		projSkills, err := a.ProjectSkills()
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		ignored, err := a.Ignored(ctx)
-		if err != nil {
-			return dataLoadedMsg{err: err}
-		}
-		// Who sees each skill, and why, only completes the Skills panel and
-		// the full view: when the graph cannot be built, they tell the
-		// locations instead.
-		vis, err := a.Visibility(ctx)
-		if err != nil {
-			vis = nil
-		}
-		sightings, err := a.Sightings(ctx)
-		if err != nil {
-			sightings = nil
+		if snap.HasOp {
+			return dataLoadedMsg{seq: seq, hasOp: true, op: snap.Op}
 		}
 		return dataLoadedMsg{
-			operations:    a.Operations(ctx, hist),
-			visibility:    vis,
-			sightings:     sightings,
-			parked:        parked,
-			projectSkills: projSkills,
-			skills:        skills,
-			ignored:       ignored,
-			candidates:    cands,
-			lastCheck:     lastCheck,
-			unchecked:     unchecked,
-			history:       hist,
-			settings:      st,
-			bgStatus:      bg,
+			seq:            seq,
+			operations:     snap.Operations,
+			visibility:     snap.Visibility,
+			sightings:      snap.Sightings,
+			detectedAgents: snap.DetectedAgents,
+			parked:         snap.Parked,
+			projectSkills:  snap.ProjectSkills,
+			skills:         snap.Skills,
+			ignored:        snap.Ignored,
+			candidates:     snap.Candidates,
+			lastCheck:      snap.LastCheck,
+			unchecked:      snap.Unchecked,
+			history:        snap.History,
+			settings:       snap.Settings,
+			bgStatus:       snap.BackgroundStatus,
 		}
 	}
 }
@@ -1539,18 +1838,21 @@ func actionsCmd(a *app.App, seq int) tea.Cmd {
 	}
 }
 
-func checkNowCmd(a *app.App) tea.Cmd {
+func checkNowCmd(ctx context.Context, a *app.App, seq int) tea.Cmd {
 	return func() tea.Msg {
-		res, err := a.Check(context.Background(), app.CheckOptions{})
+		res, err := a.Check(ctx, app.CheckOptions{})
+		if err != nil && ctx.Err() != nil {
+			return checkFinishedMsg{seq: seq, err: err}
+		}
 		cands, _ := a.Candidates()
-		return checkFinishedMsg{res: res, candidates: cands, err: err}
+		return checkFinishedMsg{seq: seq, res: res, candidates: cands, err: err}
 	}
 }
 
-func loadDiffCmd(a *app.App, c domain.UpdateCandidate) tea.Cmd {
+func loadDiffCmd(a *app.App, c domain.UpdateCandidate, id int) tea.Cmd {
 	return func() tea.Msg {
 		review, err := a.DiffForReview(context.Background(), c)
-		return diffLoadedMsg{candidate: c, review: review, err: err}
+		return diffLoadedMsg{id: id, candidate: c, review: review, err: err}
 	}
 }
 

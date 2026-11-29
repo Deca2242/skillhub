@@ -10,8 +10,8 @@ import (
 	"slices"
 	"time"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // Skip marks a candidate skipped for its to_sha: the target shows no update

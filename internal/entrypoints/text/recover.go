@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"skillhub/internal/app"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // The texts of recover, shared by the CLI and the TUI: both tell the user

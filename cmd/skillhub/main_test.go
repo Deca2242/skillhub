@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/adapters/skillssh"
-	"skillhub/internal/app"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/adapters/skillssh"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -41,6 +41,15 @@ func runFiles(t *testing.T, args ...string) (stdout, stderr string, code int) {
 		return string(data)
 	}
 	return read("stdout"), read("stderr"), code
+}
+
+func TestRunVersion(t *testing.T) {
+	stdout, stderr, code := runFiles(t, "--version")
+	version, ok := strings.CutPrefix(stdout, "skillhub versión ")
+	value, newline := strings.CutSuffix(version, "\n")
+	if code != 0 || stderr != "" || !ok || !newline || value == "" || strings.Contains(value, "\n") {
+		t.Fatalf("skillhub --version: stdout %q, stderr %q, exit %d; want one version line on stdout", stdout, stderr, code)
+	}
 }
 
 func TestComposeBuildsTheFacadeOverTheRealAdapters(t *testing.T) {
@@ -91,7 +100,7 @@ func TestComposeWiresTheWebsiteFetcher(t *testing.T) {
 }
 
 func TestCatalogBaseURLComesFromSkillsAPIURL(t *testing.T) {
-	args := []string{"-q", "--silent", "--show-error", "--fail", "--max-time", "15", "--proto", "=https", "--location", "--max-redirs", "0"}
+	args := []string{"-q", "--silent", "--show-error", "--fail", "--max-time", "15", "--proto", "=https", "--location", "--max-redirs", "0", "--max-filesize", "4194304", "--globoff"}
 	for _, tc := range []struct{ env, url string }{
 		{"", "https://skills.sh/api/search?limit=5&q=go"},
 		{"https://mirror.example/", "https://mirror.example/api/search?limit=5&q=go"},

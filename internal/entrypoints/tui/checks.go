@@ -7,8 +7,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 // The agent check boxes of UX3: l on a skill, and step 3 of Instalar, list
@@ -148,7 +148,7 @@ func (m *Model) handleChecksKey(k string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	switch k {
-	case "esc":
+	case "esc", "q":
 		m.mode = modeNormal
 	case "enter":
 		if m.busy {
@@ -191,13 +191,12 @@ func (m *Model) stopChain() {
 	m.v2.chain = chain{}
 }
 
-// checkLines are the boxes, with the cursor, and the line on the agents
-// that read the store.
-func (m *Model) checkLines(c checks) string {
-	var b strings.Builder
+// checkRows builds one row per box, with the cursor and the checked state.
+func (m *Model) checkRows(c checks) []string {
 	if len(c.agents) == 0 {
-		b.WriteString(text.TUIChecksEmpty + "\n")
+		return []string{text.TUIChecksEmpty}
 	}
+	rows := make([]string, 0, len(c.agents))
 	for i, a := range c.agents {
 		cur, box := "  ", "[ ]"
 		if i == c.cursor {
@@ -214,15 +213,16 @@ func (m *Model) checkLines(c checks) string {
 		if !a.Changeable {
 			line += " " + text.TUIChecksFixed
 		}
-		b.WriteString(line + "\n")
+		rows = append(rows, line)
 	}
-	if r := text.TUIChecksReaders(m.agentList(c.readers)); r != "" {
-		b.WriteString("\n" + r + "\n")
-	}
-	return strings.TrimRight(b.String(), "\n")
+	return rows
+}
+
+func (m *Model) renderCheckBox(boxW int, title, intro string, c checks) string {
+	note := text.TUIChecksReaders(m.agentList(c.readers))
+	return m.renderChoiceBox(boxW, m.styles.title.Render(title), intro, note, m.checkRows(c), c.cursor, 0)
 }
 
 func (m *Model) renderChecks(boxW int) string {
-	body := m.styles.title.Render(text.TUIChecksQuestion(m.v2.checks.key)) + "\n\n" + m.checkLines(m.v2.checks)
-	return m.styles.box.Width(boxW).Render(body)
+	return m.renderCheckBox(boxW, text.TUIChecksQuestion(m.v2.checks.key), "", m.v2.checks)
 }

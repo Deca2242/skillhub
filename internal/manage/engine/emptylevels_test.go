@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // noOwnLevels removes the empty parking zone of the fixture and

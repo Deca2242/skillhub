@@ -11,13 +11,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
-	"skillhub/internal/adapters/github"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/adapters/github"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }
@@ -978,4 +979,205 @@ func TestClient_ErrorMapping(t *testing.T) {
 			}
 		})
 	}
+}
+
+type deadlineRecordingRunner struct {
+	inner     ports.ProcessRunner
+	deadlines []time.Time
+	has       []bool
+}
+
+func (r *deadlineRecordingRunner) Run(ctx context.Context, cmd ports.Command) (ports.Result, error) {
+	d, ok := ctx.Deadline()
+	r.deadlines = append(r.deadlines, d)
+	r.has = append(r.has, ok)
+	return r.inner.Run(ctx, cmd)
+}
+
+func TestClient_AppliesDefaultTimeoutWhenContextHasNoDeadline(t *testing.T) {
+	inner := fakes.NewProcessRunner()
+	inner.ExpectAlways(
+		ports.Command{Name: "gh", Args: []string{"api", "-i", "repos/owner/repo"}},
+		ports.Result{Stdout: ghAPIResp("200 OK", nil, []byte(`{"default_branch":"main"}`))},
+		nil,
+	)
+	rec := &deadlineRecordingRunner{inner: inner}
+	client, err := github.New(rec, newTestPaths(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := client.DefaultBranch(context.Background(), "owner/repo"); err != nil {
+		t.Fatalf("DefaultBranch: %v", err)
+	}
+	if len(rec.has) != 1 || !rec.has[0] {
+		t.Fatalf("expected default deadline when ctx has none, got has=%v", rec.has)
+	}
+
+	explicit := time.Now().Add(250 * time.Millisecond)
+	ctx, cancel := context.WithDeadline(context.Background(), explicit)
+	defer cancel()
+	if _, err := client.DefaultBranch(ctx, "owner/repo"); err != nil {
+		t.Fatalf("DefaultBranch with explicit deadline: %v", err)
+	}
+	if len(rec.has) != 2 || !rec.has[1] || !rec.deadlines[1].Equal(explicit) {
+		t.Fatalf("expected explicit deadline %v preserved, got %v (has=%v)", explicit, rec.deadlines[1], rec.has[1])
+	}
+}
+
+func TestClient_TreeSharesSingleDeadlineAcrossWalk(t *testing.T) {
+	const (
+		repo      = "owner/repo"
+		commitSHA = "1111111111111111111111111111111111111111"
+		rootSHA   = "2222222222222222222222222222222222222222"
+	)
+	subSHA1 := fmt.Sprintf("%040x", 10)
+	subSHA2 := fmt.Sprintf("%040x", 11)
+	blobSHA := fmt.Sprintf("%040x", 12)
+
+	setupTruncatedWalk := func(t *testing.T, withCommit bool) *fakes.ProcessRunner {
+		t.Helper()
+		inner := fakes.NewProcessRunner()
+		if withCommit {
+			inner.Expect(
+				ports.Command{Name: "gh", Args: []string{"api", "-i", fmt.Sprintf("repos/%s/git/commits/%s", repo, commitSHA)}},
+				ports.Result{Stdout: ghAPIResp("200 OK", nil, fmt.Appendf(nil, `{"sha":%q,"tree":{"sha":%q}}`, commitSHA, rootSHA))},
+				nil,
+			)
+		}
+		truncPayload, err := json.Marshal(struct {
+			SHA       string          `json:"sha"`
+			Tree      []treeEntryJSON `json:"tree"`
+			Truncated bool            `json:"truncated"`
+		}{SHA: rootSHA, Tree: []treeEntryJSON{}, Truncated: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		inner.Expect(
+			ports.Command{Name: "gh", Args: []string{"api", "-i", fmt.Sprintf("repos/%s/git/trees/%s?recursive=1", repo, rootSHA)}},
+			ports.Result{Stdout: ghAPIResp("200 OK", nil, truncPayload)},
+			nil,
+		)
+		rootPayload, err := json.Marshal(struct {
+			SHA       string          `json:"sha"`
+			Tree      []treeEntryJSON `json:"tree"`
+			Truncated bool            `json:"truncated"`
+		}{
+			SHA: rootSHA,
+			Tree: []treeEntryJSON{
+				{Path: "sub", Mode: "040000", Type: "tree", SHA: subSHA1},
+			},
+			Truncated: false,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		inner.Expect(
+			ports.Command{Name: "gh", Args: []string{"api", "-i", fmt.Sprintf("repos/%s/git/trees/%s", repo, rootSHA)}},
+			ports.Result{Stdout: ghAPIResp("200 OK", nil, rootPayload)},
+			nil,
+		)
+		sub1Payload, err := json.Marshal(struct {
+			SHA       string          `json:"sha"`
+			Tree      []treeEntryJSON `json:"tree"`
+			Truncated bool            `json:"truncated"`
+		}{
+			SHA: subSHA1,
+			Tree: []treeEntryJSON{
+				{Path: "nested", Mode: "040000", Type: "tree", SHA: subSHA2},
+			},
+			Truncated: false,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		inner.Expect(
+			ports.Command{Name: "gh", Args: []string{"api", "-i", fmt.Sprintf("repos/%s/git/trees/%s", repo, subSHA1)}},
+			ports.Result{Stdout: ghAPIResp("200 OK", nil, sub1Payload)},
+			nil,
+		)
+		sub2Payload, err := json.Marshal(struct {
+			SHA       string          `json:"sha"`
+			Tree      []treeEntryJSON `json:"tree"`
+			Truncated bool            `json:"truncated"`
+		}{
+			SHA: subSHA2,
+			Tree: []treeEntryJSON{
+				{Path: "file.txt", Mode: "100644", Type: "blob", SHA: blobSHA, Size: 3},
+			},
+			Truncated: false,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		inner.Expect(
+			ports.Command{Name: "gh", Args: []string{"api", "-i", fmt.Sprintf("repos/%s/git/trees/%s", repo, subSHA2)}},
+			ports.Result{Stdout: ghAPIResp("200 OK", nil, sub2Payload)},
+			nil,
+		)
+		return inner
+	}
+
+	t.Run("Tree without deadline shares one deadline across all subrequests", func(t *testing.T) {
+		rec := &deadlineRecordingRunner{inner: setupTruncatedWalk(t, true)}
+		client, err := github.New(rec, newTestPaths(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Tree(context.Background(), repo, commitSHA, "sub"); err != nil {
+			t.Fatalf("Tree: %v", err)
+		}
+		if len(rec.deadlines) != 5 {
+			t.Fatalf("got %d calls, want 5", len(rec.deadlines))
+		}
+		for i, ok := range rec.has {
+			if !ok {
+				t.Fatalf("call %d missing deadline", i)
+			}
+			if !rec.deadlines[i].Equal(rec.deadlines[0]) {
+				t.Fatalf("call %d deadline = %v, want shared %v", i, rec.deadlines[i], rec.deadlines[0])
+			}
+		}
+	})
+
+	t.Run("TreeBySHA without deadline shares one deadline across all subrequests", func(t *testing.T) {
+		rec := &deadlineRecordingRunner{inner: setupTruncatedWalk(t, false)}
+		client, err := github.New(rec, newTestPaths(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.TreeBySHA(context.Background(), repo, rootSHA); err != nil {
+			t.Fatalf("TreeBySHA: %v", err)
+		}
+		if len(rec.deadlines) != 4 {
+			t.Fatalf("got %d calls, want 4", len(rec.deadlines))
+		}
+		for i, ok := range rec.has {
+			if !ok {
+				t.Fatalf("call %d missing deadline", i)
+			}
+			if !rec.deadlines[i].Equal(rec.deadlines[0]) {
+				t.Fatalf("call %d deadline = %v, want shared %v", i, rec.deadlines[i], rec.deadlines[0])
+			}
+		}
+	})
+
+	t.Run("Tree preserves explicit caller deadline", func(t *testing.T) {
+		rec := &deadlineRecordingRunner{inner: setupTruncatedWalk(t, true)}
+		client, err := github.New(rec, newTestPaths(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		explicit := time.Now().Add(5 * time.Second)
+		ctx, cancel := context.WithDeadline(context.Background(), explicit)
+		defer cancel()
+		if _, err := client.Tree(ctx, repo, commitSHA, "sub"); err != nil {
+			t.Fatalf("Tree: %v", err)
+		}
+		for i, d := range rec.deadlines {
+			if !rec.has[i] || !d.Equal(explicit) {
+				t.Fatalf("call %d deadline = %v (has=%v), want explicit %v", i, d, rec.has[i], explicit)
+			}
+		}
+	})
 }

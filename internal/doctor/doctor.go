@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"skillhub/internal/graph"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // Kind is the kind of a finding.

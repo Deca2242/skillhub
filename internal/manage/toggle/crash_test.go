@@ -8,9 +8,9 @@ import (
 	"reflect"
 	"testing"
 
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 var errCrash = errors.New("injected crash")

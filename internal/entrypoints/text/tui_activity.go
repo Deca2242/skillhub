@@ -2,11 +2,10 @@ package text
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
-	"skillhub/internal/app"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // Activity block headings in the Skills panel and full skill detail view.
@@ -66,7 +65,7 @@ func activityWhat(e app.ActivityEntry) string {
 		return s
 	}
 	if r, ok := plainRepairs[e.Operation.Action]; ok {
-		return "Reparada: " + strings.ToLower(r[:1]) + r[1:]
+		return "Reparada: " + lowerFirst(r)
 	}
 	return "Operación aplicada"
 }
@@ -76,7 +75,7 @@ func activityActionLabel(action string) string {
 		return ""
 	}
 	if r, ok := plainRepairs[action]; ok {
-		return strings.ToLower(r[:1]) + r[1:]
+		return lowerFirst(r)
 	}
 	if name, ok := plainActions[action]; ok {
 		return name

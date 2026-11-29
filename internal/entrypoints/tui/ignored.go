@@ -6,9 +6,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
 // Stopping to ignore a skill (UX4, S13, L90). Ajustes lists the ignored
@@ -160,6 +160,5 @@ func unignoreCmd(a *app.App, keep []string, done string) tea.Cmd {
 }
 
 func (m *Model) renderUnignore(boxW int) string {
-	body := m.styles.title.Render(text.TUIIgnoredQuestion) + "\n" + text.TUIIgnoredHint + "\n\n" + m.checkLines(m.unignore)
-	return m.styles.box.Width(boxW).Render(body)
+	return m.renderCheckBox(boxW, text.TUIIgnoredQuestion, text.TUIIgnoredHint, m.unignore)
 }

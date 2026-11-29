@@ -12,10 +12,16 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
-	"skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
+)
+
+const (
+	defaultRequestTimeout = 60 * time.Second
+	defaultTreeTimeout    = 2 * defaultRequestTimeout
 )
 
 // Client implements ports.GitHubPort over gh api.
@@ -96,6 +102,11 @@ func (c *Client) Tree(ctx context.Context, repo, commit, subPath string) (treeha
 	if err != nil {
 		return treehash.Tree{}, err
 	}
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultTreeTimeout)
+		defer cancel()
+	}
 
 	rootTreeSHA, err := c.commitTreeSHA(ctx, repo, commit)
 	if err != nil {
@@ -126,6 +137,11 @@ func (c *Client) TreeBySHA(ctx context.Context, repo, treeSHA string) (treehash.
 		return treehash.Tree{}, fmt.Errorf("github: invalid tree sha %q: %w", treeSHA, ports.ErrRefNotFound)
 	}
 	treeSHA = strings.ToLower(treeSHA)
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultTreeTimeout)
+		defer cancel()
+	}
 	endpoint := fmt.Sprintf("repos/%s/git/trees/%s?recursive=1", repo, treeSHA)
 	body, err := c.get(ctx, endpoint, "", false)
 	if err != nil {
@@ -206,6 +222,12 @@ func (c *Client) get(ctx context.Context, endpoint, accept string, isRepoRoot bo
 		}
 	}
 	args = append(args, endpoint)
+
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultRequestTimeout)
+		defer cancel()
+	}
 
 	res, err := c.runner.Run(ctx, ports.Command{
 		Name: "gh",

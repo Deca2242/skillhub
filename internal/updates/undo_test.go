@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // applied stages v2, applies it and returns the candidate, the apply result

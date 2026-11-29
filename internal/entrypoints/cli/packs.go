@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 func (r *runner) packsCmd() *cobra.Command {
@@ -30,7 +30,7 @@ func (r *runner) packsListCmd() *cobra.Command {
 		Long:  text.PacksListLong,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -57,7 +57,7 @@ func (r *runner) packsCreateCmd() *cobra.Command {
 		Long:  text.PacksCreateLong,
 		Args:  exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -76,12 +76,13 @@ func (r *runner) packsCreateCmd() *cobra.Command {
 func (r *runner) packsShowCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
-		Use:   text.PacksShowUse,
-		Short: text.PacksShowShort,
-		Long:  text.PacksShowLong,
-		Args:  exactArgs(1),
+		Use:               text.PacksShowUse,
+		Short:             text.PacksShowShort,
+		Long:              text.PacksShowLong,
+		Args:              exactArgs(1),
+		ValidArgsFunction: r.completePackShow,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -102,12 +103,14 @@ func (r *runner) packsShowCmd() *cobra.Command {
 
 func (r *runner) packsAddCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   text.PacksAddUse,
-		Short: text.PacksAddShort,
-		Long:  text.PacksAddLong,
-		Args:  exactArgs(2),
+		Use:               text.PacksAddUse,
+		Short:             text.PacksAddShort,
+		Long:              text.PacksAddLong,
+		Example:           packsAddExample,
+		Args:              exactArgs(2),
+		ValidArgsFunction: r.completePackAdd,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
@@ -126,12 +129,13 @@ func (r *runner) packsAddCmd() *cobra.Command {
 
 func (r *runner) packsRemoveCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   text.PacksRemoveUse,
-		Short: text.PacksRemoveShort,
-		Long:  text.PacksRemoveLong,
-		Args:  exactArgs(2),
+		Use:               text.PacksRemoveUse,
+		Short:             text.PacksRemoveShort,
+		Long:              text.PacksRemoveLong,
+		Args:              exactArgs(2),
+		ValidArgsFunction: r.completePackRemove,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := r.facade(true)
+			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}

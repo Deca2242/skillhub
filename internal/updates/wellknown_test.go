@@ -3,8 +3,8 @@ package updates_test
 import (
 	"testing"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // webEntry is the entry npx skills 1.9.0, or skillhub, writes for a skill

@@ -9,9 +9,9 @@ import (
 	"slices"
 	"testing"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/testsupport/fakes"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 func TestCheckStageConservativeNonAnalyzableContent(t *testing.T) {

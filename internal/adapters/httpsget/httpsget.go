@@ -14,7 +14,7 @@ import (
 	"strings"
 	"unicode"
 
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // curlArgs bound every request: an error status fails, nothing but https is

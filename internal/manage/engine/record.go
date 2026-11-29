@@ -7,14 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/shared/paths"
-	"skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // The durable record of a version 2 operation: its own file in the state
@@ -23,12 +22,11 @@ import (
 const (
 	recordFormat  = "skillhub.operation"
 	recordVersion = 2
-	recordFile    = "operation-v2.json"
 )
 
 // RecordFile is where the version 2 operation record lives. Version 1 must
 // refuse to write while it exists (docs/design-v2.md section 15, point 5).
-func RecordFile(p paths.Paths) string { return filepath.Join(p.StateDir(), recordFile) }
+func RecordFile(p paths.Paths) string { return p.OperationV2File() }
 
 // Record is a version 2 operation in progress: the plan with every step's
 // preimage and postimage, the snapshot that brings everything back, and the

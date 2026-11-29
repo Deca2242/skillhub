@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/adapters/fs"
-	"skillhub/internal/data"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/testsupport"
-	"skillhub/internal/testsupport/fakes"
+	"github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func findAgent(agents []domain.AgentProfile, id string) (domain.AgentProfile, int) {

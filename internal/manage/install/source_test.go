@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"skillhub/internal/manage/install"
-	"skillhub/internal/testsupport"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestMain(m *testing.M) { testsupport.Main(m) }

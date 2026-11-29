@@ -3,7 +3,7 @@ package text_test
 import (
 	"testing"
 
-	"skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 )
 
 func TestTUISearchMatch(t *testing.T) {

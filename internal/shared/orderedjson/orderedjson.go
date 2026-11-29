@@ -233,9 +233,14 @@ func (v *Value) Len() int {
 	}
 }
 
-// Index returns an array's item i; it panics when i is out of range, like a
-// slice index.
-func (v *Value) Index(i int) *Value { return v.items[i] }
+// Index returns an array's item i, or nil for other kinds. It panics when
+// i is out of range for an array, like a slice index.
+func (v *Value) Index(i int) *Value {
+	if v.kind != KindArray {
+		return nil
+	}
+	return v.items[i]
+}
 
 // Append adds an item at the end of an array.
 func (v *Value) Append(val *Value) error {
@@ -350,6 +355,10 @@ func write(b *bytes.Buffer, v *Value, depth int) {
 		indent(b, depth)
 		b.WriteByte(']')
 	default:
+		if v.kind == KindNull && len(v.raw) == 0 {
+			b.WriteString("null")
+			return
+		}
 		b.Write(v.raw)
 	}
 }

@@ -10,17 +10,51 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/app"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/install"
-	"skillhub/internal/manage/remove"
-	"skillhub/internal/manage/repair"
-	"skillhub/internal/manage/toggle"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/updates"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/manage/remove"
+	"github.com/Deca2242/skillhub/internal/manage/repair"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 var bg = context.Background()
+
+func TestDetectedAgentsReloadsHarnessOverlay(t *testing.T) {
+	m := newMachine(t)
+	const overlay = ".config/skillhub/agents.local.toml"
+	const first = "[[agent]]\nid = \"cache-first\"\nglobal_dir = \".custom/skills\"\n"
+	const second = "[[agent]]\nid = \"cache-other\"\nglobal_dir = \".custom/skills\"\n"
+	m.h.Mkdir(".custom/skills")
+
+	assertPresence := func(present, absent string) {
+		t.Helper()
+		got, err := m.app.DetectedAgents(t.Context())
+		must(t, err)
+		if (present != "" && !slices.Contains(got.Detected, present)) || slices.Contains(got.Detected, absent) {
+			t.Fatalf("detected agents = %v, want %q present and %q absent", got.Detected, present, absent)
+		}
+	}
+	assertPresence("", "cache-first")
+	m.h.WriteFile(overlay, first)
+	assertPresence("cache-first", "cache-other")
+	assertPresence("cache-first", "cache-other")
+	m.h.WriteFile(overlay, second)
+	assertPresence("cache-other", "cache-first")
+
+	m.h.WriteFile(overlay, "invalid = [\n")
+	var configErr *data.AgentsLocalError
+	if got, err := m.app.DetectedAgents(t.Context()); !errors.As(err, &configErr) || len(got.Detected) != 0 || len(got.Undetected) != 0 {
+		t.Fatalf("invalid overlay: DetectedAgents = %+v, %v; want no agents and AgentsLocalError", got, err)
+	}
+	m.h.WriteFile(overlay, first)
+	assertPresence("cache-first", "cache-other")
+	must(t, os.Remove(m.h.Path(overlay)))
+	assertPresence("", "cache-first")
+}
 
 // Disable, enable, unlink, link, adopt OFF/, remove and its undo, each
 // through the app, over the real adapters, and the home comes back.

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 )
 
 // emptyStore moves alpha to the parking zone and beta away, drops alpha's

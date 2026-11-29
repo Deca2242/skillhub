@@ -8,15 +8,15 @@ import (
 
 	"github.com/charmbracelet/x/exp/teatest/v2"
 
-	fsadapter "skillhub/internal/adapters/fs"
-	"skillhub/internal/adapters/settings"
-	"skillhub/internal/adapters/skillslock"
-	"skillhub/internal/adapters/statefile"
-	"skillhub/internal/app"
-	"skillhub/internal/entrypoints/text"
-	"skillhub/internal/entrypoints/tui"
-	"skillhub/internal/shared/domain"
-	"skillhub/internal/testsupport/fakes"
+	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
+	"github.com/Deca2242/skillhub/internal/adapters/settings"
+	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
+	"github.com/Deca2242/skillhub/internal/adapters/statefile"
+	"github.com/Deca2242/skillhub/internal/app"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/entrypoints/tui"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
 func TestSkillDocumentViewInTUI(t *testing.T) {

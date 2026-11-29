@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -11,14 +12,15 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"skillhub/internal/data"
-	"skillhub/internal/doctor"
-	"skillhub/internal/graph"
-	"skillhub/internal/inventory"
-	"skillhub/internal/manage/engine"
-	"skillhub/internal/manage/remove"
-	"skillhub/internal/manage/repair"
-	"skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/doctor"
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/inventory"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/remove"
+	"github.com/Deca2242/skillhub/internal/manage/repair"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // Read-only data the TUI's Skills panel shows next to the inventory
@@ -46,6 +48,10 @@ func (a *App) Visibility(ctx context.Context) (map[string][]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return visibilityFromSightings(sightings), nil
+}
+
+func visibilityFromSightings(sightings map[string][]Sighting) map[string][]string {
 	out := make(map[string][]string, len(sightings))
 	for id, sgs := range sightings {
 		seen := make([]string, 0, len(sgs))
@@ -55,7 +61,7 @@ func (a *App) Visibility(ctx context.Context) (map[string][]string, error) {
 		slices.Sort(seen)
 		out[id] = slices.Compact(seen)
 	}
-	return out, nil
+	return out
 }
 
 // Sightings returns, for each skill of the graph by its inventory ID, how each
@@ -176,15 +182,19 @@ func (a *App) DetectedAgents(ctx context.Context) (AgentPresence, error) {
 	if err != nil {
 		return AgentPresence{}, err
 	}
+	return detectedAgentsFromGraph(g, m.harnesses), nil
+}
+
+func detectedAgentsFromGraph(g graph.Graph, harnesses []data.Harness) AgentPresence {
 	out := AgentPresence{
 		Detected: slices.Clone(g.Harnesses),
 	}
-	for _, h := range m.harnesses {
+	for _, h := range harnesses {
 		if !slices.Contains(g.Harnesses, h.ID) {
 			out.Undetected = append(out.Undetected, h.ID)
 		}
 	}
-	return out, nil
+	return out
 }
 
 func (a *App) observeSightings(ctx context.Context) (map[string][]Sighting, error) {
@@ -196,6 +206,10 @@ func (a *App) observeSightings(ctx context.Context) (map[string][]Sighting, erro
 	if err != nil {
 		return nil, err
 	}
+	return sightingsFromGraph(g), nil
+}
+
+func sightingsFromGraph(g graph.Graph) map[string][]Sighting {
 	entries := make(map[string]string, len(g.Folders))
 	for _, f := range g.Folders {
 		entries[f.Path] = f.Entry
@@ -231,7 +245,7 @@ func (a *App) observeSightings(ctx context.Context) (map[string][]Sighting, erro
 		})
 		out[s.ID] = slices.Compact(sgs)
 	}
-	return out, nil
+	return out
 }
 
 // Confirmed external provider identifiers for SkillActions.Provider.
@@ -354,15 +368,11 @@ func (a *App) Overview(ctx context.Context) (Overview, error) {
 // findings on g.
 func (m *manager) skillActions(g graph.Graph, found []doctor.Finding) (map[string]SkillActions, error) {
 	a := m.a
-	// Every planner sees this one observation: the remover observes through
-	// its own function, so it gets one that returns g.
-	m.remove = remove.New(remove.Deps{
-		Paths: a.d.Paths, Planner: m.engine, Lock: a.d.ManagedLock, State: a.d.State,
-		Observe: func() (graph.Graph, error) { return g, nil }, Harnesses: m.harnesses, Profiles: m.profiles,
-		Dirs: a.d.Dirs, Links: a.d.Links, Files: a.d.Files, HashDir: a.d.HashDir,
-		ProjectDir: a.projectDir, Project: a.d.Project,
-	})
-
+	// Every removal plan observes the same graph as the other planners.
+	removal := skillRemovalActions{
+		remover: m.newRemover(func() (graph.Graph, error) { return g, nil }),
+		dirID:   a.directoryRemovalID,
+	}
 	var offKeys []string
 	if tp, err := m.toggle.AdoptOff(g); err == nil {
 		for _, s := range tp.Preview.Skills {
@@ -378,90 +388,8 @@ func (m *manager) skillActions(g graph.Graph, found []doctor.Finding) (map[strin
 
 	out := make(map[string]SkillActions, len(g.Skills))
 	for _, s := range g.Skills {
-		var acts SkillActions
 		entry := folders[s.Canonical].Entry
-		switch dir, base := filepath.Dir(entry), filepath.Base(entry); {
-		case s.Canonical == "":
-			allowProvider := s.Zone == graph.ZoneGentle || s.Zone == graph.ZonePlugin || s.Zone == graph.ZoneProvider
-			if len(s.Folders) == 1 && (s.Zone == graph.ZoneNone || s.Zone == graph.ZoneProfile || allowProvider) {
-				if rel, ok := a.d.Paths.HomeRel(folders[s.Folders[0]].Entry); ok {
-					target := domain.DirID(rel)
-					if _, err := m.remove.RemoveWithOptions(target, remove.Options{AllowProvider: allowProvider}); err == nil {
-						acts.Remove = true
-						acts.RemoveKey = target
-					}
-				}
-			} else if len(s.Folders) > 1 && (s.Zone == graph.ZoneNone || s.Zone == graph.ZoneProfile || allowProvider) {
-				if _, err := m.remove.RemoveGroupWithOptions(s.ID, remove.Options{AllowProvider: allowProvider}); err == nil {
-					acts.RemoveGroup = true
-					acts.RemoveGroupID = s.ID
-				}
-			}
-		case dir == g.Store:
-			acts = m.storeActions(g, base, entry)
-			allowProvider := s.Zone == graph.ZoneGentle || s.Zone == graph.ZonePlugin || s.Zone == graph.ZoneProvider
-			if allowProvider && !acts.Remove && len(s.Folders) <= 1 {
-				target := base
-				if s.Origin == domain.OriginGitClone {
-					target = s.ID
-				} else if s.LockKey != "" {
-					target = domain.LockID(s.LockKey)
-				} else if rel, ok := a.d.Paths.HomeRel(entry); ok {
-					target = domain.DirID(rel)
-				}
-				if _, err := m.remove.RemoveWithOptions(target, remove.Options{AllowProvider: true}); err == nil {
-					acts.Remove = true
-					acts.RemoveKey = target
-				}
-			}
-			if len(s.Folders) > 1 {
-				if _, err := m.remove.RemoveGroupWithOptions(s.ID, remove.Options{AllowProvider: allowProvider}); err == nil {
-					acts.RemoveGroup = true
-					acts.RemoveGroupID = s.ID
-				}
-			}
-		case dir == off:
-			if slices.Contains(offKeys, base) {
-				acts.Off, acts.OffKey, acts.OffKeys = true, base, slices.Clone(offKeys)
-			}
-			allowProvider := s.Zone == graph.ZoneGentle || s.Zone == graph.ZonePlugin || s.Zone == graph.ZoneProvider
-			if allowProvider && s.Origin == domain.OriginGitClone {
-				if _, err := m.remove.RemoveWithOptions(s.ID, remove.Options{AllowProvider: true}); err == nil {
-					acts.Remove = true
-					acts.RemoveKey = s.ID
-				}
-			} else if rel, ok := a.d.Paths.HomeRel(entry); ok {
-				target := domain.DirID(rel)
-				if _, err := m.remove.RemoveWithOptions(target, remove.Options{AllowProvider: allowProvider}); err == nil {
-					acts.Remove = true
-					acts.RemoveKey = target
-				}
-			}
-			if len(s.Folders) > 1 {
-				if _, err := m.remove.RemoveGroupWithOptions(s.ID, remove.Options{AllowProvider: allowProvider}); err == nil {
-					acts.RemoveGroup = true
-					acts.RemoveGroupID = s.ID
-				}
-			}
-		case s.Zone == graph.ZoneGentle || s.Zone == graph.ZonePlugin || s.Zone == graph.ZoneProvider:
-			if len(s.Folders) > 1 {
-				if _, err := m.remove.RemoveGroupWithOptions(s.ID, remove.Options{AllowProvider: true}); err == nil {
-					acts.RemoveGroup = true
-					acts.RemoveGroupID = s.ID
-				}
-			} else if s.Origin == domain.OriginGitClone {
-				if _, err := m.remove.RemoveWithOptions(s.ID, remove.Options{AllowProvider: true}); err == nil {
-					acts.Remove = true
-					acts.RemoveKey = s.ID
-				}
-			} else if rel, ok := a.d.Paths.HomeRel(entry); ok {
-				target := domain.DirID(rel)
-				if _, err := m.remove.RemoveWithOptions(target, remove.Options{AllowProvider: true}); err == nil {
-					acts.Remove = true
-					acts.RemoveKey = target
-				}
-			}
-		}
+		acts := m.actionsForSkill(g, s, entry, off, offKeys, folders, removal)
 		acts.Manual = isManualSkill(s, folders)
 		acts.Provider = a.providerOf(s, entry)
 		fixes, err := m.linkFixes(g, found, entry)
@@ -474,21 +402,116 @@ func (m *manager) skillActions(g graph.Graph, found []doctor.Finding) (map[strin
 			// Grouped folders outside the store have no canonical ID; inventory.Scan
 			// may pick any copy's dir: ID, so expose the same actions under each.
 			for _, p := range s.Folders {
-				if rel, ok := a.d.Paths.HomeRel(folders[p].Entry); ok {
-					out[domain.DirID(rel)] = acts
+				if id := removal.dirID(folders[p].Entry); id != "" {
+					out[id] = acts
 				}
 			}
 		}
 	}
-	for _, b := range g.Boundary {
-		if b.Zone != graph.ZoneGentle && b.Zone != graph.ZonePlugin && b.Zone != graph.ZoneProvider {
+	a.addBoundaryActions(out, g.Boundary, removal)
+	return out, nil
+}
+
+type skillRemovalActions struct {
+	remover *remove.Remover
+	dirID   func(string) string
+}
+
+func (r skillRemovalActions) single(acts *SkillActions, target string, allowProvider bool) {
+	if target == "" {
+		return
+	}
+	if _, err := r.remover.RemoveWithOptions(target, remove.Options{AllowProvider: allowProvider}); err == nil {
+		acts.Remove, acts.RemoveKey = true, target
+	}
+}
+
+func (r skillRemovalActions) group(acts *SkillActions, id string, allowProvider bool) {
+	if _, err := r.remover.RemoveGroupWithOptions(id, remove.Options{AllowProvider: allowProvider}); err == nil {
+		acts.RemoveGroup, acts.RemoveGroupID = true, id
+	}
+}
+
+func (a *App) directoryRemovalID(entry string) string {
+	if rel, ok := a.d.Paths.HomeRel(entry); ok {
+		return domain.DirID(rel)
+	}
+	return ""
+}
+
+func isRemovableProviderZone(zone graph.Zone) bool {
+	return zone == graph.ZoneGentle || zone == graph.ZonePlugin || zone == graph.ZoneProvider
+}
+
+func (m *manager) actionsForSkill(g graph.Graph, s graph.Skill, entry, off string, offKeys []string, folders map[string]graph.Folder, removal skillRemovalActions) SkillActions {
+	var acts SkillActions
+	provider := isRemovableProviderZone(s.Zone)
+	grouped := len(s.Folders) > 1
+	dir, base := filepath.Dir(entry), filepath.Base(entry)
+	switch {
+	case s.Canonical == "":
+		if s.Zone != graph.ZoneNone && s.Zone != graph.ZoneProfile && !provider {
+			break
+		}
+		if grouped {
+			removal.group(&acts, s.ID, provider)
+		} else if len(s.Folders) == 1 {
+			removal.single(&acts, removal.dirID(folders[s.Folders[0]].Entry), provider)
+		}
+	case dir == g.Store:
+		acts = m.storeActions(g, base, entry, removal)
+		if grouped {
+			removal.group(&acts, s.ID, provider)
+		} else if provider && !acts.Remove {
+			removal.single(&acts, storeProviderTarget(s, base, removal.dirID(entry)), true)
+		}
+	case dir == off:
+		if slices.Contains(offKeys, base) {
+			acts.Off, acts.OffKey, acts.OffKeys = true, base, slices.Clone(offKeys)
+		}
+		removal.single(&acts, directoryOrCloneTarget(s, provider, removal.dirID(entry)), provider)
+		if grouped {
+			removal.group(&acts, s.ID, provider)
+		}
+	case provider:
+		if grouped {
+			removal.group(&acts, s.ID, true)
+		} else {
+			removal.single(&acts, directoryOrCloneTarget(s, true, removal.dirID(entry)), true)
+		}
+	}
+	return acts
+}
+
+func storeProviderTarget(s graph.Skill, base, dirID string) string {
+	switch {
+	case s.Origin == domain.OriginGitClone:
+		return s.ID
+	case s.LockKey != "":
+		return domain.LockID(s.LockKey)
+	case dirID != "":
+		return dirID
+	default:
+		return base
+	}
+}
+
+func directoryOrCloneTarget(s graph.Skill, provider bool, dirID string) string {
+	if provider && s.Origin == domain.OriginGitClone {
+		return s.ID
+	}
+	return dirID
+}
+
+func (a *App) addBoundaryActions(out map[string]SkillActions, boundary []graph.Boundary, removal skillRemovalActions) {
+	for _, b := range boundary {
+		if !isRemovableProviderZone(b.Zone) {
 			continue
 		}
-		rel, ok := a.d.Paths.HomeRel(b.Path)
-		if !ok {
+		id := removal.dirID(b.Path)
+		if id == "" {
 			continue
 		}
-		id := domain.DirID(rel)
 		acts := out[id]
 		if acts.Provider != "" && acts.Remove {
 			continue
@@ -497,14 +520,10 @@ func (m *manager) skillActions(g graph.Graph, found []doctor.Finding) (map[strin
 			acts.Provider = a.providerForZone(b.Zone, b.Path)
 		}
 		if !acts.Remove {
-			if _, err := m.remove.RemoveWithOptions(id, remove.Options{AllowProvider: true}); err == nil {
-				acts.Remove = true
-				acts.RemoveKey = id
-			}
+			removal.single(&acts, id, true)
 		}
 		out[id] = acts
 	}
-	return out, nil
 }
 
 // isManualSkill reports whether s is a confirmed independent manual
@@ -563,19 +582,13 @@ func (a *App) providerForZone(zone graph.Zone, entry string) string {
 }
 
 // storeActions asks each planner about the store skill key on g.
-func (m *manager) storeActions(g graph.Graph, key, entry string) SkillActions {
+func (m *manager) storeActions(g graph.Graph, key, entry string, removal skillRemovalActions) SkillActions {
 	acts := SkillActions{Key: key}
 	_, err := m.toggle.Disable(g, key)
 	acts.Disable = err == nil
-	if _, err := m.remove.Remove(key); err == nil {
-		acts.Remove = true
-		acts.RemoveKey = key
-	} else if rel, ok := m.a.d.Paths.HomeRel(entry); ok {
-		target := domain.DirID(rel)
-		if _, err := m.remove.Remove(target); err == nil {
-			acts.Remove = true
-			acts.RemoveKey = target
-		}
+	removal.single(&acts, key, false)
+	if !acts.Remove {
+		removal.single(&acts, removal.dirID(entry), false)
 	}
 	for _, h := range g.Harnesses {
 		if _, err := m.toggle.Unlink(g, key, h); err == nil {
@@ -628,10 +641,8 @@ func (m *manager) linkFixes(g graph.Graph, found []doctor.Finding, entry string)
 	return out, nil
 }
 
-// AgentName returns a readable name for the harness id: its words with an
-// upper case first letter, and "cli" as CLI ("gemini-cli" is "Gemini CLI").
-// The agents table keeps each display name, but the data package does not
-// export it yet; until it does, the name is derived from the id.
+// AgentName returns the embedded display name for a harness. Unknown ids use
+// title-cased words, with "cli" rendered as "CLI".
 func (a *App) AgentName(id string) string {
 	if name := agentNames()[id]; name != "" {
 		return name
@@ -680,6 +691,10 @@ func (a *App) Operation(ctx context.Context, snapshot string) (OperationView, er
 	if err != nil {
 		return OperationView{}, err
 	}
+	return m.operation(snapshot)
+}
+
+func (m *manager) operation(snapshot string) (OperationView, error) {
 	snap, err := m.engine.ReadSnapshot(snapshot)
 	if err != nil {
 		return OperationView{}, err
@@ -702,9 +717,25 @@ func (a *App) Operation(ctx context.Context, snapshot string) (OperationView, er
 		v.ProjectDir = plan.Project.ProjectDir
 	}
 	if len(v.Keys) == 0 {
-		v.Label = a.planPathLabel(plan)
+		v.Label = m.a.planPathLabel(plan)
 	}
 	return v, nil
+}
+
+func (m *manager) operations(hist []domain.HistoryEntry) map[string]OperationView {
+	out := map[string]OperationView{}
+	for _, h := range hist {
+		if !strings.HasPrefix(h.Target, "v2:") || h.SnapshotID == "" {
+			continue
+		}
+		if _, done := out[h.SnapshotID]; done {
+			continue
+		}
+		if op, err := m.operation(h.SnapshotID); err == nil {
+			out[h.SnapshotID] = op
+		}
+	}
+	return out
 }
 
 // planPathLabel describes the folder a key-less operation (such as removing an
@@ -885,5 +916,188 @@ func (a *App) Ignored(ctx context.Context) ([]IgnoredSkill, error) {
 			out = append(out, IgnoredSkill{Skill: s, Entries: entries})
 		}
 	}
+	return out, nil
+}
+
+// DashboardSnapshot holds the read-only state needed by the TUI dashboard,
+// gathered in a single inventory scan and graph observation.
+//
+// It is exclusively for read-only visualization; write and planning operations
+// must always perform a fresh observation and never authorize writes from a
+// cached snapshot.
+type DashboardSnapshot struct {
+	ManagedPending   bool
+	HasOp            bool
+	Op               domain.Operation
+	Skills           []domain.Skill
+	Ignored          []IgnoredSkill
+	Parked           []ParkedSkill
+	ProjectSkills    []ProjectSkillView
+	Visibility       map[string][]string
+	Sightings        map[string][]Sighting
+	DetectedAgents   AgentPresence
+	Candidates       []domain.UpdateCandidate
+	LastCheck        time.Time
+	Unchecked        []UncheckedSkill
+	History          []domain.HistoryEntry
+	Operations       map[string]OperationView
+	Settings         domain.Settings
+	BackgroundStatus ports.BackgroundStatus
+}
+
+// LoadDashboard gathers all read-only data for the TUI dashboard using at most
+// one inventory.Scan and one graph.Build, and reusing the loaded state, lock,
+// and settings across derived views.
+func (a *App) LoadDashboard(ctx context.Context) (DashboardSnapshot, error) {
+	pending, err := a.ManagedPending()
+	if err != nil {
+		return DashboardSnapshot{}, err
+	}
+	if pending {
+		return DashboardSnapshot{ManagedPending: true}, nil
+	}
+	op, hasOp, err := a.Interrupted()
+	if err != nil {
+		return DashboardSnapshot{}, err
+	}
+	if hasOp {
+		return DashboardSnapshot{HasOp: true, Op: op}, nil
+	}
+
+	settings, err := a.d.Settings.Load()
+	if err != nil {
+		return DashboardSnapshot{}, fmt.Errorf("load settings: %w", err)
+	}
+	allSkills, err := inventory.Scan(ctx, inventory.Deps{
+		Paths: a.d.Paths, Agents: a.d.Agents, Dirs: a.d.Dirs, Files: a.d.Files,
+		Lock: a.d.Lock, Git: a.d.Git, HashDir: a.d.HashDir,
+	}, nil)
+	if err != nil {
+		return DashboardSnapshot{}, fmt.Errorf("scan the skills: %w", err)
+	}
+	st, err := a.d.State.Load()
+	if err != nil {
+		return DashboardSnapshot{}, fmt.Errorf("load state: %w", err)
+	}
+	lock, err := a.d.Lock.Read()
+	if err != nil {
+		return DashboardSnapshot{}, fmt.Errorf("read the skills lock: %w", err)
+	}
+	hist, err := a.History()
+	if err != nil {
+		return DashboardSnapshot{}, err
+	}
+	bg, err := a.BackgroundStatus(ctx)
+	if err != nil {
+		return DashboardSnapshot{}, err
+	}
+	projSkills, err := a.ProjectSkills()
+	if err != nil {
+		return DashboardSnapshot{}, err
+	}
+
+	cands := []domain.UpdateCandidate{}
+	for _, c := range st.Candidates {
+		if c.State == domain.CandidatePending || c.State == domain.CandidateBlocked {
+			cands = append(cands, c)
+		}
+	}
+
+	ignoredSet := make(map[string]bool, len(settings.Ignore))
+	for _, name := range settings.Ignore {
+		ignoredSet[name] = true
+	}
+	skills := make([]domain.Skill, 0, len(allSkills))
+	var ignored []IgnoredSkill
+	for _, s := range allSkills {
+		if ignoredSet[s.ID] || ignoredSet[s.Name] || slices.ContainsFunc(s.Aliases, func(al string) bool { return ignoredSet[al] }) {
+			var entries []string
+			for _, e := range settings.Ignore {
+				if e == s.ID || e == s.Name || slices.Contains(s.Aliases, e) {
+					entries = append(entries, e)
+				}
+			}
+			if len(entries) > 0 {
+				ignored = append(ignored, IgnoredSkill{Skill: s, Entries: entries})
+			}
+			continue
+		}
+		skills = append(skills, s)
+	}
+
+	for i := range skills {
+		s := &skills[i]
+		tgt := a.cloneTarget(*s)
+		if s.State == domain.StateUnchecked {
+			applyResult(s, st.Results[tgt], slices.ContainsFunc(cands, func(c domain.UpdateCandidate) bool {
+				return c.State == domain.CandidatePending && targets(c, s.ID)
+			}))
+		}
+		if slices.ContainsFunc(cands, func(c domain.UpdateCandidate) bool { return blockedByLocalChanges(c) && targets(c, s.ID) }) &&
+			!slices.Contains(s.Issues, domain.IssueLocallyModified) {
+			s.Issues = append([]domain.Issue{domain.IssueLocallyModified}, s.Issues...)
+		}
+		if hasOp && (op.Target == s.ID || op.Target == tgt) && !slices.Contains(s.Issues, domain.IssueInterruptedUpdate) {
+			s.Issues = append(s.Issues, domain.IssueInterruptedUpdate)
+		}
+	}
+
+	snap := DashboardSnapshot{
+		Skills:           skills,
+		Ignored:          ignored,
+		ProjectSkills:    projSkills,
+		Candidates:       cands,
+		LastCheck:        st.Checks.LastSuccess,
+		Unchecked:        a.uncheckedFrom(skills, lock, st),
+		History:          hist,
+		Settings:         settings,
+		BackgroundStatus: bg,
+		Operations:       map[string]OperationView{},
+	}
+
+	var harnesses []data.Harness
+	if m, v2Err := a.v2(ctx); v2Err == nil {
+		harnesses = m.harnesses
+		if g, err := m.observeInventory(allSkills); err == nil {
+			sightings := sightingsFromGraph(g)
+			snap.Sightings = sightings
+			snap.Visibility = visibilityFromSightings(sightings)
+			snap.DetectedAgents = detectedAgentsFromGraph(g, m.harnesses)
+		}
+		snap.Operations = m.operations(hist)
+	}
+
+	parked, err := a.parkedFromState(st, harnesses)
+	if err != nil {
+		return DashboardSnapshot{}, err
+	}
+	snap.Parked = parked
+	return snap, nil
+}
+
+func (a *App) parkedFromState(st domain.PersistedState, harnesses []data.Harness) ([]ParkedSkill, error) {
+	if len(st.Parked) == 0 {
+		return nil, nil
+	}
+	if harnesses == nil {
+		var err error
+		harnesses, err = data.LoadHarnesses(a.d.Paths, a.d.Files)
+		if err != nil {
+			return nil, fmt.Errorf("load the harness table: %w", err)
+		}
+	}
+	m := &manager{a: a, harnesses: harnesses}
+	out := make([]ParkedSkill, 0, len(st.Parked))
+	for key, ps := range st.Parked {
+		var seen []string
+		for _, l := range ps.Links {
+			seen = append(seen, m.readersOf(filepath.Dir(l.Path))...)
+		}
+		slices.Sort(seen)
+		out = append(out, ParkedSkill{
+			Key: key, Harnesses: slices.Compact(seen), Since: ps.At, LockEntry: ps.Entry != nil,
+		})
+	}
+	slices.SortFunc(out, func(x, y ParkedSkill) int { return cmp.Compare(x.Key, y.Key) })
 	return out, nil
 }
