@@ -31,6 +31,8 @@ const (
 	TUIKeySettingsChangeSpace = "enter/espacio cambiar"
 	// TUICancelled is shown when an in-flight operation is cancelled with esc.
 	TUICancelled = "Operación cancelada."
+	// TUIWaitToQuit is shown when exiting would interrupt a write.
+	TUIWaitToQuit = "Hay una operación en curso; espera a que termine para salir."
 	// TUITitleHistory and TUITitleSettings name the shortcut open in the
 	// header, after the tabs.
 	TUITitleHistory  = "Historial"

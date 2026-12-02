@@ -143,6 +143,9 @@ func (r Runner) Run(ctx context.Context, c ports.Command) (ports.Result, error) 
 	}
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
+	if c.NoTerminal {
+		detachTerminal(cmd)
+	}
 
 	err := cmd.Run()
 	res := ports.Result{Stdout: stdout.buf.Bytes(), Stderr: stderr.buf.Bytes()}

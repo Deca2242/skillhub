@@ -36,9 +36,11 @@
 //
 // What this guarantees is that nothing upstream brings runs: no hook, no
 // file system monitor, no filter. The user's own git configuration still
-// applies, as it does to git pull: a fetch runs remote.origin.uploadpack,
-// core.sshCommand, the credential helpers and whatever include.path pulls
-// in.
+// applies to settings such as remote.origin.uploadpack, credential helpers
+// and include.path, and so does the user's SSH setup (core.sshCommand,
+// GIT_SSH, GIT_SSH_COMMAND). No command can stop to ask for a credential:
+// git runs without a controlling terminal, with terminal, askpass and Git
+// Credential Manager prompts disabled.
 package git
 
 import (
@@ -251,12 +253,29 @@ func (c *Client) git(ctx context.Context, root string, args ...string) (ports.Re
 		Name: "git",
 		Args: full,
 		Dir:  root,
-		Env:  []string{"GIT_CEILING_DIRECTORIES=" + filepath.Dir(root), "GIT_ATTR_NOSYSTEM=1"},
+		Env:  gitEnv(root),
+		// Without a terminal, ssh cannot ask for a password, a passphrase or
+		// a host key confirmation; it fails instead of hanging the caller.
+		NoTerminal: true,
 	})
 	if err != nil {
 		return ports.Result{}, fmt.Errorf("git %s in %s: %w", args[0], root, err)
 	}
 	return res, nil
+}
+
+func gitEnv(root string) []string {
+	return []string{
+		"GIT_CEILING_DIRECTORIES=" + filepath.Dir(root),
+		"GIT_ATTR_NOSYSTEM=1",
+		"GIT_TERMINAL_PROMPT=0",
+		"GCM_INTERACTIVE=never",
+		// An empty GIT_ASKPASS makes git skip core.askPass and SSH_ASKPASS too,
+		// so no graphical prompt opens before GIT_TERMINAL_PROMPT applies.
+		"GIT_ASKPASS=",
+		// ssh would still run SSH_ASKPASS without a terminal; never let it.
+		"SSH_ASKPASS_REQUIRE=never",
+	}
 }
 
 func exitError(root, what string, res ports.Result) error {

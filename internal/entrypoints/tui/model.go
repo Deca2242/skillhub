@@ -148,9 +148,11 @@ type Model struct {
 	// loadFailed reports that the initial data could not be read.
 	loadFailed bool
 	busy       bool
-	spinner    spinner.Model
-	status     string
-	statusKind statusKind
+	// Reads can clear busy independently of a write result.
+	writesInFlight int
+	spinner        spinner.Model
+	status         string
+	statusKind     statusKind
 
 	checkCancel   context.CancelFunc
 	resolveCancel context.CancelFunc
@@ -373,6 +375,25 @@ func (m *Model) cancelCatalog() {
 	}
 }
 
+func (m *Model) beginWrite() {
+	m.writesInFlight++
+	m.busy = true
+}
+
+func (m *Model) finishWrite() {
+	m.writesInFlight = max(0, m.writesInFlight-1)
+	m.busy = false
+}
+
+func (m *Model) requestQuit() (tea.Model, tea.Cmd) {
+	if m.writesInFlight > 0 {
+		m.setStatus(statusWarn, text.TUIWaitToQuit)
+		return m, nil
+	}
+	m.cancelAllInFlight()
+	return m, tea.Quit
+}
+
 func (m *Model) cancelAllInFlight() {
 	if m.checkCancel != nil {
 		m.cancelCheck()
@@ -547,7 +568,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleApplyFinished(msg)
 
 	case applyAllFinishedMsg:
-		m.busy = false
+		m.finishWrite()
 		if m.mode == modeConfirmApplyAll {
 			m.mode = modeNormal
 		}
@@ -556,7 +577,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.loadData()
 
 	case skipFinishedMsg:
-		m.busy = false
+		m.finishWrite()
 		if m.mode == modeDiff {
 			m.mode = modeNormal
 		}
@@ -571,7 +592,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleUndoFinished(msg)
 
 	case recoverFinishedMsg:
-		m.busy = false
+		m.finishWrite()
 		if msg.err != nil && !msg.rec.V2.Resolved {
 			m.setStatus(statusError, explainRecover(msg.rec, msg.err))
 			return m, nil
@@ -781,7 +802,7 @@ func (m *Model) showDiff() {
 }
 
 func (m *Model) handleApplyFinished(msg applyFinishedMsg) (tea.Model, tea.Cmd) {
-	m.busy = false
+	m.finishWrite()
 	isReplaced := errors.Is(msg.err, updates.ErrCandidateNotFound) ||
 		errors.Is(msg.err, updates.ErrNotPending) ||
 		errors.Is(msg.err, updates.ErrApprovalMismatch)
@@ -814,7 +835,7 @@ func (m *Model) handleApplyFinished(msg applyFinishedMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) handleUndoFinished(msg undoFinishedMsg) (tea.Model, tea.Cmd) {
-	m.busy = false
+	m.finishWrite()
 	if errors.Is(msg.err, updates.ErrUndoNeedsConfirmation) && !m.fresh(msg.id) {
 		// The user left Historial: the confirmation is not asked, so that
 		// a key typed for another screen never undoes anything.
@@ -843,17 +864,15 @@ func (m *Model) handleUndoFinished(msg undoFinishedMsg) (tea.Model, tea.Cmd) {
 
 func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if msg.String() == "ctrl+c" {
-		m.cancelAllInFlight()
-		return m, tea.Quit
+		return m.requestQuit()
 	}
 	k := keyOf(msg)
 	if m.mode == modeRecover {
 		if k == "q" {
-			m.cancelAllInFlight()
-			return m, tea.Quit
+			return m.requestQuit()
 		}
 		if (k == "r" || k == "enter") && !m.busy {
-			m.busy = true
+			m.beginWrite()
 			m.setStatus(statusInfo, msgRecovering)
 			return m, recoverCmd(m.app)
 		}
@@ -936,8 +955,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	switch k {
 	case "q":
-		m.cancelAllInFlight()
-		return m, tea.Quit
+		return m.requestQuit()
 	case "?":
 		m.mode = modeHelp
 		m.layoutHelp()
@@ -1056,7 +1074,7 @@ func (m *Model) handleDiffKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 		return m, nil
 	case "o":
 		if !m.busy && !m.diffLoading && m.diffReady && m.activeCandidate.State == domain.CandidatePending {
-			m.busy = true
+			m.beginWrite()
 			m.status = msgSkipping
 			return m, skipCmd(m.app, updates.Approval{
 				CandidateID: m.activeCandidate.ID,
@@ -1082,7 +1100,7 @@ func (m *Model) handleConfirmApplyKey(k string) (tea.Model, tea.Cmd) {
 		if m.activeCandidate.ID == "" || m.activeCandidate.State != domain.CandidatePending {
 			return m, nil
 		}
-		m.busy = true
+		m.beginWrite()
 		m.mode = modeNormal
 		m.status = msgApplying
 		return m, applyOneCmd(m.app, updates.Approval{
@@ -1106,7 +1124,7 @@ func (m *Model) handleConfirmApplyAllKey(k string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		aps := m.applyAllPlan.Approvals()
-		m.busy = true
+		m.beginWrite()
 		m.mode = modeNormal
 		m.status = msgApplyingAll
 		return m, applyAllCmd(m.app, aps)
@@ -1126,7 +1144,7 @@ func (m *Model) handleConfirmUndoKey(k string) (tea.Model, tea.Cmd) {
 		if m.busy {
 			return m, nil
 		}
-		m.busy = true
+		m.beginWrite()
 		m.mode = modeNormal
 		m.status = msgUndoing
 		return m, undoCmd(m.app, m.pendingUndoReq, m.ask())
@@ -1226,7 +1244,7 @@ func (m *Model) handleUpdatesKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cm
 		return m, nil
 	case "o":
 		if c, ok := m.selectedCandidate(); ok && c.State == domain.CandidatePending && !m.busy {
-			m.busy = true
+			m.beginWrite()
 			m.status = msgSkipping
 			return m, skipCmd(m.app, updates.Approval{CandidateID: c.ID, ToSHA: c.ToSHA})
 		}
@@ -1260,7 +1278,7 @@ func (m *Model) handleHistoryKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cm
 				return m, m.undoManaged(row)
 			}
 			if row.CanUndo {
-				m.busy = true
+				m.beginWrite()
 				m.status = msgUndoing
 				return m, undoCmd(m.app, updates.UndoRequest{
 					Target:     row.Target,

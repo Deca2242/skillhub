@@ -368,6 +368,10 @@ type Command struct {
 	// refused: the process and its children always see the inherited PATH.
 	Env   []string
 	Stdin []byte
+	// NoTerminal starts the process in a new session with no controlling
+	// terminal, so neither it nor its children (ssh, for instance) can open
+	// /dev/tty to prompt the user. Ignored where sessions do not exist.
+	NoTerminal bool
 }
 
 // Result is what a finished process produced.

@@ -347,7 +347,7 @@ func (m *Model) handlePlanKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 		if m.busy {
 			return m, nil
 		}
-		m.busy = true
+		m.beginWrite()
 		m.mode = modeNormal
 		m.status = text.TUIApplying
 		return m, applyPlanCmd(m.app, m.v2.plan, m.ask())
@@ -366,7 +366,7 @@ func (m *Model) handlePlanKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 }
 
 func (m *Model) handleApplied(msg appliedMsg) tea.Cmd {
-	m.busy = false
+	m.finishWrite()
 	res := msg.res
 	var cmds []tea.Cmd
 	switch {
