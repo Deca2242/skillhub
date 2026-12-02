@@ -14,7 +14,7 @@ import (
 )
 
 // curlShimScript records one call (arguments, environment and stdin) in its
-// own numbered directory and answers with what the test configured. It never
+// own numbered directory, marked done once complete, and answers with what the test configured. It never
 // reaches the network: it is a shell script that only reads and writes files
 // under the shim's directory. Argument: the quoted shim directory.
 const curlShimScript = `#!/bin/sh
@@ -26,6 +26,7 @@ c="$d/calls/$n"
 for a in "$@"; do printf '%%s\0' "$a"; done > "$c/args"
 env -0 > "$c/env" 2>/dev/null || env > "$c/env"
 cat > "$c/stdin"
+: > "$c/done"
 if [ -f "$d/delay" ]; then sleep "$(cat "$d/delay")" >/dev/null 2>&1 </dev/null; fi
 if [ -f "$d/stderr" ]; then cat "$d/stderr" >&2; fi
 if [ -f "$d/stdout" ]; then cat "$d/stdout"; fi
@@ -129,7 +130,12 @@ func (s *CurlShim) Calls() []CurlCall {
 	nums := make([]int, 0, len(entries))
 	for _, e := range entries {
 		n, err := strconv.Atoi(e.Name())
-		if err == nil {
+		if err != nil {
+			continue
+		}
+		// A call is counted once it has recorded everything: one still
+		// writing, or killed while writing (a cancel), has no done file.
+		if _, err := os.Stat(filepath.Join(s.dir, "calls", e.Name(), "done")); err == nil {
 			nums = append(nums, n)
 		}
 	}
