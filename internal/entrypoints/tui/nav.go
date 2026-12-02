@@ -120,7 +120,7 @@ func (m *Model) headerLine() string {
 	case ScreenSettings:
 		rendered = append(rendered, m.styles.tabActive.Render(text.TUITitleSettings))
 	}
-	return m.styles.header.Render(appTitle) + "  " + lipgloss.JoinHorizontal(lipgloss.Top, rendered...)
+	return m.styles.header.Render(text.TUIAppTitle) + "  " + lipgloss.JoinHorizontal(lipgloss.Top, rendered...)
 }
 
 func (m *Model) headerFitsCompactShortcuts() bool {
@@ -134,6 +134,52 @@ func (m *Model) headerFitsCompactShortcuts() bool {
 // renderHeader names the four tabs with their counters and, when the
 // terminal has room, the shortcuts; an open shortcut is named after them.
 func (m *Model) renderHeader() string {
+	line := m.renderHeaderLine()
+	if banner := m.unreadBanner(); banner != "" {
+		return line + "\n" + banner
+	}
+	return line
+}
+
+// hasUnread reports whether the last reading left something unread.
+func (m *Model) hasUnread() bool { return len(m.unreadData) > 0 || len(m.unreadActions) > 0 }
+
+// unreadBanner names what the last reading could not read, so the user sees
+// why no action is offered (docs/design-v3.md, rule R6). It is empty when
+// everything was read.
+func (m *Model) unreadBanner() string {
+	if !m.loaded {
+		return ""
+	}
+	var all []app.ReadWarning
+	for _, w := range append(slices.Clone(m.unreadData), m.unreadActions...) {
+		if !slices.ContainsFunc(all, func(x app.ReadWarning) bool { return x.Path == w.Path }) {
+			all = append(all, w)
+		}
+	}
+	if len(all) == 0 {
+		return ""
+	}
+	const shown = 3
+	var lines []string
+	for i, w := range all {
+		if i == shown {
+			lines = append(lines, text.TUIUnreadMore(len(all)-shown))
+			break
+		}
+		lines = append(lines, text.UnreadWarning(w))
+	}
+	lines = append(lines, text.UnreadNote)
+	var out []string
+	for _, l := range lines {
+		for _, wrapped := range fitLines(l, m.boxWidth()) {
+			out = append(out, m.styles.warnText.Render(wrapped))
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+func (m *Model) renderHeaderLine() string {
 	header := m.headerLine()
 	if more := header + "  " + m.styles.muted.Render(text.TUIHeaderShortcuts); lipgloss.Width(more) <= m.boxWidth() {
 		return more
@@ -153,7 +199,7 @@ func (m *Model) renderHeader() string {
 	case ScreenSettings:
 		active = text.TUITitleSettings
 	}
-	return ansi.Truncate(m.styles.header.Render(appTitle)+"  "+m.styles.tabActive.Render(active), m.boxWidth(), "…")
+	return ansi.Truncate(m.styles.header.Render(text.TUIAppTitle)+"  "+m.styles.tabActive.Render(active), m.boxWidth(), "…")
 }
 
 // tabLabel is a tab's label and its counter, -1 for none: Skills counts

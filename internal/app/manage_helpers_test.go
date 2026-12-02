@@ -47,6 +47,13 @@ type machine struct {
 
 func newMachine(t *testing.T) *machine {
 	t.Helper()
+	return newMachineDirs(t, nil)
+}
+
+// newMachineDirs is newMachine with the directory scanner wrapped by wrap,
+// when it is not nil (a test counts the scans through it).
+func newMachineDirs(t *testing.T, wrap func(ports.SkillDirScanner) ports.SkillDirScanner) *machine {
+	t.Helper()
 	h := testsupport.NewHome(t)
 	entries := graphtest.Machine(h)
 	p := h.Paths()
@@ -67,8 +74,12 @@ func newMachine(t *testing.T) *machine {
 	agents, err := data.LoadAgents(p, files)
 	must(t, err)
 	lock := skillslock.New(p, files)
+	var dirs ports.SkillDirScanner = fsadapter.NewScanner(p.Guard())
+	if wrap != nil {
+		dirs = wrap(dirs)
+	}
 	m.app, err = app.New(app.Deps{
-		Paths: p, Agents: agents, Files: files, Dirs: fsadapter.NewScanner(p.Guard()),
+		Paths: p, Agents: agents, Files: files, Dirs: dirs,
 		Lock: lock, ManagedLock: lock, Links: fsadapter.NewLinkOps(p.Guard()),
 		State: m.state, Settings: m.settings, GitHub: m.gh, Git: m.git,
 		Notifier: fakes.NewNotifier(), Background: fakes.NewBackgroundService(), Clock: m.clock,

@@ -1,30 +1,30 @@
 skillhub   1 Skills (1)  2 Actualizar  3 Instalar  4 Salud   h historial • c ajustes
 1 skills · 1 activas · 0 desactivadas · 0 con actualización · 0 con problemas
 Visibles: 0 · sin agente: 1 (1 activa sin agente)
-╭──────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│ Skills (1)                           ││ evil\r\x1b[2K\u202ename                                  │
-│ ── Globales (1) ──                   ││ Útil\r\x1b[2K\u202efalsa                                 │
-│ ● evil\r\x1b[2K\u202ena… sin revisar ││                                                          │
-│                                      ││ En skillhub: activa                                      │
-│                                      ││ Disponible en: ningún agente                             │
-│                                      ││ Origen: acme/skills                                      │
-│                                      ││ Actividad en skillhub: sin actividad registrada          │
-│                                      ││                                                          │
-│                                      ││ [x] Ignorar   [enter] Ver todo                           │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
-enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por agente • ? ayuda • q 
-salir                                                                                               
+╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
+│ Skills (1)                                ││ evil\r\x1b[2K\u202ename                             │
+│ ▾ Otra (1)                                ││ Para qué sirve: Útil\r\x1b[2K\u202efalsa            │
+│   ● evil\r\x1b[2K\u202ename  Útil\r\x1b[… ││ Tema: Otra                                          │
+│                                           ││                                                     │
+│                                           ││ En skillhub: activa                                 │
+│                                           ││ Disponible en: ningún agente                        │
+│                                           ││ Origen: acme/skills                                 │
+│                                           ││ Actividad en skillhub: sin actividad registrada     │
+│                                           ││                                                     │
+│                                           ││ [x] Ignorar   [enter] Ver todo                      │
+│                                           ││                                                     │
+│                                           ││ Descripción original: Útil\r\x1b[2K\u202efalsa      │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
+enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por agente • w ver como  
+lista • ? ayuda • q salir                                                                           

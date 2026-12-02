@@ -43,6 +43,13 @@ const (
 	// checked, run, verified and rolled back. It pins what a plan relies on
 	// without touching, such as the canonical folder a repair keeps.
 	StepRequire StepKind = "require"
+	// StepPublishTree publishes the verified staged copy Src at the project
+	// path Path, which must not exist (a project batch, project_batch.go).
+	StepPublishTree StepKind = "publishTree"
+	// StepProjectLockAdd adds Entries to the skills-lock.json of the project,
+	// all or none, and StepProjectLockRemove takes them out again.
+	StepProjectLockAdd    StepKind = "projectLockAdd"
+	StepProjectLockRemove StepKind = "projectLockRemove"
 )
 
 // ImageState is what one object looks like.
@@ -83,6 +90,10 @@ type Image struct {
 	// Raw is the exact bytes of a StateEntry entry.
 	Raw []byte `json:"raw,omitempty"`
 
+	// ProjectLock marks an Entry that belongs to the skills-lock.json of the
+	// project of a batch, not to the global lock.
+	ProjectLock bool `json:"project_lock,omitempty"`
+
 	// emptyLock marks an observed StateAbsent entry of a lock that holds no
 	// entry at all: half way between StateNoLock and StateAbsent. It is never
 	// serialized or compared by same.
@@ -92,6 +103,9 @@ type Image struct {
 // object identifies what an image describes.
 func (i Image) object() string {
 	if i.Entry != "" {
+		if i.ProjectLock {
+			return "pentry:" + i.Entry
+		}
 		return "entry:" + i.Entry
 	}
 	return "path:" + i.Path
@@ -99,7 +113,7 @@ func (i Image) object() string {
 
 // same reports whether two images describe the same state of an object.
 func (i Image) same(o Image) bool {
-	return i.Path == o.Path && i.Entry == o.Entry && i.State == o.State &&
+	return i.Path == o.Path && i.Entry == o.Entry && i.ProjectLock == o.ProjectLock && i.State == o.State &&
 		i.TreeSHA == o.TreeSHA && i.CloneSHA == o.CloneSHA && i.Target == o.Target && bytes.Equal(i.Raw, o.Raw)
 }
 
@@ -140,6 +154,8 @@ type Step struct {
 	Raw []byte `json:"raw,omitempty"`
 	// Entry is the parked entry lockUnpark puts back.
 	Entry *domain.ParkedEntry `json:"entry,omitempty"`
+	// Entries are the lock entries of projectLockAdd and projectLockRemove.
+	Entries []domain.RawEntry `json:"entries,omitempty"`
 
 	Pre  []Image `json:"pre"`
 	Post []Image `json:"post"`
@@ -160,6 +176,9 @@ type Meta struct {
 	// Project binds a project-scoped operation to its startup project
 	// directory and exact direct skill copy. Nil for global/legacy plans.
 	Project *ProjectScope `json:"project,omitempty"`
+	// Batch binds a plan that copies several skills into one project, with
+	// the project's own lock. Excludes Project. Nil for every other plan.
+	Batch *ProjectBatch `json:"project_batch,omitempty"`
 }
 
 // Plan is an operation as the user approves it. ID is the SHA-256 of the
@@ -260,6 +279,23 @@ func (s Step) shape() error {
 			return fmt.Errorf("%w: restore %q from %q", ErrInvalidStep, s.Path, s.Src)
 		}
 		want = []string{"path:" + s.Path}
+	case StepPublishTree:
+		if !validPath(s.Path) || !validPath(s.Src) || s.Src == s.Path {
+			return fmt.Errorf("%w: publish %q from %q", ErrInvalidStep, s.Path, s.Src)
+		}
+		want = []string{"path:" + s.Path}
+	case StepProjectLockAdd, StepProjectLockRemove:
+		if len(s.Entries) == 0 {
+			return fmt.Errorf("%w: %s needs entries", ErrInvalidStep, s.Kind)
+		}
+		seen := map[string]bool{}
+		for _, e := range s.Entries {
+			if !validText(e.Name) || seen[e.Name] {
+				return fmt.Errorf("%w: %s has an entry name %q that is empty, not UTF-8 or repeated", ErrInvalidStep, s.Kind, e.Name)
+			}
+			seen[e.Name] = true
+			want = append(want, "pentry:"+e.Name)
+		}
 	case StepLockPark, StepLockAdd, StepLockRemove, StepLockReplace:
 		if !validText(s.Name) {
 			return fmt.Errorf("%w: %s needs a UTF-8 entry name", ErrInvalidStep, s.Kind)

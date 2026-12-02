@@ -1,0 +1,30 @@
+skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h hist • c set
+Popular on skills.sh (4)
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Results
+│ ⚠ agent-browser                                                       12,345
+│ ● ui-taste                                                             4,389
+│ ● agent-browser                                                    installed
+│ ○ unsupported                                                    unsupported
+│
+│
+│
+│
+│
+│
+│
+│
+│
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ agent-browser
+│ possible duplicate (agent-browser, of owner/agent-browser)
+│ Source: acme/tools
+│ Installs: 12,345
+│ To install: acme/tools@agent-browser
+│ [/] Search   [t] Theme
+│ [o] Enter source   [u] Reload catalog
+│ [enter] Install
+╰──────────────────────────────────────────────────────────────────────────────╯
+/ search • t theme • o enter source • u reload catalog • enter install • esc
+cancel • ? help • q quit

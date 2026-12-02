@@ -52,6 +52,16 @@ func (k RowKind) Icon() string {
 // wideLayout is the width from which the panel goes beside the list.
 const wideLayout = 100
 
+// The columns of a themed row: the icon and its space, the gap between the
+// name and what the skill is for, and the least room that text is given.
+const (
+	iconColumns     = 2
+	columnGap       = 2
+	minPurposeWidth = 10
+	// maxNameColumn keeps one long name from taking the room of every purpose.
+	maxNameColumn = 24
+)
+
 // rowState picks a skill's icon and short state: problems first, then an
 // update, then a disabled skill, then an active one.
 func rowState(s domain.Skill) (RowKind, string) {
@@ -75,8 +85,8 @@ func rowState(s domain.Skill) (RowKind, string) {
 
 // selectedRow is the row under the cursor.
 func (m *Model) selectedRow() (SkillRow, bool) {
-	idx := m.skillsList.Cursor()
-	if idx < 0 || idx >= len(m.skillRows) {
+	idx, ok := m.cursorRow()
+	if !ok {
 		return SkillRow{}, false
 	}
 	return m.skillRows[idx], true
@@ -96,7 +106,7 @@ func (m *Model) skillsPrefix() string {
 	if m.mode == modeFilter {
 		prefix += m.filterInput.View() + "\n"
 	} else if q := m.filterInput.Value(); q != "" {
-		prefix += fmt.Sprintf("Búsqueda: %s\n", text.SafeLine(q))
+		prefix += fmt.Sprintf(text.TUISearchLine, text.SafeLine(q))
 	}
 	return prefix
 }
@@ -135,13 +145,13 @@ func (m *Model) buildSkillsDisplay() ([]listItem, int) {
 		return listItem{
 			icon:  r.Kind.Icon(),
 			style: m.styles.icons[r.Kind],
-			name:  text.SafeLine(r.RawName),
+			name:  m.rowName(r),
 			short: m.rowShort(r),
 		}
 	}
 	if len(globalRows) > 0 {
 		items = append(items, listItem{
-			name:   fmt.Sprintf("── Globales (%d) ──", len(globalRows)),
+			name:   fmt.Sprintf(text.TUIGroupGlobal, len(globalRows)),
 			header: true,
 		})
 		for _, r := range globalRows {
@@ -150,7 +160,7 @@ func (m *Model) buildSkillsDisplay() ([]listItem, int) {
 	}
 	if len(projectRows) > 0 {
 		items = append(items, listItem{
-			name:   fmt.Sprintf("── Proyecto actual (%d) ──", len(projectRows)),
+			name:   fmt.Sprintf(text.TUIGroupProject, len(projectRows)),
 			header: true,
 		})
 		for _, r := range projectRows {
@@ -161,10 +171,21 @@ func (m *Model) buildSkillsDisplay() ([]listItem, int) {
 }
 
 func (m *Model) refreshSkillsDisplay() {
+	if m.themed() {
+		m.displayItems, m.displayGlobalLen = m.buildThemeDisplay(), 0
+		return
+	}
 	m.displayItems, m.displayGlobalLen = m.buildSkillsDisplay()
 }
 
 func (m *Model) skillsDisplayItems() ([]listItem, int) {
+	if m.themed() {
+		items := m.displayItems
+		if len(m.themeEntries) > 0 && len(items) == 0 {
+			items = m.buildThemeDisplay()
+		}
+		return items, m.skillsList.Cursor()
+	}
 	items := m.displayItems
 	globalLen := m.displayGlobalLen
 	if len(m.skillRows) > 0 && len(items) == 0 {
@@ -203,9 +224,9 @@ func (m *Model) renderSkills() string {
 			return prefix + m.listTitle() + "\n" + text.TUISkillsNoneShown
 		}
 		if len(m.ignored) > 0 {
-			return prefix + msgAllSkillsIgnored
+			return prefix + text.TUIMsgAllSkillsIgnored
 		}
-		return prefix + msgNoSkills
+		return prefix + text.TUIMsgNoSkills
 	}
 	items, displayCursor := m.skillsDisplayItems()
 	list := func(width, height int) []string {
@@ -231,17 +252,31 @@ func (m *Model) split(prefix string, beside bool, list func(width, height int) [
 	room = max(8, room)
 	if beside {
 		lw := max(30, w*2/5)
+		if m.screen == ScreenSkills && m.themed() {
+			// Names and what each skill is for need more room than states do.
+			lw = max(30, w*9/20)
+		}
 		rw := w - lw
 		return prefix + lipgloss.JoinHorizontal(lipgloss.Top,
 			m.frame(lw, room, list(lw-4, room-2)),
 			m.frame(rw, room, panel(rw-4)))
 	}
 	p := panel(w - 4)
-	ph := min(len(p)+2, room/2)
+	ph := min(len(p)+2, m.panelRoom(room))
 	lh := room - ph
 	return prefix + lipgloss.JoinVertical(lipgloss.Left,
 		m.frame(w, lh, list(w-4, lh-2)),
 		m.frame(w, ph, p))
+}
+
+// panelRoom is the most rows the panel takes when it goes under the list: half
+// the room, and three fifths on the Skills screen, whose panel starts with the
+// skill's ficha before its state.
+func (m *Model) panelRoom(room int) int {
+	if m.screen == ScreenSkills {
+		return room * 3 / 5
+	}
+	return room / 2
 }
 
 // frame puts lines in a box of exactly width columns and height rows: the
@@ -265,6 +300,12 @@ type listItem struct {
 	name   string
 	short  string
 	header bool
+	// focusable lets the cursor rest on a header (a theme, to fold it).
+	focusable bool
+	// indent is how many columns the row is pushed right; column puts short in
+	// a column of its own after the names instead of at the right edge.
+	indent int
+	column bool
 }
 
 func (m *Model) splitListHeight(prefix string, beside bool, panel func(width int) []string) int {
@@ -275,7 +316,7 @@ func (m *Model) splitListHeight(prefix string, beside bool, panel func(width int
 		return max(1, room-2)
 	}
 	p := panel(w - 4)
-	ph := min(len(p)+2, room/2)
+	ph := min(len(p)+2, m.panelRoom(room))
 	lh := room - ph
 	return max(1, lh-2)
 }
@@ -300,11 +341,19 @@ func (m *Model) listLines(title string, items []listItem, cursor, top, width, he
 	rows := max(1, height-1)
 	top = clampListTop(top, cursor, len(items), rows)
 
-	shortW := 0
+	shortW, nameW, indentW := 0, 0, 0
 	for _, it := range items {
+		if it.column {
+			nameW = max(nameW, ansi.StringWidth(it.name))
+			indentW = max(indentW, it.indent)
+			continue
+		}
 		shortW = max(shortW, ansi.StringWidth(it.short))
 	}
 	shortW = min(shortW, max(6, width*2/5))
+	// A column of names is as wide as its longest name, but leaves room for
+	// what each skill is for: an icon, two columns of gap and ten of text.
+	nameW = min(nameW, maxNameColumn, max(8, width-indentW-iconColumns-columnGap-minPurposeWidth))
 
 	lines := []string{m.styles.title.Render(title)}
 	for i := top; i < len(items) && i < top+rows; i++ {
@@ -313,24 +362,33 @@ func (m *Model) listLines(title string, items []listItem, cursor, top, width, he
 		if it.icon != "" {
 			iconW = ansi.StringWidth(it.icon) + 1
 		}
-		rest := ansi.Truncate(it.name, max(4, width-iconW), "…")
-		if shortW > 0 && (!it.header || it.short != "") {
-			name := ansi.Truncate(it.name, max(4, width-iconW-shortW-1), "…")
+		room := max(4, width-it.indent)
+		rest := ansi.Truncate(it.name, max(4, room-iconW), "…")
+		switch {
+		case it.column && it.short != "":
+			name := ansi.Truncate(it.name, max(4, nameW), "…")
+			short := ansi.Truncate(it.short, max(0, room-iconW-nameW-columnGap), "…")
+			rest = name + strings.Repeat(" ", max(0, nameW-ansi.StringWidth(name))+columnGap) + short
+		case shortW > 0 && !it.column && (!it.header || it.short != ""):
+			name := ansi.Truncate(it.name, max(4, room-iconW-shortW-1), "…")
 			short := ansi.Truncate(it.short, shortW, "…")
-			pad := max(1, width-iconW-ansi.StringWidth(name)-ansi.StringWidth(short))
+			pad := max(1, room-iconW-ansi.StringWidth(name)-ansi.StringWidth(short))
 			rest = name + strings.Repeat(" ", pad) + short
 		}
+		pad := strings.Repeat(" ", it.indent)
 		switch {
+		case it.header && it.focusable && i == cursor:
+			lines = append(lines, m.styles.selected.Render(rest))
 		case it.header:
 			lines = append(lines, m.styles.title.Render(rest))
 		case i == cursor && it.icon != "":
-			lines = append(lines, m.styles.selected.Render(it.icon+" "+rest))
+			lines = append(lines, pad+m.styles.selected.Render(it.icon+" "+rest))
 		case i == cursor:
-			lines = append(lines, m.styles.selected.Render(rest))
+			lines = append(lines, pad+m.styles.selected.Render(rest))
 		case it.icon != "":
-			lines = append(lines, it.style.Render(it.icon)+" "+rest)
+			lines = append(lines, pad+it.style.Render(it.icon)+" "+rest)
 		default:
-			lines = append(lines, rest)
+			lines = append(lines, pad+rest)
 		}
 	}
 	return lines
@@ -338,6 +396,9 @@ func (m *Model) listLines(title string, items []listItem, cursor, top, width, he
 
 // panelLines are the selected skill's panel, wrapped to width.
 func (m *Model) panelLines(width int) []string {
+	if h, ok := m.selectedHeader(); ok {
+		return m.themePanelLines(h, width)
+	}
 	row, ok := m.selectedRow()
 	if !ok {
 		return nil
@@ -350,9 +411,13 @@ func (m *Model) panelLines(width int) []string {
 		}
 	}
 	var actions []string
+	// desc is the description the skill's author wrote: the panel ends with it.
+	var desc string
 	switch {
 	case row.Ignored:
 		s, _ := m.ignoredByID(row.ID)
+		desc = s.Description
+		lines = append(lines, m.insightLines(row, wrap)...)
 		lines = append(lines, wrap(text.TUIPanelIgnored)...)
 		lines = append(lines, "")
 		lines = append(lines, m.skillLines(s, text.TUIStateIgnored, wrap)...)
@@ -378,9 +443,18 @@ func (m *Model) panelLines(width int) []string {
 		}
 		lines = append(lines, m.activityLines(parkedSkill, wrap)...)
 		actions = []string{text.TUIActionEnable, text.TUIActionRemove}
+	case row.Missing != nil:
+		for _, l := range text.TUIMissingPanel(*row.Missing) {
+			lines = append(lines, wrap(l)...)
+		}
+		lines = append(lines, "")
+		lines = append(lines, wrap(text.TUIProjectLabel+text.SafeLine(row.Project.ProjectDir))...)
+		for _, a := range m.currentRowActions(row) {
+			actions = append(actions, a.label)
+		}
 	case row.Project != nil:
 		proj := *row.Project
-		lines = append(lines, wrap("Skill del proyecto actual ("+text.SafeLine(proj.Root)+")")...)
+		lines = append(lines, wrap(text.TUIProjectSkillOpen+text.SafeLine(proj.Root)+")")...)
 		if proj.Removable {
 			lines = append(lines, wrap(text.TUIGuideRecommended+m.actionLabel(text.TUIActionRemove))...)
 		} else {
@@ -389,17 +463,17 @@ func (m *Model) panelLines(width int) []string {
 			}
 		}
 		lines = append(lines, "")
-		lines = append(lines, wrap("Proyecto: "+text.SafeLine(proj.ProjectDir))...)
-		lines = append(lines, wrap("Carpeta: "+text.SafeLine(proj.Path))...)
+		lines = append(lines, wrap(text.TUIProjectLabel+text.SafeLine(proj.ProjectDir))...)
+		lines = append(lines, wrap(text.TUIFolderLabel+text.SafeLine(proj.Path))...)
 		if proj.TreeSHA != "" {
-			lines = append(lines, wrap("Árbol: "+ShortSHA(proj.TreeSHA))...)
+			lines = append(lines, wrap(text.TUITreeLabel+ShortSHA(proj.TreeSHA))...)
 		}
 		if len(proj.Links) > 0 {
 			safeLinks := make([]string, len(proj.Links))
 			for i, l := range proj.Links {
 				safeLinks[i] = text.SafeLine(l)
 			}
-			lines = append(lines, wrap("Enlaces en este proyecto: "+strings.Join(safeLinks, ", "))...)
+			lines = append(lines, wrap(text.TUIProjectLinksLabel+strings.Join(safeLinks, ", "))...)
 		}
 		for _, a := range m.currentRowActions(row) {
 			if !proj.Removable || a.key != "e" {
@@ -408,6 +482,8 @@ func (m *Model) panelLines(width int) []string {
 		}
 	default:
 		s, _ := m.skillByID(row.ID)
+		desc = s.Description
+		lines = append(lines, m.insightLines(row, wrap)...)
 		acts := m.actions[row.ID]
 		situation, rec := m.guide(row, s, acts)
 		if situation != "" {
@@ -445,19 +521,18 @@ func (m *Model) panelLines(width int) []string {
 		actions = slices.Insert(actions, max(0, len(actions)-1), text.TUIActionIgnore)
 	}
 	lines = append(lines, "")
-	return append(lines, m.actionLines(actions, width)...)
+	lines = append(lines, m.actionLines(actions, width)...)
+	if desc = strings.TrimSpace(desc); desc != "" {
+		lines = append(lines, "")
+		lines = append(lines, wrap(text.TUIPanelOriginalDescription(text.Safe(desc)))...)
+	}
+	return lines
 }
 
-// skillLines are what the panel tells of every skill: its description,
-// its management state in skillhub, the agents that see it and where it comes from.
+// skillLines are what the panel tells of every skill after its ficha: its
+// management state in skillhub, the agents that see it and where it comes from.
 func (m *Model) skillLines(s domain.Skill, mgmtState string, wrap func(string) []string) []string {
-	desc := text.Safe(s.Description)
-	if desc == "" {
-		desc = text.TUIPanelNoDescription
-	}
-	lines := wrap(desc)
-	lines = append(lines, "")
-	lines = append(lines, wrap(text.TUIPanelSkillhubState(mgmtState))...)
+	lines := wrap(text.TUIPanelSkillhubState(mgmtState))
 	lines = append(lines, wrap(text.TUIPanelAvailable(m.availableIn(s)))...)
 	lines = append(lines, m.whyVisibleLines(s.ID, wrap)...)
 	return append(lines, wrap(text.TUIPanelOrigin(origin(s)))...)
@@ -657,7 +732,11 @@ func (m *Model) skillsKeys() string {
 	} else {
 		keys = append(keys, text.TUIKeySkillDocument)
 	}
-	keys = append(keys, text.TUIKeyFind, text.TUIKeyStates, text.TUIKeyByAgent, text.TUIKeyHelp, text.TUIKeyQuit)
+	if _, ok := m.selectedHeader(); ok {
+		keys = append(keys, text.TUIKeyFoldTheme)
+	}
+	keys = append(keys, m.aiKeys()...)
+	keys = append(keys, text.TUIKeyFind, text.TUIKeyStates, text.TUIKeyByAgent, m.viewToggleKey(), text.TUIKeyHelp, text.TUIKeyQuit)
 	return strings.Join(keys, " • ")
 }
 
@@ -740,6 +819,16 @@ func (m *Model) rowActions(row SkillRow) []panelAction {
 			{"a", text.TUIActionEnable, text.TUIKeyEnable},
 			{"e", text.TUIActionRemove, text.TUIKeyRemove},
 		}
+	}
+	if row.Missing != nil {
+		var out []panelAction
+		if row.Missing.Restorable {
+			out = append(out, panelAction{"i", text.TUIActionInstallProject, text.TUIKeyInstallProject})
+		}
+		if row.Missing.FromGlobal {
+			out = append(out, panelAction{text.TUICopyKey, text.TUIActionCopyProject, text.TUIKeyCopyProject})
+		}
+		return out
 	}
 	if row.Project != nil {
 		var out []panelAction

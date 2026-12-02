@@ -8,15 +8,16 @@ import (
 	"github.com/Deca2242/skillhub/internal/app"
 )
 
-const (
+var (
 	catalogSearchLabel  = "buscar"
 	catalogOriginLabel  = "escribir origen"
 	catalogReloadLabel  = "recargar catálogo"
+	catalogThemeLabel   = "tema"
 	catalogInstallLabel = "instalar"
 
 	TUICatalogPrompt      = "Buscar en skills.sh: "
 	TUICatalogSearchKeys  = "enter buscar • esc cancelar"
-	catalogBrowseKeys     = "/ " + catalogSearchLabel + " • o " + catalogOriginLabel + " • u " + catalogReloadLabel
+	catalogBrowseKeys     = "/ " + catalogSearchLabel + " • t " + catalogThemeLabel + " • o " + catalogOriginLabel + " • u " + catalogReloadLabel
 	TUICatalogKeys        = catalogBrowseKeys + " • enter " + catalogInstallLabel
 	TUIHelpInstallCatalog = "3 Instalar: " + TUICatalogKeys + " • esc cancelar"
 
@@ -25,6 +26,7 @@ const (
 	TUICatalogFooterInstall = TUICatalogKeys + catalogFooterTail
 
 	TUICatalogActionSearch  = "[/] Buscar"
+	TUICatalogActionTheme   = "[t] Tema"
 	TUICatalogActionOrigin  = "[o] Escribir origen"
 	TUICatalogActionReload  = "[u] Recargar catálogo"
 	TUICatalogActionInstall = "[enter] Instalar"
@@ -41,9 +43,14 @@ const (
 // TUICatalogHeading describes the current results, not the draft search.
 func TUICatalogHeading(query string, count int) string {
 	if query == "" {
-		return fmt.Sprintf("Populares en skills.sh (%d)", count)
+		return fmt.Sprintf(tr("Populares en skills.sh (%d)", "Popular on skills.sh (%d)"), count)
 	}
-	return fmt.Sprintf("Búsqueda «%s» en skills.sh (%d)", SafeLine(query), count)
+	return fmt.Sprintf(tr("Búsqueda «%s» en skills.sh (%d)", "Search «%s» on skills.sh (%d)"), SafeLine(query), count)
+}
+
+// TUICatalogThemeHeading describes the Top of a theme.
+func TUICatalogThemeHeading(theme string, count int) string {
+	return fmt.Sprintf(tr("Top de %s en skills.sh (%d)", "Top %s on skills.sh (%d)"), ThemeLabel(theme), count)
 }
 
 // TUICatalogName uses the skill ID if the catalog did not give a name.
@@ -66,11 +73,11 @@ func TUICatalogDetails(e app.CatalogEntry) []string {
 		lines = append(lines, CatalogMark(e))
 	}
 	if e.Installable && strings.HasPrefix(e.InstallSource, "https://") {
-		lines = append(lines, fmt.Sprintf("sitio web %s (no es GitHub)", SafeLine(e.Source)))
+		lines = append(lines, fmt.Sprintf(tr("sitio web %s (no es GitHub)", "website %s (not GitHub)"), SafeLine(e.Source)))
 	}
-	lines = append(lines, "Origen: "+SafeLine(e.Source), "Instalaciones: "+Installs(e.Installs))
+	lines = append(lines, tr("Origen: ", "Source: ")+SafeLine(e.Source), tr("Instalaciones: ", "Installs: ")+Installs(e.Installs))
 	if e.Installable {
-		lines = append(lines, "Para instalar: "+SafeLine(e.InstallSource))
+		lines = append(lines, tr("Para instalar: ", "To install: ")+SafeLine(e.InstallSource))
 	}
 	return lines
 }
@@ -79,18 +86,18 @@ func TUICatalogDetails(e app.CatalogEntry) []string {
 func TUICatalogAlreadyInstalled(e app.CatalogEntry) string {
 	origin := ""
 	if e.InstalledSource != "" {
-		origin = " desde " + SafeLine(e.InstalledSource)
+		origin = tr(" desde ", " from ") + SafeLine(e.InstalledSource)
 	}
-	return "Ya está instalada" + origin + ". Ve a Skills (1) o Actualizar (2)."
+	return tr("Ya está instalada", "Already installed") + origin + tr(". Ve a Skills (1) o Actualizar (2).", ". Go to Skills (1) or Updates (2).")
 }
 
 // TUICatalogError explains a catalog failure without requiring a command.
 func TUICatalogError(err error) string {
 	if errors.Is(err, app.ErrCatalogCurlMissing) {
-		return "No se pudo consultar skills.sh en este equipo."
+		return tr("No se pudo consultar skills.sh en este equipo.", "Could not query skills.sh on this machine.")
 	}
 	if msg, ok := CatalogError(err); ok {
 		return msg
 	}
-	return "No se pudo consultar el catálogo: " + SafeLine(err.Error())
+	return tr("No se pudo consultar el catálogo: ", "Could not query the catalog: ") + SafeLine(err.Error())
 }

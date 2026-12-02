@@ -1,0 +1,30 @@
+skillhub   1 Skills (3)  2 Updates (2)  3 Install  4 Health   h history • c settings
+╭──────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
+│ Updates (3)                          ││ alpha                                                    │
+│ ● myclone                    blocked ││ From version 50fc624fda to b7990da8eb.                   │
+│ ● alpha                          low ││ Risk: ● low. Changes the instructions the agent reads.   │
+│ ▲ gamma                       medium ││ What changes: changes text only.                         │
+│                                      ││                                                          │
+│                                      ││ Files that change (1):                                   │
+│                                      ││   modified  SKILL.md                                     │
+│                                      ││                                                          │
+│                                      ││ [enter] See changes   [a] Apply this one                 │
+│                                      ││ [o] Skip this version   [t] Apply all                    │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+│                                      ││                                                          │
+╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+enter see changes • a apply this one • o skip this version • t apply all • r check now • ? help • q 
+quit                                                                                                

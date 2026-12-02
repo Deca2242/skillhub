@@ -6,6 +6,7 @@ import (
 
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/manage/install"
+	"github.com/Deca2242/skillhub/internal/manage/projectcopy"
 	"github.com/Deca2242/skillhub/internal/manage/remove"
 	"github.com/Deca2242/skillhub/internal/manage/repair"
 	"github.com/Deca2242/skillhub/internal/manage/toggle"
@@ -80,6 +81,16 @@ var (
 	ErrProjectLinked      = errors.New("project root or skill directory is a symlink")
 	ErrWrongProject       = errors.New("project operation belongs to another project")
 	ErrCrossDevice        = errors.New("source and destination are on different file systems")
+	ErrUnreadable         = errors.New("something the operation depends on could not be read")
+
+	// The refusals of bringing back a skill of the project lock
+	// (docs/design-v3.md 6.4).
+	ErrNotMissing            = errors.New("the project lock records no missing skill with that name")
+	ErrNotRestorable         = errors.New("the lock entry cannot be restored from GitHub")
+	ErrLockedMismatch        = errors.New("GitHub does not hold what the lock records")
+	ErrNeedsApproval         = errors.New("the plan has warnings that need the explicit approval of the user")
+	ErrNoGlobalCopy          = errors.New("no global skill has the provenance and the content the lock records")
+	ErrProjectLockUnreadable = errors.New("the project skills lock cannot be read")
 )
 
 // ErrCandidatesNotSuperseded is the warning of a remove that ran but could
@@ -95,6 +106,7 @@ var refusals = []struct {
 	kind   error
 	causes []error
 }{
+	{ErrUnreadable, []error{ports.ErrScanIncomplete}},
 	{ErrPlanChanged, []error{engine.ErrPlanChanged}},
 	{ErrInvalidKey, []error{toggle.ErrInvalidKey, remove.ErrInvalidKey}},
 	{ErrNotFound, []error{toggle.ErrNotFound, remove.ErrNotFound}},
@@ -153,7 +165,21 @@ var refusals = []struct {
 	{ErrProjectLinked, []error{remove.ErrProjectLinked}},
 	{ErrWrongProject, []error{engine.ErrWrongProject}},
 	{ErrCrossDevice, []error{ports.ErrCrossDevice}},
+	{ErrAlreadyInProject, []error{projectcopy.ErrAlreadyThere, ErrAlreadyInProject}},
+	{ErrCopyNotOffered, []error{ErrCopyNotOffered}},
+	{ErrNothingToCopy, []error{ErrNothingToCopy}},
+	{ErrProjectFolderUnusable, []error{projectcopy.ErrDestinationUnusable}},
+	{ErrCopyProvenance, []error{projectcopy.ErrUnsupportedProvenance}},
+	{ErrCopyDuplicate, []error{projectcopy.ErrDuplicate}},
+	{ErrCopySource, []error{projectcopy.ErrSourceRejected}},
+	{ErrCopyOrigin, []error{errCopyOrigin}},
+	{ErrNotRestorable, []error{install.ErrNotRestorable}},
+	{ErrLockedMismatch, []error{install.ErrLockedMismatch}},
+	{ErrProjectLockUnreadable, []error{projectcopy.ErrLockUnreadable}},
 }
+
+// errCopyOrigin is the cause of an origin that cannot be used: the kind itself.
+var errCopyOrigin = ErrCopyOrigin
 
 // InstallChoice identifies one skill inside an ambiguous install source.
 type InstallChoice struct {
@@ -211,8 +237,18 @@ func isRefusal(err error) bool {
 }
 
 func related(err error) []string {
+	if ie, ok := errors.AsType[*ports.IncompleteScanError](err); ok {
+		out := make([]string, 0, len(ie.Unreadable))
+		for _, u := range ie.Unreadable {
+			out = append(out, u.Path)
+		}
+		return out
+	}
 	if np, ok := errors.AsType[*toggle.NeighbourParkedError](err); ok {
 		return append([]string{}, np.Parked...)
+	}
+	if se, ok := errors.AsType[*projectcopy.SourceError](err); ok {
+		return []string{se.Skill}
 	}
 	if kr, ok := errors.AsType[*toggle.KeyReinstalledError](err); ok && kr.Folder != "" {
 		return []string{kr.Folder}

@@ -69,7 +69,7 @@ func TestCatalogNeedsTheCatalogPort(t *testing.T) {
 	if _, err := f.app.SearchCatalog(t.Context(), "react", 10, app.CatalogOptions{}); !errors.Is(err, app.ErrMissingDependency) {
 		t.Errorf("SearchCatalog without a catalog = %v, want ErrMissingDependency", err)
 	}
-	if _, err := f.app.PopularCatalog(t.Context(), app.CatalogOptions{}); !errors.Is(err, app.ErrMissingDependency) {
+	if _, err := f.app.PopularCatalog(t.Context(), "", app.CatalogOptions{}); !errors.Is(err, app.ErrMissingDependency) {
 		t.Errorf("PopularCatalog without a catalog = %v, want ErrMissingDependency", err)
 	}
 }
@@ -330,16 +330,16 @@ func TestPopularCatalogMergesTheTopicsInSeries(t *testing.T) {
 	f := newFixture(t)
 	catalog := fakes.NewCatalog()
 	catalog.SetDelay(2 * time.Millisecond)
-	catalog.Set("react", skill("acme/skills", "alpha", 10), skill("vercel/skills", "react-best", 500))
+	catalog.Set("design", skill("acme/skills", "alpha", 10), skill("vercel/skills", "react-best", 500))
 	catalog.Set("testing", skill("acme/skills", "alpha", 10), skill("acme/skills", "tdd", 300))
 	catalog.Set("agent", skill("other/repo", "agent-kit", 300))
 	catalog.Set("docs", ports.CatalogSkill{ID: "mintlify.com/mintlify", Source: "mintlify.com", SkillID: "mintlify", Name: "Mintlify", Installs: 40})
 
-	res, err := f.withCatalog(catalog).PopularCatalog(t.Context(), app.CatalogOptions{})
+	res, err := f.withCatalog(catalog).PopularCatalog(t.Context(), "", app.CatalogOptions{})
 	if err != nil {
 		t.Fatalf("PopularCatalog = %v", err)
 	}
-	topics := []string{"react", "testing", "python", "docs", "design", "git", "typescript", "security", "data", "agent"}
+	topics := app.PopularQueries("")
 	if q := catalog.Queries(); !slices.Equal(q, topics) {
 		t.Errorf("queries = %q, want %q", q, topics)
 	}
@@ -355,7 +355,7 @@ func TestPopularCatalogMergesTheTopicsInSeries(t *testing.T) {
 		t.Errorf("installable flags = %+v", res.Entries)
 	}
 	// The second time, every topic comes from the cache.
-	if _, err := f.withCatalog(catalog).PopularCatalog(t.Context(), app.CatalogOptions{}); err != nil {
+	if _, err := f.withCatalog(catalog).PopularCatalog(t.Context(), "", app.CatalogOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(catalog.Calls()); n != len(topics) {
@@ -366,12 +366,12 @@ func TestPopularCatalogMergesTheTopicsInSeries(t *testing.T) {
 func TestPopularCatalogStopsAtTheFirstFailure(t *testing.T) {
 	f := newFixture(t)
 	catalog := fakes.NewCatalog()
-	catalog.Fail("python", &skillssh.Error{Reason: skillssh.ReasonRateLimited, Status: 429})
-	_, err := f.withCatalog(catalog).PopularCatalog(t.Context(), app.CatalogOptions{})
+	catalog.Fail("architecture", &skillssh.Error{Reason: skillssh.ReasonRateLimited, Status: 429})
+	_, err := f.withCatalog(catalog).PopularCatalog(t.Context(), "", app.CatalogOptions{})
 	if !errors.Is(err, app.ErrCatalogRateLimited) {
 		t.Errorf("PopularCatalog = %v, want ErrCatalogRateLimited", err)
 	}
-	if q := catalog.Queries(); !slices.Equal(q, []string{"react", "testing", "python"}) {
+	if q := catalog.Queries(); !slices.Equal(q, []string{"design", "frontend", "architecture"}) {
 		t.Errorf("queries = %q; a rate limit must stop the series", q)
 	}
 }
@@ -381,12 +381,12 @@ func TestPopularCatalogUsesStaleTopicsWithAWarning(t *testing.T) {
 	catalog := fakes.NewCatalog()
 	catalog.Set("git", skill("acme/skills", "gitflow", 50))
 	a := f.withCatalog(catalog)
-	if _, err := a.PopularCatalog(t.Context(), app.CatalogOptions{}); err != nil {
+	if _, err := a.PopularCatalog(t.Context(), "", app.CatalogOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	f.clock.Advance(3 * time.Hour)
 	catalog.Fail("git", &skillssh.Error{Reason: skillssh.ReasonOffline})
-	res, err := a.PopularCatalog(t.Context(), app.CatalogOptions{})
+	res, err := a.PopularCatalog(t.Context(), "", app.CatalogOptions{})
 	if err != nil {
 		t.Fatalf("PopularCatalog = %v", err)
 	}

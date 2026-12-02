@@ -327,3 +327,21 @@ func TestFromOSReadsTheProcessEnvironment(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectLockFiles(t *testing.T) {
+	p := mustNew(t, paths.Env{Home: t.TempDir()})
+	project := t.TempDir()
+	if got, want := p.ProjectLockFile(project), filepath.Join(project, "skills-lock.json"); got != want {
+		t.Errorf("ProjectLockFile = %q, want %q", got, want)
+	}
+	if got, want := p.ProjectLockMutexFile(project), filepath.Join(project, "skills-lock.json.lock"); got != want {
+		t.Errorf("ProjectLockMutexFile = %q, want %q", got, want)
+	}
+}
+
+func TestAINoticeFileIsInTheStateDir(t *testing.T) {
+	p := mustNew(t, paths.Env{Home: t.TempDir()})
+	if got, want := p.AINoticeFile(), filepath.Join(p.StateDir(), "ai-notice.json"); got != want {
+		t.Errorf("AINoticeFile = %q, want %q", got, want)
+	}
+}

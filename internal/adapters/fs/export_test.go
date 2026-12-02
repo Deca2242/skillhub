@@ -76,3 +76,11 @@ func NewProjectOpsWithCopyHooksForTest(guard paths.Guard, hooks ProjectCopyHooks
 	}
 	return ops
 }
+
+// NewScannerWithLstat builds a Scanner whose per-entry Lstat goes through
+// lstat, to make an entry vanish between the listing and its inspection.
+func NewScannerWithLstat(guard paths.Guard, lstat func(string) (iofs.FileInfo, error)) *Scanner {
+	s := NewScanner(guard)
+	s.lstat = lstat
+	return s
+}

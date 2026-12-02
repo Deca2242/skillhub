@@ -24,7 +24,7 @@ func TestSkillsListShowsAnIconAndAShortStatePerRow(t *testing.T) {
 	mc := newMachine(t)
 	a := mc.newApp()
 	mc.approve(a, app.Request{Action: app.ActionDisable, Key: "agent-browser"})
-	m := openSized(t, a, 100, 40)
+	m := openListSized(t, a, 100, 40)
 	got := screen(m)
 	for _, want := range []*regexp.Regexp{
 		regexp.MustCompile(`● archify +sin revisar`),
@@ -43,7 +43,7 @@ func TestSkillsListShowsAnIconAndAShortStatePerRow(t *testing.T) {
 	if _, err := v1.Check(t.Context(), app.CheckOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if got := screen(openSized(t, v1, 100, 30)); !regexp.MustCompile(`↑ alpha +actualizar`).MatchString(got) {
+	if got := screen(openListSized(t, v1, 100, 30)); !regexp.MustCompile(`↑ alpha +actualizar`).MatchString(got) {
 		t.Errorf("a skill with an update lacks ↑:\n%s", got)
 	}
 }
@@ -108,7 +108,7 @@ func TestTheFooterShowsTheKeysOfTheRow(t *testing.T) {
 	mc := newMachine(t)
 	m := openSized(t, mc.newApp(), 200, 40)
 	selectSkill(t, m, "agent-browser")
-	want := "d desactivar • e eliminar • l elegir agentes • enter ver todo • x ignorar • / buscar • f filtrar • g ver por agente • ? ayuda • q salir"
+	want := "d desactivar • e eliminar • l elegir agentes • enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por agente • w ver como lista • ? ayuda • q salir"
 	lines := strings.Split(screen(m), "\n")
 	if got := strings.TrimSpace(lines[len(lines)-1]); got != want {
 		t.Errorf("footer = %q, want %q", got, want)
@@ -137,7 +137,7 @@ func TestThePanelGoesUnderTheListBelow100Columns(t *testing.T) {
 			if strings.Contains(l, "Skills (") {
 				listRow = i
 			}
-			if strings.Contains(l, "Disponible en:") {
+			if strings.Contains(l, "Para qué sirve:") {
 				panelRow = i
 			}
 		}

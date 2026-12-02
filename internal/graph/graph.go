@@ -53,9 +53,12 @@ type Deps struct {
 	Profiles  []data.DiagnosticProfile
 	// Inventory is the result of inventory.Scan, without an ignore list.
 	Inventory []domain.Skill
-	Dirs      DirLister
-	Files     FileReader
-	Links     LinkReader
+	// Unread are the paths inventory.ScanPartial could not read; the graph
+	// adds what it could not read itself.
+	Unread []ports.Unreadable
+	Dirs   DirLister
+	Files  FileReader
+	Links  LinkReader
 	// HashDir hashes a folder on disk; nil means treehash.Dir.
 	HashDir func(dir string) (treehash.Tree, error)
 }
@@ -228,6 +231,24 @@ type Graph struct {
 	Folders   []Folder
 	Links     []Link
 	Boundary  []Boundary
+	// Unread are the directories and entries that could not be read, sorted
+	// by path (docs/design-v3.md section 4). What is under them was not seen:
+	// nothing may be decided from its absence.
+	Unread []ports.Unreadable
+}
+
+// Unverified reports whether path is, or is inside, something that could not
+// be read: whether its absence was never checked.
+func (g Graph) Unverified(path string) bool { return inventory.Unverified(g.Unread, path) }
+
+// Complete is nil when everything was read, and otherwise an error matching
+// ports.ErrScanIncomplete that names what was not. Every planner that decides
+// from what is, or is not, on disk calls it first.
+func (g Graph) Complete() error {
+	if len(g.Unread) == 0 {
+		return nil
+	}
+	return &ports.IncompleteScanError{Dir: g.Home, Unreadable: g.Unread}
 }
 
 // maxWalk bounds every walk below a read root; only real directories are
@@ -271,6 +292,8 @@ type builder struct {
 	// invHashes caches tree hashes already computed by inventory.Scan (and any
 	// computed on demand during Build), keyed by cleaned path.
 	invHashes map[string]string
+	// unread are the paths that could not be read; the inventory's come first.
+	unread []ports.Unreadable
 	// frontmatters caches parsed SKILL.md frontmatter per cleaned directory path
 	// so zone() and observe()/cloneFolder() never read the same file twice.
 	frontmatters map[string]inventory.Frontmatter
@@ -299,6 +322,7 @@ func Build(d Deps) (Graph, error) {
 		boundary: map[string]Zone{}, zoneByPath: map[string]Zone{},
 		gitHints: map[string]bool{}, gitDirs: map[string]GitEvidence{},
 		invHashes: invHashes, frontmatters: map[string]inventory.Frontmatter{},
+		unread: slices.Clone(d.Unread),
 	}
 	var err error
 	if b.gentle, err = inventory.GentleManagesSkills(b.ro, d.Paths.GentleAIStateFile()); err != nil {
@@ -312,7 +336,7 @@ func Build(d Deps) (Graph, error) {
 			return Graph{}, err
 		}
 	}
-	g := Graph{Home: d.Paths.Home(), Store: b.store}
+	g := Graph{Home: d.Paths.Home(), Store: b.store, Unread: b.unreadSorted()}
 	if g.Harnesses, err = b.sight(); err != nil {
 		return Graph{}, err
 	}
@@ -388,15 +412,28 @@ func (b *builder) known(p string) bool {
 	return slices.ContainsFunc(b.roots, func(r string) bool { return within(p, r) })
 }
 
+// list scans dir. A directory checked not to exist has no entries; one that
+// could not be read, or whose entries could not, keeps the entries that were
+// read and is recorded in b.unread.
 func (b *builder) list(dir string) ([]ports.DirEntry, error) {
 	entries, err := b.d.Dirs.Scan(dir)
 	if errors.Is(err, iofs.ErrNotExist) {
 		return nil, nil
 	}
+	if ie, ok := errors.AsType[*ports.IncompleteScanError](err); ok {
+		b.unread = append(b.unread, ie.Unreadable...)
+		return entries, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("scan %s: %w", dir, err)
 	}
 	return entries, nil
+}
+
+func (b *builder) unreadSorted() []ports.Unreadable {
+	out := slices.Clone(b.unread)
+	slices.SortStableFunc(out, func(x, y ports.Unreadable) int { return cmp.Compare(x.Path, y.Path) })
+	return slices.CompactFunc(out, func(x, y ports.Unreadable) bool { return x.Path == y.Path })
 }
 
 // walk records every skill folder, link and boundary below dir, a level
@@ -424,12 +461,18 @@ func (b *builder) walk(root, dir string, level int) error {
 			}
 			zone, err := b.zone(e.ResolvedPath, "", filepath.Base(l.Final))
 			if err != nil {
+				if b.unreadSkip(err, e.Path) {
+					continue
+				}
 				return err
 			}
 			if zone != ZoneNone || inventory.Excluded(b.d.Paths, l.Final) {
 				continue
 			}
 			if err := b.observe(root, e, level, rawLink, l.Final); err != nil {
+				if b.unreadSkip(err, e.Path) {
+					continue
+				}
 				return err
 			}
 			l.Folder = e.ResolvedPath
@@ -439,6 +482,9 @@ func (b *builder) walk(root, dir string, level int) error {
 			}
 			zone, err := b.zone(e.Path, e.ResolvedPath, e.Name)
 			if err != nil {
+				if b.unreadSkip(err, e.Path) {
+					continue
+				}
 				return err
 			}
 			if zone != ZoneNone {
@@ -447,6 +493,9 @@ func (b *builder) walk(root, dir string, level int) error {
 			}
 			if e.HasSkillMD {
 				if err := b.observe(root, e, level, rawReal, e.Path); err != nil {
+					if b.unreadSkip(err, e.Path) {
+						continue
+					}
 					return err
 				}
 			} else if level < maxWalk {
@@ -491,6 +540,35 @@ func (b *builder) zone(dir, resolved, name string) (Zone, error) {
 	return z, nil
 }
 
+// errAlreadyUnread is the cause of a folder the graph does not read because
+// the inventory could not.
+var errAlreadyUnread = errors.New("the folder could not be read")
+
+// unreadErr is a skill folder the graph could not read. It never fails Build:
+// the folder is recorded in Graph.Unread and left out (docs/design-v3.md,
+// rule R6).
+type unreadErr struct {
+	path string
+	err  error
+}
+
+func (e *unreadErr) Error() string { return fmt.Sprintf("read %s: %v", e.path, e.err) }
+func (e *unreadErr) Unwrap() error { return e.err }
+
+// unreadSkip records err as an unread path, named path, and reports true when
+// it is an unreadErr; any other error is for the caller to return.
+func (b *builder) unreadSkip(err error, path string) bool {
+	ue, ok := errors.AsType[*unreadErr](err)
+	if !ok {
+		return false
+	}
+	if errors.Is(ue.err, errAlreadyUnread) {
+		return true
+	}
+	b.unread = append(b.unread, ports.Unreadable{Path: path, Err: ue.err})
+	return true
+}
+
 func (b *builder) treeSHA(resolved string, paths ...string) (string, error) {
 	cleanResolved := filepath.Clean(resolved)
 	if sha, ok := b.invHashes[cleanResolved]; ok {
@@ -505,9 +583,13 @@ func (b *builder) treeSHA(resolved string, paths ...string) (string, error) {
 			return sha, nil
 		}
 	}
+	if inventory.Unverified(b.unread, resolved) {
+		// The inventory already found this folder unreadable: do not hash it.
+		return "", &unreadErr{path: resolved, err: errAlreadyUnread}
+	}
 	tree, err := b.d.HashDir(resolved)
 	if err != nil {
-		return "", fmt.Errorf("hash %s: %w", resolved, err)
+		return "", &unreadErr{path: resolved, err: fmt.Errorf("hash %s: %w", resolved, err)}
 	}
 	b.invHashes[cleanResolved] = tree.SHA
 	return tree.SHA, nil
@@ -527,9 +609,12 @@ func (b *builder) readFrontmatter(dir string, aliases ...string) (inventory.Fron
 			return fm, nil
 		}
 	}
+	if inventory.Unverified(b.unread, dir) {
+		return inventory.Frontmatter{}, &unreadErr{path: dir, err: errAlreadyUnread}
+	}
 	fm, err := inventory.ReadFrontmatter(b.ro, dir)
 	if err != nil {
-		return inventory.Frontmatter{}, err
+		return inventory.Frontmatter{}, &unreadErr{path: dir, err: err}
 	}
 	b.frontmatters[cleanDir] = fm
 	for _, a := range aliases {
@@ -928,10 +1013,16 @@ func (b *builder) cloneFolder(path string) (string, Zone, error) {
 	if _, ok := b.folders[resolved]; !ok {
 		sha, err := b.treeSHA(resolved, path)
 		if err != nil {
+			if b.unreadSkip(err, path) {
+				return "", ZoneNone, nil
+			}
 			return "", ZoneNone, err
 		}
 		fm, err := b.readFrontmatter(resolved, path)
 		if err != nil {
+			if b.unreadSkip(err, path) {
+				return "", ZoneNone, nil
+			}
 			return "", ZoneNone, err
 		}
 		b.folders[resolved] = &Folder{
@@ -948,6 +1039,9 @@ func (b *builder) cloneFolder(path string) (string, Zone, error) {
 	for dir := filepath.Dir(path); within(dir, b.d.Paths.Home()) && dir != b.d.Paths.Home(); dir = filepath.Dir(dir) {
 		zone, err := b.zone(dir, "", filepath.Base(dir))
 		if err != nil {
+			if b.unreadSkip(err, dir) {
+				continue
+			}
 			return "", ZoneNone, err
 		}
 		if zone == ZonePlugin || zone == ZoneShared {

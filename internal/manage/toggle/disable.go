@@ -18,6 +18,9 @@ import (
 // The plan's effect records Parked[key] with the exact links and drops
 // Managed[key]. A link in a read-only profile is kept and listed.
 func (p *Planner) Disable(g graph.Graph, key string) (Proposal, error) {
+	if err := g.Complete(); err != nil {
+		return Proposal{}, err
+	}
 	if err := validKey(key); err != nil {
 		return Proposal{}, err
 	}

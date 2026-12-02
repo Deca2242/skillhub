@@ -146,7 +146,7 @@ func TestTheSummaryAndTheStateFilters(t *testing.T) {
 	mc := newMachine(t)
 	a := mc.newApp()
 	mc.approve(a, app.Request{Action: app.ActionDisable, Key: "agent-browser"})
-	m := openSized(t, a, 140, 60)
+	m := openListSized(t, a, 140, 60)
 	total := m.RowCountForTest()
 	got := screen(m)
 	var c text.SkillCounts
@@ -605,7 +605,7 @@ func TestGoldenUX3(t *testing.T) {
 		mc := newMachine(t)
 		a := mc.newApp()
 		mc.approve(a, app.Request{Action: app.ActionDisable, Key: "archify"})
-		m := openSized(t, a, width, 30)
+		m := openListSized(t, a, width, 30)
 		shot := func(name string) {
 			t.Run(fmt.Sprintf("%s%d", name, width), func(t *testing.T) {
 				teatest.RequireEqualOutput(t, stable(mc, screen(m)))

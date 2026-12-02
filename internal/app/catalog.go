@@ -11,13 +11,14 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Deca2242/skillhub/internal/insight"
 	"github.com/Deca2242/skillhub/internal/manage/install"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // The skills.sh catalog (S14): search, and a "popular" view built from fixed
-// topic searches, since the official ranking needs a Vercel token (L76).
+// searches by theme, since the official ranking needs a Vercel token (L76).
 // Searching only reads: installing a result is still skills install, with
 // its review and its plan.
 
@@ -36,9 +37,54 @@ const (
 	catalogKeep = 7 * 24 * time.Hour
 )
 
-// PopularTopics are the searches the popular view combines, asked one after
-// another to respect skills.sh's rate limit.
-var PopularTopics = []string{"react", "testing", "python", "docs", "design", "git", "typescript", "security", "data", "agent"}
+// themeSearchWords are the generic search words of each theme of
+// docs/design-v3.md 5.1 (R1: by theme, never by skill). The Top of a theme is
+// what these searches return; the theme "other" has none.
+var themeSearchWords = map[string][]string{
+	"design":       {"design", "frontend"},
+	"architecture": {"architecture"},
+	"code-quality": {"refactor", "code-review"},
+	"testing":      {"testing"},
+	"security":     {"security"},
+	"docs-writing": {"docs", "writing"},
+	"git-workflow": {"git"},
+	"devops":       {"docker", "devops"},
+	"data-ai":      {"sql", "llm"},
+	"media":        {"video", "image", "audio"},
+	"agent-tools":  {"agent", "mcp"},
+	"research":     {"research"},
+}
+
+// PopularThemes are the ids of the themes that have a Top, in the order of
+// the theme list.
+func PopularThemes() []string {
+	var out []string
+	for _, th := range insight.Themes() {
+		if len(themeSearchWords[th.ID]) > 0 {
+			out = append(out, th.ID)
+		}
+	}
+	return out
+}
+
+// PopularQueries are the searches the popular view of a theme combines, asked
+// one after another to respect skills.sh's rate limit. An empty theme is every
+// theme, in the order of the theme list, without repeats. A theme with no Top
+// ("other") or an unknown one has none.
+func PopularQueries(theme string) []string {
+	if theme != "" {
+		return slices.Clone(themeSearchWords[theme])
+	}
+	var out []string
+	for _, th := range insight.Themes() {
+		for _, w := range themeSearchWords[th.ID] {
+			if !slices.Contains(out, w) {
+				out = append(out, w)
+			}
+		}
+	}
+	return out
+}
 
 var (
 	// ErrCatalogQueryTooShort reports a search shorter than two characters,
@@ -57,6 +103,9 @@ var (
 	ErrCatalogBadResponse = errors.New("skills.sh sent an unexpected answer")
 	// ErrCatalogFailed reports any other failed search.
 	ErrCatalogFailed = errors.New("skills.sh search failed")
+	// ErrCatalogNoTop reports a theme that has no Top: "other", or one that
+	// is not in the theme list.
+	ErrCatalogNoTop = errors.New("the theme has no popular view")
 )
 
 // CatalogError is a failed catalog search. It matches its Kind, one of the
@@ -198,18 +247,24 @@ func (a *App) SearchCatalog(ctx context.Context, query string, limit int, opts C
 	return res, nil
 }
 
-// PopularCatalog searches every PopularTopics topic, one after another,
-// merges the results by id and sorts them by installs, most first. The
-// first topic that fails with no cached answer stops the series.
-func (a *App) PopularCatalog(ctx context.Context, opts CatalogOptions) (CatalogResult, error) {
+// PopularCatalog searches the words of a theme (every theme when theme is
+// empty), one after another, merges the results by id and sorts them by
+// installs, most first. The first search that fails with no cached answer
+// stops the series. A theme with no Top fails with ErrCatalogNoTop before any
+// search.
+func (a *App) PopularCatalog(ctx context.Context, theme string, opts CatalogOptions) (CatalogResult, error) {
 	if a.d.Catalog == nil {
 		return CatalogResult{}, fmt.Errorf("%w: Catalog", ErrMissingDependency)
+	}
+	queries := PopularQueries(theme)
+	if len(queries) == 0 {
+		return CatalogResult{}, &CatalogError{Kind: ErrCatalogNoTop}
 	}
 	var res CatalogResult
 	byID := map[string]ports.CatalogSkill{}
 	var order []string
-	for _, topic := range PopularTopics {
-		skills, err := a.catalogSearch(ctx, topic, popularPerTopic, opts, &res)
+	for _, query := range queries {
+		skills, err := a.catalogSearch(ctx, query, popularPerTopic, opts, &res)
 		if err != nil {
 			return CatalogResult{}, err
 		}

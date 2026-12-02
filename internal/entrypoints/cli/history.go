@@ -16,7 +16,7 @@ func (r *runner) historyCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   "history [--json]",
-		Short: historyShort,
+		Short: text.CLIHistoryShort,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := r.facade(cmd.ErrOrStderr(), true)
@@ -32,19 +32,19 @@ func (r *runner) historyCmd() *cobra.Command {
 				return writeJSON(out, entries)
 			}
 			if len(entries) == 0 {
-				fmt.Fprint(out, msgNoHistory)
+				fmt.Fprint(out, text.CLIMsgNoHistory)
 				return nil
 			}
 			tw := table(out)
-			fmt.Fprint(tw, hdrHistory)
+			fmt.Fprint(tw, text.CLIHdrHistory)
 			for _, e := range entries {
-				fmt.Fprintf(tw, fmtHistory, formatTime(e.At), text.HistoryAction(e.Action), text.SafeLine(e.Target),
+				fmt.Fprintf(tw, text.CLIFmtHistory, formatTime(e.At), text.HistoryAction(e.Action), text.SafeLine(e.Target),
 					shortSHA(e.FromSHA), shortSHA(e.ToSHA), orNone(text.SafeLine(e.SnapshotID)), orNone(text.SafeLine(e.Detail)))
 			}
 			return tw.Flush()
 		},
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, flagJSON)
+	c.Flags().BoolVar(&asJSON, "json", false, text.CLIFlagJSON)
 	return c
 }
 
@@ -54,9 +54,9 @@ func (r *runner) undoCmd() *cobra.Command {
 	var plan string
 	c := &cobra.Command{
 		Use:               "undo <skill> [--to <snapshot>] [--dry-run] [--yes --plan <id>]",
-		Short:             undoShort,
+		Short:             text.CLIUndoShort,
 		Long:              text.UndoLong,
-		Example:           undoExample,
+		Example:           text.CLIUndoExample,
 		Args:              exactArgs(1),
 		ValidArgsFunction: r.completeUndoTargets,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -64,7 +64,7 @@ func (r *runner) undoCmd() *cobra.Command {
 				return r.undoV2(cmd, approval{yes: yes, plan: plan, dryRun: dryRun}, args[0], to, cmd.Flags().Changed("to"))
 			}
 			if yes || plan != "" {
-				return fail(text.UndoFlagsV2Only)
+				return failText(text.UndoFlagsV2Only)
 			}
 			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
@@ -85,47 +85,47 @@ func (r *runner) undoCmd() *cobra.Command {
 					if err != nil {
 						return err
 					}
-					return fail(text.V2OperationPending)
+					return failText(text.V2OperationPending)
 				}
-				from := msgUndoLatest
+				from := text.CLIMsgUndoLatest
 				if to != "" {
-					from = fmt.Sprintf(fmtUndoSnapshot, text.SafeLine(to))
+					from = fmt.Sprintf(text.CLIFmtUndoSnapshot, text.SafeLine(to))
 				}
-				fmt.Fprintf(out, fmtUndoPlan, text.SafeLine(target), from)
-				fmt.Fprint(out, msgDryRun)
+				fmt.Fprintf(out, text.CLIFmtUndoPlan, text.SafeLine(target), from)
+				fmt.Fprint(out, text.CLIMsgDryRun)
 				return nil
 			}
 			req := updates.UndoRequest{Target: target, SnapshotID: to}
 			res, err := a.Undo(r.ctx, req)
 			if errors.Is(err, updates.ErrUndoNeedsConfirmation) {
 				// The current folder is already saved, with keep set.
-				fmt.Fprintf(out, fmtUndoChanged, text.SafeLine(target), text.SafeLine(res.SavedSnapshotID))
+				fmt.Fprintf(out, text.CLIFmtUndoChanged, text.SafeLine(target), text.SafeLine(res.SavedSnapshotID))
 				if !r.env.Interactive {
-					return fail(msgUndoNeedsTerminal)
+					return failText(text.CLIMsgUndoNeedsTerminal)
 				}
-				if !r.confirm(out, msgConfirmUndo) {
-					return fail(msgNotConfirmed)
+				if !r.confirm(out, text.CLIMsgConfirmUndo) {
+					return failText(text.CLIMsgNotConfirmed)
 				}
 				req.SnapshotID, req.Confirm = res.SnapshotID, true
 				res, err = a.Undo(r.ctx, req)
 			}
 			switch {
 			case errors.Is(err, updates.ErrNothingToUndo):
-				return fail(msgNothingToUndo, text.SafeLine(target))
+				return fail(text.CLIMsgNothingToUndo, text.SafeLine(target))
 			case errors.Is(err, updates.ErrSnapshotNotFound):
-				return fail(msgSnapshotNotFound, text.SafeLine(target))
+				return fail(text.CLIMsgSnapshotNotFound, text.SafeLine(target))
 			case err != nil:
 				return err
 			}
-			fmt.Fprintf(out, fmtUndone, text.SafeLine(target), text.SafeLine(res.SnapshotID))
+			fmt.Fprintf(out, text.CLIFmtUndone, text.SafeLine(target), text.SafeLine(res.SnapshotID))
 			if res.Detail != "" {
-				fmt.Fprintf(out, fmtDetail, text.SafeLine(res.Detail))
+				fmt.Fprintf(out, text.CLIFmtDetail, text.SafeLine(res.Detail))
 			}
 			return nil
 		},
 	}
-	c.Flags().StringVar(&to, "to", "", flagTo)
-	c.Flags().BoolVar(&dryRun, "dry-run", false, flagDryRun)
+	c.Flags().StringVar(&to, "to", "", text.CLIFlagTo)
+	c.Flags().BoolVar(&dryRun, "dry-run", false, text.CLIFlagDryRun)
 	c.Flags().BoolVar(&yes, "yes", false, text.FlagUndoYes)
 	c.Flags().StringVar(&plan, "plan", "", text.FlagUndoPlan)
 	_ = c.RegisterFlagCompletionFunc("to", r.completeUndoSnapshots)
@@ -136,8 +136,8 @@ func (r *runner) recoverCmd() *cobra.Command {
 	var dryRun bool
 	c := &cobra.Command{
 		Use:   "recover [--dry-run]",
-		Short: recoverShort,
-		Long:  recoverLong,
+		Short: text.CLIRecoverShort,
+		Long:  text.CLIRecoverLong,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := r.facade(cmd.ErrOrStderr(), false)
@@ -154,7 +154,7 @@ func (r *runner) recoverCmd() *cobra.Command {
 				}
 				if pending {
 					fmt.Fprint(out, text.ManagedPendingPlan)
-					fmt.Fprint(out, msgDryRun)
+					fmt.Fprint(out, text.CLIMsgDryRun)
 					return nil
 				}
 				op, ok, err := a.Interrupted()
@@ -164,14 +164,14 @@ func (r *runner) recoverCmd() *cobra.Command {
 				if !ok {
 					fmt.Fprint(out, text.RecoverNoOp)
 				} else {
-					fmt.Fprintf(out, fmtRecoverPlan, text.SafeLine(op.Target), text.SafeLine(op.RestoreSnapshotID), opKind(op.Kind), formatTime(op.StartedAt))
+					fmt.Fprintf(out, text.CLIFmtRecoverPlan, text.SafeLine(op.Target), text.SafeLine(op.RestoreSnapshotID), opKind(op.Kind), formatTime(op.StartedAt))
 				}
 				if orphan, err := a.OrphanStaging(); err != nil {
 					return err
 				} else if orphan {
-					fmt.Fprint(out, msgRecoverWouldClear)
+					fmt.Fprint(out, text.CLIMsgRecoverWouldClear)
 				}
-				fmt.Fprint(out, msgDryRun)
+				fmt.Fprint(out, text.CLIMsgDryRun)
 				return nil
 			}
 			rec, err := a.RecoverOperation(r.ctx)
@@ -194,6 +194,6 @@ func (r *runner) recoverCmd() *cobra.Command {
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&dryRun, "dry-run", false, flagDryRun)
+	c.Flags().BoolVar(&dryRun, "dry-run", false, text.CLIFlagDryRun)
 	return c
 }

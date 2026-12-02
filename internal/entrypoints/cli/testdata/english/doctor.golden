@@ -1,0 +1,216 @@
+$ skillhub doctor
+Findings: 48
+
+broken_link:.config/devin/skills/domain-driven-design
+  broken link
+  ~/.config/devin/skills/domain-driven-design
+  leads to ~/.agents/skills/domain-driven-design
+
+broken_link:.config/devin/skills/web-quality-audit
+  broken link
+  ~/.config/devin/skills/web-quality-audit
+  leads to ~/.agents/skills/web-quality-audit
+
+broken_link:.factory/skills/accessibility
+  broken link
+  ~/.factory/skills/accessibility
+  leads to ~/.agents/skills/accessibility
+
+broken_link:.factory/skills/domain-driven-design
+  broken link
+  ~/.factory/skills/domain-driven-design
+  leads to ~/.agents/skills/domain-driven-design
+
+broken_link:.junie/skills/accessibility
+  broken link
+  ~/.junie/skills/accessibility
+  leads to ~/.agents/skills/accessibility
+
+broken_link:.junie/skills/domain-driven-design
+  broken link
+  ~/.junie/skills/domain-driven-design
+  leads to ~/.agents/skills/domain-driven-design
+
+broken_link:.junie/skills/git-guardrails-claude-code
+  broken link
+  ~/.junie/skills/git-guardrails-claude-code
+  leads to ~/.agents/skills/git-guardrails-claude-code
+
+broken_link:.kilocode/skills/accessibility
+  broken link
+  ~/.kilocode/skills/accessibility
+  leads to ~/.agents/skills/accessibility
+
+broken_link:.kilocode/skills/domain-driven-design
+  broken link
+  ~/.kilocode/skills/domain-driven-design
+  leads to ~/.agents/skills/domain-driven-design
+
+broken_link:.kilocode/skills/git-guardrails-claude-code
+  broken link
+  ~/.kilocode/skills/git-guardrails-claude-code
+  leads to ~/.agents/skills/git-guardrails-claude-code
+
+broken_link:.kilocode/skills/web-quality-audit
+  broken link
+  ~/.kilocode/skills/web-quality-audit
+  leads to ~/.agents/skills/web-quality-audit
+
+broken_link:.kiro/skills/accessibility
+  broken link
+  ~/.kiro/skills/accessibility
+  leads to ~/.agents/skills/accessibility
+
+broken_link:.kiro/skills/domain-driven-design
+  broken link
+  ~/.kiro/skills/domain-driven-design
+  leads to ~/.agents/skills/domain-driven-design
+
+broken_link:.kiro/skills/git-guardrails-claude-code
+  broken link
+  ~/.kiro/skills/git-guardrails-claude-code
+  leads to ~/.agents/skills/git-guardrails-claude-code
+
+broken_link:.kiro/skills/web-quality-audit
+  broken link
+  ~/.kiro/skills/web-quality-audit
+  leads to ~/.agents/skills/web-quality-audit
+
+broken_link:.pi/agent/skills/accessibility
+  broken link
+  ~/.pi/agent/skills/accessibility
+  leads to ~/.agents/skills/accessibility
+
+broken_link:.pi/agent/skills/web-quality-audit
+  broken link
+  ~/.pi/agent/skills/web-quality-audit
+  leads to ~/.agents/skills/web-quality-audit
+
+broken_link:.qwen/skills/accessibility
+  broken link
+  ~/.qwen/skills/accessibility
+  leads to ~/.agents/skills/accessibility
+
+broken_link:.qwen/skills/web-quality-audit
+  broken link
+  ~/.qwen/skills/web-quality-audit
+  leads to ~/.agents/skills/web-quality-audit
+
+no_canonical:dir:.copilot/skills/requirements-elicitation
+  copies without a canonical one in the store · dir:.copilot/skills/requirements-elicitation
+  ~/.copilot/skills/requirements-elicitation
+  ~/.cursor/skills/requirements-elicitation
+  ~/.gemini/skills/requirements-elicitation
+  ~/.kilocode/skills/requirements-elicitation
+  ~/.kiro/skills/requirements-elicitation
+
+unmanaged_skill:dir:.claude/skills/humanizer
+  unmanaged skill · dir:.claude/skills/humanizer
+  ~/.claude/skills/humanizer
+
+unmanaged_skill:dir:.codex/skills/brainstorming
+  unmanaged skill · dir:.codex/skills/brainstorming
+  ~/.codex/skills/brainstorming
+
+lock_name_mismatch:lock:computer-use
+  lock key different from the name · lock:computer-use
+  ~/.agents/skills/orca-computer-use
+
+parked_but_visible:lock:accessibility
+  disabled in OFF/ but visible · lock:accessibility
+  ~/.agents/skills/OFF/accessibility
+  agent: codex, opencode, pi
+
+parked_but_visible:lock:domain-driven-design
+  disabled in OFF/ but visible · lock:domain-driven-design
+  ~/.agents/skills/OFF/domain-driven-design
+  agent: codex, opencode, pi
+
+parked_but_visible:lock:git-guardrails-claude-code
+  disabled in OFF/ but visible · lock:git-guardrails-claude-code
+  ~/.agents/skills/OFF/git-guardrails-claude-code
+  agent: codex, opencode, pi
+
+parked_but_visible:lock:web-quality-audit
+  disabled in OFF/ but visible · lock:web-quality-audit
+  ~/.agents/skills/OFF/web-quality-audit
+  agent: codex, opencode, pi
+
+homonyms:accessibility
+  homonyms
+
+homonyms:domain-driven-design
+  homonyms
+
+homonyms:find-skills
+  homonyms
+
+homonyms:git-guardrails-claude-code
+  homonyms
+
+homonyms:grill-with-docs
+  homonyms
+
+homonyms:orca-cli
+  homonyms
+
+homonyms:orca-computer-use
+  homonyms
+
+homonyms:orchestration
+  homonyms
+
+homonyms:web-quality-audit
+  homonyms
+
+managed_by_gentle_ai:.agents/skills/go-testing
+  managed by gentle-ai
+  ~/.agents/skills/go-testing
+
+managed_by_gentle_ai:.agents/skills/work-unit-commits
+  managed by gentle-ai
+  ~/.agents/skills/work-unit-commits
+
+managed_by_gentle_ai:.claude/skills/go-testing
+  managed by gentle-ai
+  ~/.claude/skills/go-testing
+
+managed_by_gentle_ai:.claude/skills/work-unit-commits
+  managed by gentle-ai
+  ~/.claude/skills/work-unit-commits
+
+managed_by_gentle_ai:.codex/skills/go-testing
+  managed by gentle-ai
+  ~/.codex/skills/go-testing
+
+managed_by_gentle_ai:.codex/skills/work-unit-commits
+  managed by gentle-ai
+  ~/.codex/skills/work-unit-commits
+
+managed_by_gentle_ai:.config/opencode/skills/go-testing
+  managed by gentle-ai
+  ~/.config/opencode/skills/go-testing
+
+managed_by_gentle_ai:.config/opencode/skills/work-unit-commits
+  managed by gentle-ai
+  ~/.config/opencode/skills/work-unit-commits
+
+managed_by_gentle_ai:.gemini/config/skills/go-testing
+  managed by gentle-ai
+  ~/.gemini/config/skills/go-testing
+
+managed_by_gentle_ai:.gemini/config/skills/work-unit-commits
+  managed by gentle-ai
+  ~/.gemini/config/skills/work-unit-commits
+
+managed_by_gentle_ai:.gemini/skills/go-testing
+  managed by gentle-ai
+  ~/.gemini/skills/go-testing
+
+managed_by_gentle_ai:.gemini/skills/work-unit-commits
+  managed by gentle-ai
+  ~/.gemini/skills/work-unit-commits
+
+Fix one with “skillhub doctor fix <finding>”: it shows its plan and asks for confirmation, or explains why it has no repair.
+--- stderr ---
+--- exit 0 ---

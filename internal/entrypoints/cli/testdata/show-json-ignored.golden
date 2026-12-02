@@ -1,0 +1,92 @@
+{
+  "activity": [],
+  "description": "archify",
+  "id": "lock:archify",
+  "locations": [
+    {
+      "agent_id": "store",
+      "content_tree_sha": "4ab496220ff41c2a9dcbf84ed8c8bd97f386b9b8",
+      "kind": "real",
+      "path": "~/.agents/skills/archify"
+    },
+    {
+      "agent_id": "claude-code",
+      "content_tree_sha": "4ab496220ff41c2a9dcbf84ed8c8bd97f386b9b8",
+      "kind": "symlink",
+      "path": "~/.claude/skills/archify"
+    }
+  ],
+  "name": "archify",
+  "origin": {
+    "kind": "lock",
+    "lock": {
+      "folder_hash": "4ab496220ff41c2a9dcbf84ed8c8bd97f386b9b8",
+      "skill_path": "skills/archify/SKILL.md",
+      "source": "owner/archify"
+    }
+  },
+  "sightings": [
+    {
+      "entry": "~/.claude/skills/archify",
+      "harness": "claude-code",
+      "harness_name": "Claude Code",
+      "kind": "link"
+    },
+    {
+      "entry": "~/.agents/skills/archify",
+      "harness": "codex",
+      "harness_name": "Codex",
+      "kind": "direct"
+    },
+    {
+      "entry": "~/.agents/skills/archify",
+      "harness": "cursor",
+      "harness_name": "Cursor",
+      "kind": "indeterminate"
+    },
+    {
+      "entry": "~/.agents/skills/archify",
+      "harness": "droid",
+      "harness_name": "Droid",
+      "kind": "indeterminate"
+    },
+    {
+      "entry": "~/.agents/skills/archify",
+      "harness": "gemini-cli",
+      "harness_name": "Gemini CLI",
+      "kind": "direct"
+    },
+    {
+      "entry": "~/.agents/skills/archify",
+      "harness": "github-copilot",
+      "harness_name": "GitHub Copilot",
+      "kind": "indeterminate"
+    },
+    {
+      "entry": "~/.agents/skills/archify",
+      "harness": "kilo",
+      "harness_name": "Kilo Code",
+      "kind": "indeterminate"
+    },
+    {
+      "entry": "~/.agents/skills/archify",
+      "harness": "opencode",
+      "harness_name": "OpenCode",
+      "kind": "direct"
+    },
+    {
+      "entry": "~/.claude/skills/archify",
+      "harness": "opencode",
+      "harness_name": "OpenCode",
+      "kind": "indeterminate"
+    },
+    {
+      "entry": "~/.agents/skills/archify",
+      "harness": "pi",
+      "harness_name": "Pi",
+      "kind": "direct"
+    }
+  ],
+  "skillhub_state": "ignored",
+  "state": "unchecked"
+}

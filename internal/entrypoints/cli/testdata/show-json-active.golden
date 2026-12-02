@@ -1,0 +1,92 @@
+{
+  "activity": [],
+  "description": "agent-browser",
+  "id": "lock:agent-browser",
+  "locations": [
+    {
+      "agent_id": "store",
+      "content_tree_sha": "e0797ae82961b97df4da3020cfc1f84ea8bdc72e",
+      "kind": "real",
+      "path": "~/.agents/skills/agent-browser"
+    },
+    {
+      "agent_id": "claude-code",
+      "content_tree_sha": "e0797ae82961b97df4da3020cfc1f84ea8bdc72e",
+      "kind": "symlink",
+      "path": "~/.claude/skills/agent-browser"
+    }
+  ],
+  "name": "agent-browser",
+  "origin": {
+    "kind": "lock",
+    "lock": {
+      "folder_hash": "e0797ae82961b97df4da3020cfc1f84ea8bdc72e",
+      "skill_path": "skills/agent-browser/SKILL.md",
+      "source": "owner/agent-browser"
+    }
+  },
+  "sightings": [
+    {
+      "entry": "~/.claude/skills/agent-browser",
+      "harness": "claude-code",
+      "harness_name": "Claude Code",
+      "kind": "link"
+    },
+    {
+      "entry": "~/.agents/skills/agent-browser",
+      "harness": "codex",
+      "harness_name": "Codex",
+      "kind": "direct"
+    },
+    {
+      "entry": "~/.agents/skills/agent-browser",
+      "harness": "cursor",
+      "harness_name": "Cursor",
+      "kind": "indeterminate"
+    },
+    {
+      "entry": "~/.agents/skills/agent-browser",
+      "harness": "droid",
+      "harness_name": "Droid",
+      "kind": "indeterminate"
+    },
+    {
+      "entry": "~/.agents/skills/agent-browser",
+      "harness": "gemini-cli",
+      "harness_name": "Gemini CLI",
+      "kind": "direct"
+    },
+    {
+      "entry": "~/.agents/skills/agent-browser",
+      "harness": "github-copilot",
+      "harness_name": "GitHub Copilot",
+      "kind": "indeterminate"
+    },
+    {
+      "entry": "~/.agents/skills/agent-browser",
+      "harness": "kilo",
+      "harness_name": "Kilo Code",
+      "kind": "indeterminate"
+    },
+    {
+      "entry": "~/.agents/skills/agent-browser",
+      "harness": "opencode",
+      "harness_name": "OpenCode",
+      "kind": "direct"
+    },
+    {
+      "entry": "~/.claude/skills/agent-browser",
+      "harness": "opencode",
+      "harness_name": "OpenCode",
+      "kind": "indeterminate"
+    },
+    {
+      "entry": "~/.agents/skills/agent-browser",
+      "harness": "pi",
+      "harness_name": "Pi",
+      "kind": "direct"
+    }
+  ],
+  "skillhub_state": "active",
+  "state": "unchecked"
+}

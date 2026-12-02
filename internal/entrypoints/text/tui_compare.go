@@ -8,7 +8,7 @@ import (
 )
 
 // Texts for the read-only agent comparison view (INV9, S15 #7). Neutral Spanish (S11).
-const (
+var (
 	TUIKeysCompareAgents    = "↑/↓ desplazar • esc volver al filtro"
 	TUICompareCommon        = "En común"
 	TUICompareIndeterminate = "Visibilidad indeterminada"
@@ -33,7 +33,7 @@ const (
 
 // TUISkillCompareTitle heads the homonym skill comparison view.
 func TUISkillCompareTitle(name string) string {
-	return fmt.Sprintf("Comparar homónimas: %s", SafeLine(name))
+	return fmt.Sprintf(tr("Comparar homónimas: %s", "Compare same-name skills: %s"), SafeLine(name))
 }
 
 // TUISkillCompareSide labels one compared skill with its letter and ID.
@@ -46,7 +46,7 @@ func TUISkillCompareAgents(agents string) string {
 	if agents == "" {
 		agents = TUISkillCompareNoAgents
 	}
-	return "  Agentes que la ven: " + SafeLine(agents)
+	return tr("  Agentes que la ven: ", "  Agents that see it: ") + SafeLine(agents)
 }
 
 // TUISkillCompareDiffs formats the file diffs of a SkillComparison with every
@@ -80,12 +80,12 @@ func TUISkillCompareDiffs(diffs []app.FileDiff) string {
 
 // TUICompareTitle heads the comparison view for two agents.
 func TUICompareTitle(first, second string) string {
-	return fmt.Sprintf("Comparar: %s y %s", first, second)
+	return fmt.Sprintf(tr("Comparar: %s y %s", "Compare: %s and %s"), first, second)
 }
 
 // TUICompareOnly labels the list of skills seen exclusively by one agent.
 func TUICompareOnly(agent string) string {
-	return fmt.Sprintf("Solo en %s", agent)
+	return fmt.Sprintf(tr("Solo en %s", "Only in %s"), agent)
 }
 
 // TUICompareSection formats a comparison list heading with its item count.
@@ -95,12 +95,12 @@ func TUICompareSection(label string, count int) string {
 
 // TUICompareFirstMarked shows which agent is marked first while choosing the second.
 func TUICompareFirstMarked(agent string) string {
-	return fmt.Sprintf("1.º para comparar: %s (elige el segundo con m)", agent)
+	return fmt.Sprintf(tr("1.º para comparar: %s (elige el segundo con m)", "1st to compare: %s (choose the second with m)"), agent)
 }
 
 // TUICompareScrollHint tells which lines of a long comparison are visible.
 func TUICompareScrollHint(from, to, total int) string {
-	return fmt.Sprintf("Mostrando %d–%d de %d líneas (↑/↓ para desplazar)", from, to, total)
+	return fmt.Sprintf(tr("Mostrando %d–%d de %d líneas (↑/↓ para desplazar)", "Showing %d–%d of %d lines (↑/↓ to scroll)"), from, to, total)
 }
 
 // TUICompareIndeterminateItem formats an indeterminate skill with its affected agents and reason.

@@ -69,8 +69,11 @@ type DirEntry struct {
 
 // SkillDirScanner lists the entries of a skills directory.
 type SkillDirScanner interface {
-	// Scan lists the direct entries of dir, sorted by name. A missing dir
-	// returns an error matching fs.ErrNotExist.
+	// Scan lists the direct entries of dir, sorted by name. A dir whose
+	// absence was checked returns an error matching fs.ErrNotExist. When dir
+	// or some entries could not be read, Scan returns the entries it did read
+	// together with a *IncompleteScanError; a caller that does not handle it
+	// must treat it as a failure.
 	Scan(dir string) ([]DirEntry, error)
 }
 

@@ -1,644 +1,815 @@
+[Español](README.es.md)
+
 # skillhub
 
-skillhub te muestra qué skills tienen tus agentes de IA y te deja revisar cada cambio antes de
-aplicarlo, sin recorrer a mano la carpeta de cada agente.
+skillhub shows you which skills your AI agents have and lets you review every change before applying
+it, without walking through each agent's folder by hand.
 
-Una *skill* es una carpeta con instrucciones para un agente (un archivo `SKILL.md`) y, a veces, scripts u
-otros archivos que el agente usa para una tarea. Si instalaste skills para Claude Code, Codex, OpenCode,
-Pi u otro de los más de 70 agentes que skillhub reconoce (Gemini CLI, GitHub Copilot y Cursor, entre
-otros), skillhub las reúne en un solo inventario y te dice qué agentes ven cada una.
+A *skill* is a folder with instructions for an agent (a `SKILL.md` file) and, sometimes, scripts or
+other files the agent uses for a task. If you installed skills for Claude Code, Codex, OpenCode, Pi or
+any of the more than 70 other agents skillhub recognizes (Gemini CLI, GitHub Copilot and Cursor, among
+others), skillhub gathers them in a single inventory and tells you which agents see each one.
 
-Es una app de terminal, con una interfaz interactiva y una línea de comandos. Con ella puedes:
+It is a terminal app, with an interactive interface and a command line. With it you can:
 
-- ver tus skills y filtrarlas por agente;
-- encontrar enlaces rotos y copias duplicadas, y repararlos;
-- revisar las actualizaciones publicadas en GitHub y aplicar solo las que apruebes;
-- instalar, activar, desactivar, enlazar y eliminar skills, con el plan a la vista y la opción de
-  deshacer.
+- see your skills and filter them by agent;
+- find broken links and duplicate copies, and fix them;
+- review the updates published on GitHub and apply only the ones you approve;
+- install, enable, disable, link and remove skills, with the plan in view and the option to undo.
 
-skillhub nunca cambia tus skills por su cuenta: ni la revisión de actualizaciones ni la revisión en
-segundo plano aplican nada. Qué pide confirmación y qué se puede deshacer está en
-[Aprobación, deshacer y recuperar](#aprobación-deshacer-y-recuperar).
+skillhub never changes your skills on its own: neither the update check nor the background review
+applies anything. What asks for confirmation and what can be undone is in
+[Approval, undo and recover](#approval-undo-and-recover).
 
-*Así se ve la pestaña Skills (ejemplo recortado, con datos de prueba):*
+*This is what the Skills tab looks like, by themes (trimmed example, with test data):*
 
 ```text
-skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)   h historial • c ajustes
-17 skills · 12 activas · 5 desactivadas · 0 con actualización · 11 con problemas
-╭──────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│ Skills (17)                          ││ accessibility                                            │
-│ ⚠ accessibility          enlace roto ││ La desactivaste a mano moviéndola a OFF/, pero Codex,    │
-│ ● agent-browser          sin revisar ││ OpenCode y Pi la siguen viendo porque buscan en          │
-│ ⚠ brainstorming               manual ││ subcarpetas.                                             │
-│ ⚠ computer-use            modificada ││ Recomendado: [o] Desactivarla de verdad                  │
-│ ⚠ domain-driven-design   enlace roto ││                                                          │
-│ ● grill-me               sin revisar ││ Disponible en: Codex, OpenCode y Pi                      │
-│ ● grill-with-docs        sin revisar ││ Origen: owner/accessibility                              │
-│ ⚠ humanizer                   manual ││ Tiene un enlace que no lleva a ninguna parte.            │
-╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
-o desactivarla de verdad • enter ver todo • x ignorar • / buscar • f filtrar • g ver por agente • ?
-ayuda • q salir
+skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h history • c settings
+17 skills · 12 enabled · 5 disabled · 0 with update · 11 with problems
+╭─────────────────────────────────────────╮╭───────────────────────────────────────────────────────╮
+│ Skills (17)                             ││ tui-design                                            │
+│ ▾ Design & UI (2)                       ││ What it is for: designing terminal user interfaces,   │
+│   ● bubbletea-code-review  Reviews B…   ││ creating TUI layouts, choosing TUI color schemes      │
+│   ● tui-design             designing…   ││ Theme: Design & UI                                    │
+│ ▾ Testing (1)                           ││                                                       │
+│   ⚠ go-testing             Go tests, …  ││ In skillhub: enabled                                  │
+│ ▸ Security (2)                          ││ Available in: Claude Code, Codex and Pi               │
+│ ▾ Other (3)                             ││ Source: owner/tui-design                              │
+│   ● grill-me               grill-me     ││ Activity in skillhub: no activity recorded            │
+│   ⚠ humanizer              own copy     ││                                                       │
+│                                         ││ [x] Ignore   [enter] See all                          │
+│                                         ││                                                       │
+│                                         ││ Original description: Use this skill when designing…  │
+╰─────────────────────────────────────────╯╰───────────────────────────────────────────────────────╯
+d disable • e remove • l choose agents • enter see all • v view SKILL.md • x ignore • /
+search • f filter • g view by agent • w view as list • ? help • q quit
 ```
 
-## Instalar y probar
+## Install and try it
 
-### Usar un binario publicado
+### Use a published binary
 
-Cuando haya una versión publicada, descarga desde [GitHub Releases](https://github.com/Deca2242/skillhub/releases)
-el archivo `.tar.gz` de tu arquitectura y el `checksums.txt` de la misma versión. No necesitas Go.
-Guarda solo esos dos archivos en una carpeta vacía y, desde allí, verifica la suma antes de extraer
-el binario:
+When a release is published, download from [GitHub Releases](https://github.com/Deca2242/skillhub/releases)
+the `.tar.gz` file for your architecture and the `checksums.txt` of the same version. You do not need Go.
+Save only those two files in an empty folder and, from there, verify the checksum before extracting
+the binary:
 
 ```bash
 sha256sum --check --ignore-missing checksums.txt
 ```
 
-Continúa solo si el archivo descargado figura como verificado. Este ejemplo es para Linux en
-`amd64` (x86-64); en `arm64` (AArch64), usa `skillhub_linux_arm64.tar.gz`.
+Continue only if the downloaded file is listed as verified. This example is for Linux on
+`amd64` (x86-64); on `arm64` (AArch64), use `skillhub_linux_arm64.tar.gz`.
 
 ```bash
 tar -xzf skillhub_linux_amd64.tar.gz skillhub
 install -Dm 0755 skillhub "$HOME/.local/bin/skillhub"
 ```
 
-### Instalar con `go install` o compilar desde el código fuente
+### Install with `go install` or build from source
 
-Necesitas Go 1.27. Para instalar directamente desde GitHub:
+You need Go 1.27. To install directly from GitHub:
 
 ```bash
 go install github.com/Deca2242/skillhub/cmd/skillhub@latest
 ```
 
-O bien clona el repositorio y compila desde su carpeta raíz:
+Or clone the repository and build from its root folder:
 
 ```bash
 go build -o bin/skillhub ./cmd/skillhub
 install -Dm 0755 bin/skillhub "$HOME/.local/bin/skillhub"
 ```
 
-### Comprobar la instalación
+### Check the installation
 
-Con `$HOME/.local/bin` en tu `PATH`, ejecuta:
+With `$HOME/.local/bin` in your `PATH`, run:
 
 ```bash
 skillhub --version
 skillhub scan
 ```
 
-`--version` muestra la versión y, si están disponibles, el commit y su fecha. Una compilación
-local sin versión publicada muestra `dev`. Si no copiaste el binario al `PATH`, usa su ruta,
-por ejemplo `./bin/skillhub` al compilar desde el código fuente.
+`--version` shows the version and, when available, the commit and its date. A local build with no
+published version shows `dev`. If you did not copy the binary to your `PATH`, use its path, for
+example `./bin/skillhub` when building from source.
 
-`scan` lista tus skills sin instalar ni cambiar nada. Para empezar no hace falta configurar nada más: ni
-`gh`, ni el catálogo, ni la revisión en segundo plano.
+`scan` lists your skills without installing or changing anything. To get started you do not need to set
+anything else up: no `gh`, no catalog, no background review.
 
-### Tres recorridos que no cambian nada
+### Three walkthroughs that change nothing
 
-1. **Ver qué skills tienes.** Ejecuta `skillhub` en una terminal: se abre la interfaz interactiva, y su
-   pestaña Skills las lista todas, con su estado y los agentes que las ven. `skillhub scan` da la misma
-   información en una tabla (`--json` para scripts).
-2. **Filtrar por agente.** En la pestaña Skills, `g` elige un agente y deja solo las skills que ese
-   agente ve; `f` filtra por estado.
-3. **Entender un problema.** La pestaña Salud (`4`) explica cada hallazgo (enlaces rotos, duplicados,
-   copias que difieren, skills que un agente sigue viendo aunque estén desactivadas) y qué reparación
-   propone. Nada se repara sin tu confirmación. Desde la línea de comandos: `skillhub doctor`.
+1. **See which skills you have.** Run `skillhub` in a terminal: the interactive interface opens, and its
+   Skills tab shows them organized by theme (Design & UI, Security, Testing…), with a line that says
+   what each one is for; `w` switches to a flat list with their status and the agents that see
+   them. `skillhub skills list --by-theme` does the same on the command line and `skillhub scan` gives
+   the inventory as a table (`--json` for scripts).
+2. **Filter by agent.** In the Skills tab, `g` picks an agent and keeps only the skills that agent
+   sees; `f` filters by status.
+3. **Understand a problem.** The Health tab (`4`) explains each finding (broken links, duplicates,
+   copies that differ, skills an agent still sees even though they are disabled) and which repair it
+   proposes. Nothing is repaired without your confirmation. From the command line: `skillhub doctor`.
 
-En la interfaz, `?` muestra las teclas de la pestaña en la que estás y `q` sale. Cada comando tiene su
-ayuda con `--help`.
+In the interface, `?` shows the keys of the tab you are in and `q` quits. Every command has its own
+help with `--help`.
 
-## Qué puedes hacer
+## What you can do
 
-| Quieres… | En la interfaz interactiva | En la línea de comandos |
+| You want to… | In the interactive interface | On the command line |
 |---|---|---|
-| Ver tus skills y qué agentes las ven | pestaña **1 Skills**: `g` filtra por agente, `f` por estado y `/` busca | `skillhub scan` y `skillhub skills show <skill>` |
-| Saber si hay actualizaciones y aplicarlas | pestaña **2 Actualizar**: `enter` muestra los cambios y `a` aplica; `r` revisa ahora | `skillhub check` y `skillhub updates` |
-| Instalar, activar, desactivar, enlazar o eliminar una skill | pestaña **1 Skills** (`d` desactiva, `a` activa, `e` elimina, `l` elige agentes) y pestaña **3 Instalar** | `skillhub skills` |
-| Encontrar y reparar enlaces rotos y duplicados | pestaña **4 Salud**: `enter` muestra cómo repararlo | `skillhub doctor` y `skillhub doctor fix` |
-| Buscar skills en skills.sh, el catálogo público | `3 Instalar`: populares y búsqueda con `/` | `skillhub skills search` y `skillhub skills popular` |
-| Ver lo que se hizo y deshacerlo | `h` abre el Historial; `z` deshace lo último | `skillhub history` y `skillhub undo` |
-| Recibir un aviso cuando haya actualizaciones | `c` abre los Ajustes, que dicen si está activa | `skillhub background enable` (opcional) |
+| See your skills by theme and what each one is for | tab **1 Skills**: it opens by themes; `space` folds a theme and `w` switches to the flat list | `skillhub skills list --by-theme` and `skillhub skills list --theme <id>` |
+| Fix which themes a skill belongs to | tab **1 Skills**: `t` opens the theme checkboxes (`space` marks, `enter` saves, `a` goes back to automatic) | `skillhub skills themes <skill> --set design,security` or `--auto` |
+| Get a one-line “what it is for” written by AI (optional, off by default) | tab **1 Skills**: `s` summarizes the selected skill and `n` all of them; shown only once it is configured | `skillhub skills summarize <skill>` or `--all` |
+| See your skills and which agents see them | tab **1 Skills**: `g` filters by agent, `f` by status and `/` searches | `skillhub scan` and `skillhub skills show <skill>` |
+| Know whether there are updates and apply them | tab **2 Updates**: `enter` shows the changes and `a` applies; `r` checks now | `skillhub check` and `skillhub updates` |
+| Install, enable, disable, link or remove a skill | tab **1 Skills** (`d` disables, `a` enables, `e` removes, `l` chooses agents) and tab **3 Install** | `skillhub skills` |
+| Find and fix broken links and duplicates | tab **4 Health**: `enter` shows how to fix it | `skillhub doctor` and `skillhub doctor fix` |
+| Search skills on skills.sh, the public catalog | `3 Install`: popular by theme (`t`) and search with `/` | `skillhub skills search` and `skillhub skills popular [--theme theme]` |
+| Bring skills from another project or from your global ones into this project | tab **3 Install**, inside a project: `p` asks for the origin, you mark skills or whole themes and `enter` shows the plan | `skillhub project copy --from <path\|global>` |
+| See what was done and undo it | `h` opens the History; `z` undoes the last thing | `skillhub history` and `skillhub undo` |
+| Get a notice when there are updates | `c` opens the Settings, which say whether it is on | `skillhub background enable` (optional) |
 
-### Ejemplo: consultar el detalle de una skill
-
-```bash
-skillhub skills show agent-browser         # estado, agentes que la ven y por qué, origen y actividad
-skillhub skills show agent-browser --json  # lo mismo en JSON, sin escapar
-```
-
-### Ejemplo: revisar una actualización antes de aplicarla
+### Example: see the details of a skill
 
 ```bash
-skillhub check                  # busca actualizaciones en GitHub; no aplica nada
-skillhub updates list           # las pendientes y las bloqueadas
-skillhub updates show <skill>   # sus etiquetas de riesgo, sus archivos y su diff
+skillhub skills show agent-browser         # what it is for, theme, status, agents that see it and why, source and activity
+skillhub skills show agent-browser --json  # the same in JSON, unescaped
 ```
 
-Hasta aquí ninguna skill cambió: `check` prepara cada actualización en una carpeta propia de skillhub y
-guarda lo que encontró en su estado. El diff son las líneas que cambian. Las etiquetas de riesgo avisan,
-por ejemplo, de que una actualización «toca scripts», pide «permisos nuevos» o trae «texto
-sospechoso»; informan, pero no deciden. Si la actualización te convence,
-`skillhub updates apply <skill>` muestra lo que va a aplicar y pide confirmación, y
-`skillhub undo <skill>` la deshace. `check` necesita `gh` con una sesión iniciada.
+### Example: see the skills by theme
 
-## Compatibilidad y límites
+```bash
+skillhub skills list                       # all of them, by name, with a line saying what each one is for
+skillhub skills list --by-theme            # grouped by theme; the themes with the most skills first and “Other” last
+skillhub skills list --theme security      # only the ones in the security theme
+```
 
-**Estado.** Están terminadas la versión 1 (ver y actualizar) y la 2 (gestionar las skills de todos los
-agentes desde un solo lugar). skillhub se desarrolla y se prueba en Linux.
+The themes are a fixed list: `design`, `architecture`, `code-quality`, `testing`, `security`,
+`docs-writing`, `git-workflow`, `devops`, `data-ai`, `media`, `agent-tools`, `research` and `other`. The
+app works them out by itself, with fixed rules, from the name, the description and the headings of the
+`SKILL.md`: it uses no AI and no network, and a skill can end up in two themes, in which case it appears
+in both. The “what it is for” line is the skill's description without the prefixes aimed at the agent
+(“Trigger:”, “Use when”…), cut to its first sentence; the original description stays whole in the
+detail. A theme id that does not exist gives an error that lists the valid ones.
 
-| Sistema | Arquitectura | Binario de publicación |
+If the rules get it wrong, you decide: `skillhub skills themes <skill> --set design,security` sets the
+themes of a skill (at least one) and `skillhub skills themes <skill> --auto` deletes your correction and
+goes back to the automatic ones. Your choice always wins, even if the skill is updated or the rules
+change. If the content of the skill changed since you saved it, it keeps being shown with the note
+“may be out of date” and is never deleted on its own; saving it again removes the note. It is stored in
+`insights.json`, in skillhub's state directory (next to `state.json`, never in the project), with an
+atomic write and under the same lock as the state; it touches neither the skill's folder nor any lock.
+If that file is damaged or comes from a version this one does not know, `skills list` and `skills show`
+warn about it on the error output and use the automatic themes, and `skills themes` refuses to write and
+leaves the file untouched.
+
+### Optional: a “what it is for” line written by AI
+
+Everything above works with no AI. If you want a more human sentence, in the language of the app, you
+can ask an OpenAI-compatible API that you configure: an official free tier, OpenRouter, a local model
+(Ollama, LM Studio) or any other compatible service. It is off by default and costs whatever the service
+you choose charges; skillhub does not guarantee the compatibility, quotas or billing of third parties.
+
+```bash
+skillhub settings set ai_base_url https://api.example.com/v1   # https; http only to 127.0.0.1 or [::1]
+skillhub settings set ai_model <model>
+skillhub settings set ai_key_env MY_API_KEY                    # optional: the NAME of the variable, never the key
+skillhub skills summarize go-testing                           # one skill
+skillhub skills summarize --all                                # every skill without a summary; asks first with the count
+```
+
+- **What is sent:** only the name, the frontmatter description, the headings and the first readable
+  paragraph of the `SKILL.md`, up to 4 KiB, as untrusted data. The request has no tools, so the model
+  cannot act; it is sent with `curl` to `<ai_base_url>/chat/completions`.
+- **The first time** the app shows what is sent and to which address, and asks you to accept it (once per
+  address; `--yes` accepts it on the command line). Cancelling sends nothing. A local service can also
+  forward the data elsewhere. What is sent is exactly what was shown: if the settings change in between,
+  nothing is sent.
+- **The key** is read from the variable `ai_key_env` names and handed to `curl` on its standard input: it
+  never goes in the arguments, on disk, in a message or on screen.
+- **The answer** must be exactly `{"summary": "..."}`: one plain line of up to 140 characters, with no
+  links and no Markdown. Anything else (extra fields, tool calls, a cut answer, an HTTP error, a timeout,
+  a sentence that carries the key) is discarded and reported, nothing is saved and the automatic line
+  stays. Nothing is sent when `insights.json` is damaged (the answer could not be saved) or when the
+  `SKILL.md` of the skill is a link that leads out of its folder.
+- **It is paid once per skill:** a valid summary is saved in `insights.json` with `summary_source: "ai"`,
+  its language and the content it was written for, and it is not asked again, even if you change the
+  model. If the skill changes, the saved sentence keeps being shown with the note “may be out of date”
+  and is never deleted on its own; the skill is pending again for `--all`, and asking for it again
+  asks for confirmation first. In another language the automatic line is shown and the saved sentence
+  stays. There are no automatic retries; a batch stops at the first failure, and `esc` cancels a batch
+  in the interface, keeping what was already saved.
+- The AI only writes the sentence: it never changes the themes nor your corrections.
+
+### Example: review an update before applying it
+
+```bash
+skillhub check                  # looks for updates on GitHub; applies nothing
+skillhub updates list           # the pending and the blocked ones
+skillhub updates show <skill>   # its risk labels, its files and its diff
+```
+
+Up to here no skill has changed: `check` prepares each update in a folder of skillhub's own and saves
+what it found in its state. The diff is the lines that change. The risk labels warn, for example, that
+an update “touches scripts”, asks for “new permissions” or brings “suspicious text”; they inform, but
+they do not decide. If the update convinces you, `skillhub updates apply <skill>` shows what it is
+going to apply and asks for confirmation, and `skillhub undo <skill>` undoes it. `check` needs `gh`
+with a signed-in session.
+
+## Compatibility and limits
+
+**Status.** Version 1 (view and update) and version 2 (manage the skills of all agents from a single
+place) are finished. Version 3 is a public beta: skills grouped by theme, popular skills by theme and an
+English interface. skillhub is developed and tested on Linux.
+
+| System | Architecture | Release binary |
 |---|---|---|
 | Linux | `amd64` (x86-64) | `skillhub_linux_amd64.tar.gz` |
 | Linux | `arm64` (AArch64) | `skillhub_linux_arm64.tar.gz` |
-| macOS y Windows | — | Sin soporte ni binarios |
+| Windows with WSL2 | `amd64` or `arm64` | The Linux binary, installed inside WSL2 |
+| macOS and native Windows | — | Not supported yet, no binaries |
 
-Los comandos `background` gestionan la revisión en segundo plano en Linux y requieren systemd
-en la sesión de usuario. El inventario y la revisión manual no requieren systemd.
+The `background` commands manage the background review on Linux and require systemd in the user
+session. The inventory and the manual review do not require systemd.
 
-**Dónde busca.** En el almacén, `~/.agents/skills` (la carpeta compartida donde instala `npx skills`), y
-en el directorio global de skills de cada agente que conoce. Su tabla de agentes viene de la
-documentación de `npx skills`; si en tu máquina un agente guarda sus skills en otro lugar, corrígelo como
-se explica [más abajo](#si-un-agente-guarda-sus-skills-en-otro-lugar).
+**Where it looks.** In the store, `~/.agents/skills` (the shared folder where `npx skills` installs), and
+in the global skills directory of each agent it knows. Its table of agents comes from the `npx skills`
+documentation; if on your machine an agent keeps its skills somewhere else, correct it as explained
+[below](#if-an-agent-keeps-its-skills-somewhere-else).
 
-**Qué deja fuera.** Las skills que trae o gestiona otra herramienta (los plugins de Claude Code, las
-carpetas propias de algunos agentes, como Cursor y Codex, y las copias que gestiona gentle-ai), las de
-nivel de proyecto (salvo para eliminar copias independientes del proyecto actual, como se detalla más abajo) y lo que pongas en la lista
-`ignore` de los [ajustes](#ajustes).
+**If it cannot read a folder.** If a folder or a file of a skill cannot be read (for example, because of
+permissions), skillhub shows the skills it did read, writes “Could not read <path>” on the error output
+(with the cause when it knows it) and, in the TUI, the same warning at the top of every screen. What is
+refused while something is unreadable:
 
-**De dónde viene cada skill.** skillhub reconoce tres orígenes, y solo los dos primeros reciben
-actualizaciones:
+- **Refused, when planning and again when applying:** remove (also a group), disable, link, unlink,
+  adopt from `OFF/` and every Health repair. They all decide from a complete observation of the folders
+  of all agents, and what was not read could be exactly what changes the result. The message names the
+  path and says nothing was changed. In Health no repair is offered in the meantime.
+- **Not refused because of a folder that is not theirs: enable and install.** They do not observe all
+  the folders: they read only the specific paths they need. Install checks that its destination does
+  not exist (a verified absence, not an assumed one) and enable reads the store. If that specific path
+  cannot be read, the operation fails without changing anything; if the unreadable one is another,
+  they keep working.
+- **A folder that was verified not to exist is not a problem:** it produces no warning.
 
-| Origen | Cómo lo reconoce | Actualizaciones |
+The output of `skillhub scan --json` stays the same list; the warning goes to the error output. Check
+the path that is named and run it again.
+
+**What it leaves out.** The skills brought or managed by another tool (Claude Code plugins, the own
+folders of some agents, such as Cursor and Codex, and the copies managed by gentle-ai), the project-level
+ones (except to remove independent copies in the current project, as detailed further down) and whatever
+you put in the `ignore` list of the [settings](#settings).
+
+**Where each skill comes from.** skillhub recognizes three sources, and only the first two receive
+updates:
+
+| Source | How it recognizes it | Updates |
 |---|---|---|
-| Instalada con `npx skills` o con skillhub | Una entrada en el lock de `npx skills`: el archivo donde `npx skills` registra lo que instaló, `~/.agents/.skill-lock.json` (o `$XDG_STATE_HOME/skills/.skill-lock.json`) | Se revisan en GitHub. Las instaladas desde un sitio web todavía no se revisan |
-| Clonada con git | Una carpeta con `.git` y un remoto de GitHub | Se revisan en GitHub y se aplican solo si el clon está limpio y puede avanzar sin fusionar (fast-forward); si no, la actualización queda bloqueada y el clon no se toca. Un clon que no sigue una rama remota no se revisa |
-| Sin origen | Cualquier otra carpeta con un `SKILL.md` | No hay con qué compararla |
+| Installed with `npx skills` or with skillhub | An entry in the `npx skills` lock: the file where `npx skills` records what it installed, `~/.agents/.skill-lock.json` (or `$XDG_STATE_HOME/skills/.skill-lock.json`) | Checked on GitHub. The ones installed from a website are not checked yet |
+| Cloned with git | A folder with `.git` and a GitHub remote | Checked on GitHub and applied only if the clone is clean and can advance without merging (fast-forward); otherwise the update stays blocked and the clone is not touched. A clone that does not follow a remote branch is not checked |
+| No source | Any other folder with a `SKILL.md` | There is nothing to compare it with |
 
-**Herramientas que usa.** Ver tus skills solo usa `git`, y solo para las carpetas que son clones de git.
-Las demás funciones usan estas herramientas:
+**Tools it uses.** Viewing your skills only uses `git`, and only for the folders that are git clones.
+The other features use these tools:
 
-| Herramienta | Para qué |
+| Tool | What for |
 |---|---|
-| `gh`, con una sesión iniciada (`gh auth login`) | Revisar actualizaciones e instalar o reinstalar desde GitHub; toda consulta a GitHub pasa por `gh` |
-| `git` | Reconocer, revisar y actualizar las skills que clonaste con git |
-| `curl` | Buscar en skills.sh e instalar desde un sitio web |
-| `systemctl --user` (systemd) | La revisión en segundo plano |
-| `notify-send` | Las notificaciones de escritorio |
+| `gh`, with a signed-in session (`gh auth login`) | Checking updates and installing or reinstalling from GitHub; every GitHub query goes through `gh` |
+| `git` | Recognizing, checking and updating the skills you cloned with git |
+| `curl` | Searching skills.sh and installing from a website |
+| `systemctl --user` (systemd) | The background review |
+| `notify-send` | Desktop notifications |
 
-### Si un agente guarda sus skills en otro lugar
+### If an agent keeps its skills somewhere else
 
-La tabla de agentes trae el directorio global de skills de cada uno. Si en tu máquina un agente usa
-otro, corrígelo en `~/.config/skillhub/agents.local.toml` (o bajo `XDG_CONFIG_HOME`). Cada tabla
-`[[agent]]` lleva `id` y `global_dir`, y opcionalmente `reads_universal` (`true` si el agente también lee
-el almacén, `~/.agents/skills`). Un `id` que ya está en la tabla corrige ese agente y uno nuevo lo
-añade. Un archivo inválido se rechaza nombrando la clave.
+The agent table brings the global skills directory of each one. If on your machine an agent uses
+another, correct it in `~/.config/skillhub/agents.local.toml` (or under `XDG_CONFIG_HOME`). Each
+`[[agent]]` table takes `id` and `global_dir`, and optionally `reads_universal` (`true` if the agent
+also reads the store, `~/.agents/skills`). An `id` that is already in the table corrects that agent and
+a new one adds it. An invalid file is rejected naming the key.
 
 ```toml
-# Codex guarda sus skills en ~/.codex/skills y también lee ~/.agents/skills.
+# Codex keeps its skills in ~/.codex/skills and also reads ~/.agents/skills.
 [[agent]]
 id = "codex"
 global_dir = "~/.codex/skills"
 reads_universal = true
 
-# Pi vive en ~/.pi/agent.
+# Pi lives in ~/.pi/agent.
 [[agent]]
 id = "pi"
 global_dir = "~/.pi/agent/skills"
 reads_universal = false
 
-# Kilo vive en ~/.kilocode.
+# Kilo lives in ~/.kilocode.
 [[agent]]
 id = "kilo"
 global_dir = "~/.kilocode/skills"
 reads_universal = false
 ```
 
-El ejemplo completo y comentado, con los campos opcionales de la versión 2, está en
+The complete, commented example, with the optional fields of version 2, is in
 [`internal/data/agents.local.example.toml`](internal/data/agents.local.example.toml).
 
-## Aprobación, deshacer y recuperar
+## Approval, undo and recover
 
-Ninguna revisión, temporizador ni notificación cambia tus skills: solo cambian cuando tú ejecutas una
-acción. Lo que varía según el comando es cómo la apruebas.
+No review, timer or notification changes your skills: they only change when you run an action. What
+varies by command is how you approve it.
 
-| Cómo se aprueba | Comandos | Qué ves antes |
+| How it is approved | Commands | What you see first |
 |---|---|---|
-| Confirmas en la terminal | `updates apply`; `skills install`, `remove`, `disable`, `enable`, `link`, `unlink` y `adopt-off`; `doctor fix`; `undo v2:<acción>` | `updates apply` muestra cada actualización, la versión a la que lleva y sus etiquetas de riesgo. Los demás muestran su plan: los pasos, los agentes afectados y un identificador |
-| Apruebas con opciones, sin pregunta | `updates apply --yes`; `--yes --plan <id>` en los comandos de gestión | `updates apply --yes` aprueba las actualizaciones pendientes en ese momento, sin mostrártelas. `--yes --plan <id>` aprueba solo el plan que viste antes (por ejemplo, con `--dry-run`), y se niega si cambió |
-| Actúa al ejecutarlo | `updates skip`, `undo <skill>` de una actualización, `recover`, `settings set`, `background enable` y `background disable` | Nada, salvo que uses `--dry-run`, que todos admiten. `undo` pide una confirmación aparte si la carpeta cambió después de aplicar |
+| You confirm in the terminal | `updates apply`; `skills install`, `remove`, `disable`, `enable`, `link`, `unlink` and `adopt-off`; `doctor fix`; `undo v2:<action>` | `updates apply` shows each update, the version it leads to and its risk labels. The others show their plan: the steps, the affected agents and an identifier |
+| You approve with options, no question | `updates apply --yes`; `--yes --plan <id>` on the management commands | `updates apply --yes` approves the updates that are pending at that moment, without showing them to you. `--yes --plan <id>` approves only the plan you saw before (for example, with `--dry-run`), and refuses if it changed |
+| It acts when run | `updates skip`, `undo <skill>` of an update, `recover`, `settings set`, `background enable` and `background disable` | Nothing, unless you use `--dry-run`, which all of them accept. `undo` asks for a separate confirmation if the folder changed after applying |
 
-`--dry-run` muestra lo que haría el comando sin cambiar nada. Sin una terminal, los comandos que piden
-confirmación se niegan, salvo que los apruebes con opciones. Los demás comandos (`scan`, `check`,
-`updates list`, `updates show`, `history`, `doctor`, `settings show`, `background status`,
-`skills search` y `skills popular`) no cambian tus skills; algunos guardan datos propios de skillhub,
-como el resultado de una revisión o una caché.
+`--dry-run` shows what the command would do without changing anything. Without a terminal, the commands
+that ask for confirmation refuse, unless you approve them with options. The other commands (`scan`,
+`check`, `updates list`, `updates show`, `history`, `doctor`, `settings show`, `background status`,
+`skills search` and `skills popular`) do not change your skills; some save data of skillhub's own, such
+as the result of a check or a cache.
 
-En la interfaz interactiva, aplicar, deshacer y cada operación de gestión muestran un resumen y esperan
-tu confirmación (`s` o `enter`; `n` o `esc` cancela). Omitir una versión (`o`), ignorar una skill (`x`)
-y cambiar un ajuste actúan al instante y no tocan los archivos de ninguna skill.
+In the interactive interface, applying, undoing and every management operation show a summary and wait
+for your confirmation (`y` or `enter`; `n` or `esc` cancels). Skipping a version (`o`), ignoring a
+skill (`x`) and changing a setting act immediately and do not touch the files of any skill.
 
-### Deshacer
+### Undo
 
-Antes de aplicar una actualización o una operación de gestión, skillhub guarda una copia de respaldo de
-lo que va a cambiar; en la ayuda y en la salida se llama *snapshot*. Con ella se deshacen:
+Before applying an update or a management operation, skillhub saves a backup copy of what it is going
+to change; in the help and in the output it is called a *snapshot*. With it you can undo:
 
-- **Una actualización aplicada:** `skillhub undo <skill>`; `--to <snapshot>` elige otra copia en lugar
-  de la de la última aplicación. Si la carpeta cambió después de aplicar, `undo` guarda antes una copia
-  de su estado actual y pide una confirmación aparte.
-- **Una operación de gestión** (instalar, eliminar, activar, desactivar, enlazar, quitar un enlace o
-  reparar): al terminar, cada una dice cómo deshacerla, por ejemplo
-  `skillhub undo v2:disable --to <snapshot>`. Ese deshacer muestra su plan, se aprueba igual que la
-  operación y se niega si algo cambió después (y en una skill de proyecto, exige volver a abrir skillhub
-  desde ese mismo proyecto). Un deshacer no se puede deshacer.
+- **An applied update:** `skillhub undo <skill>`; `--to <snapshot>` chooses another copy instead of the
+  one from the last apply. If the folder changed after applying, `undo` first saves a copy of its
+  current state and asks for a separate confirmation.
+- **A management operation** (install, remove, enable, disable, link, unlink or repair): when it
+  finishes, each one says how to undo it, for example `skillhub undo v2:disable --to <snapshot>`. That
+  undo shows its plan, is approved the same way as the operation and refuses if something changed
+  afterwards (and for a project skill, it requires reopening skillhub from that same project). An undo
+  cannot be undone.
 
-`skillhub history` lista lo que se aplicó, deshizo, omitió o recuperó. En la interfaz, `z` deshace lo
-último que hiciste en la sesión y, en el Historial (`h`), `u` deshace la operación elegida.
+`skillhub history` lists what was applied, undone, skipped or recovered. In the interface, `z` undoes
+the last thing you did in the session and, in the History (`h`), `u` undoes the chosen operation.
 
-### Si una operación se interrumpe
+### If an operation is interrupted
 
-Si skillhub se corta a mitad de una escritura, deja un registro de la operación y no la repara solo:
+If skillhub is cut off in the middle of a write, it leaves a record of the operation and does not
+repair it on its own:
 
-- aplicar, omitir, deshacer y las operaciones de gestión se niegan, y lo explican, hasta que ejecutes
-  `skillhub recover`; si lo que se cortó fue una actualización o un deshacer, además todo comando lo
-  avisa;
-- al abrirse, la interfaz interactiva lo dice y no muestra nada más hasta resolverlo: `r` o `enter`
-  ejecuta el mismo `recover`, y `q` sale.
+- applying, skipping, undoing and the management operations refuse, and explain why, until you run
+  `skillhub recover`; if what was cut off was an update or an undo, every command also warns about it;
+- when it opens, the interactive interface says so and shows nothing else until it is resolved: `r` or
+  `enter` runs the same `recover`, and `q` quits.
 
-`recover` resuelve la operación: la revierte si no llegó a completarse o termina de cerrarla si ya se
-había completado. Sin ninguna operación pendiente, borra los restos incompletos: copias de respaldo sin
-terminar y la copia de una instalación que se cortó. `skillhub recover --dry-run` dice qué haría.
+`recover` resolves the operation: it reverts it if it had not completed or finishes closing it if it had
+already completed. With no pending operation, it deletes the incomplete leftovers: backup copies
+that were not finished and the copy of an install that was cut off. `skillhub recover --dry-run` says
+what it would do.
 
-### No uses `npx skills` al mismo tiempo
+### Do not use `npx skills` at the same time
 
-`npx skills add`, `update` y `remove` reescriben el lock de `npx skills` sin ninguna protección, y
-skillhub no puede impedirlo. No los ejecutes mientras skillhub cambia tus skills (al aplicar, deshacer,
-recuperar o gestionar una). Al aplicar o deshacer una actualización, skillhub vuelve a leer el lock antes
-de escribir y revierte si cambió; pero si `npx skills` escribe después a partir de una lectura anterior,
-la skill aparecerá como modificada localmente.
+`npx skills add`, `update` and `remove` rewrite the `npx skills` lock with no protection at all, and
+skillhub cannot prevent it. Do not run them while skillhub is changing your skills (when applying,
+undoing, recovering or managing one). When applying or undoing an update, skillhub reads the lock again
+before writing and reverts if it changed; but if `npx skills` writes afterwards from an earlier read,
+the skill will appear as locally modified.
 
-## Referencia
+## Reference
 
-Los detalles de cada parte, para cuando los necesites.
+The details of each part, for when you need them.
 
-### Comandos
+### Commands
 
 ```text
-skillhub                                    abre la interfaz interactiva, en una terminal
-skillhub tui                                abre la interfaz interactiva
-skillhub scan [--json]                      lista las skills instaladas
+skillhub                                    opens the interactive interface, in a terminal
+skillhub tui                                opens the interactive interface
+skillhub scan [--json]                      lists the installed skills
 skillhub check [--if-due] [--notify] [--exit-code] [--json]
-                                            revisa si hay actualizaciones; nunca aplica nada
-skillhub updates list [--json]              actualizaciones pendientes y bloqueadas
-skillhub updates show <skill> [--json]      etiquetas, archivos y diff de una actualización
+                                            checks for updates; never applies anything
+skillhub updates list [--json]              pending and blocked updates
+skillhub updates show <skill> [--json]      labels, files and diff of an update
 skillhub updates apply <skill>... | --all [--yes] [--dry-run]
-                                            aplica actualizaciones tras tu confirmación
-skillhub updates skip <skill> [--dry-run]   omite esa versión hasta que el autor publique otra
-skillhub history [--json]                   lo que se aplicó, deshizo, omitió o recuperó
+                                            applies updates after your confirmation
+skillhub updates skip <skill> [--dry-run]   skips that version until the author publishes another
+skillhub history [--json]                   what was applied, undone, skipped or recovered
 skillhub undo <skill> [--to <snapshot>] [--dry-run] [--yes --plan <id>]
-                                            deshace una actualización o una operación de gestión
-skillhub recover [--dry-run]                resuelve una operación interrumpida
-skillhub settings show                      muestra los ajustes
+                                            undoes an update or a management operation
+skillhub recover [--dry-run]                resolves an interrupted operation
+skillhub settings show                      shows the settings
 skillhub settings set <key> <value> [--dry-run]
-                                            cambia check_interval, notifications o ignore
-skillhub background status                  dice si la revisión en segundo plano está activa
-skillhub background enable [--dry-run]      activa la revisión en segundo plano
-skillhub background disable [--dry-run]     la desactiva y borra sus unidades de systemd
+                                            changes check_interval, notifications, ignore, language or the ai_* keys
+skillhub background status                  says whether the background review is on
+skillhub background enable [--dry-run]      turns on the background review
+skillhub background disable [--dry-run]     turns it off and deletes its systemd units
 
-skillhub skills show <skill> [--json]                  estado, agentes que la ven, origen y actividad
-skillhub skills install <origen> [--to <harness>...]   instala desde GitHub o un sitio web tras revisarla
-skillhub skills remove <skill> [--allow-provider]      elimina una skill independiente (o de proveedor con --allow-provider)
-skillhub skills disable <skill>                        la desactiva en todos sus destinos gestionados
-skillhub skills enable <skill>                         la activa con los enlaces que tenía
-skillhub skills link <skill> --to <harness>            la enlaza en un agente
-skillhub skills unlink <skill> --from <harness>        quita su enlace en un agente
-skillhub skills adopt-off                              adopta como desactivadas las skills de ~/.agents/skills/OFF/
-skillhub doctor                                        lista los hallazgos; solo lee
-skillhub doctor fix <hallazgo> [--repair <tipo>] [--canonical <ruta>] [--to <harness>]
+skillhub skills list [--by-theme] [--theme <id>]       the skills, with what each one is for; by theme if you want
+skillhub skills show <skill> [--json]                  what it is for, theme, status, agents that see it, source and activity
+skillhub skills themes <skill> (--set <themes> | --auto)  corrects the themes of a skill, or goes back to the automatic ones
+skillhub skills summarize (<skill> | --all) [--yes]    optional: asks the AI you configured for the “what it is for” line
+skillhub skills install <source> [--to <agent>...]     installs from GitHub or a website after reviewing it
+skillhub skills remove <skill> [--allow-provider]      removes an independent skill (or a provider one with --allow-provider)
+skillhub skills disable <skill>                        disables it in all its managed destinations
+skillhub skills enable <skill>                         enables it with the links it had
+skillhub skills link <skill> --to <agent>              links it in an agent
+skillhub skills unlink <skill> --from <agent>          removes its link in an agent
+skillhub skills adopt-off                              adopts the skills of ~/.agents/skills/OFF/ as disabled
+skillhub project copy --from <path|global> [--theme <id>]... [--skill <name>]... [--dry-run] [--yes --plan <id>]
+                                                       copies skills from another project or from your global ones into the current project
+skillhub doctor                                        lists the findings; it only reads
+skillhub doctor fix <finding> [--repair <type>] [--canonical <path>] [--to <agent>] [--approve-warnings]
 
-skillhub skills search <consulta> [--limit n] [--json] [--refresh]   busca en skills.sh
-skillhub skills popular [--limit n] [--json] [--refresh]             las más instaladas, por temas
-
-skillhub packs list [--json]                           lista los borradores de packs
-skillhub packs create <pack> [--description <texto>]   crea un borrador de pack vacío
-skillhub packs show <pack> [--json]                    muestra sus miembros y la salud observada
-skillhub packs add <pack> <skill>                      agrega una skill observada al borrador
-skillhub packs remove <pack> <skill>                   quita un miembro del borrador
+skillhub skills search <query> [--limit n] [--json] [--refresh]   searches skills.sh
+skillhub skills popular [--theme theme] [--limit n] [--json] [--refresh]   the most installed, by theme
 ```
 
-Los borradores de packs se guardan en el archivo versionado `packs.json` dentro del directorio de estado de
-skillhub (`StateDir`), bajo el mismo lock de estado (`StateStore.Lock`), sin tocar carpetas de skills,
-enlaces ni `.skill-lock.json`. El archivo valida invariantes de identidad (sin nombres de pack duplicados ni
-miembros vacíos) al leer y escribir. Una fila que solo existe en `.skill-lock.json` sin carpeta ni `SKILL.md`
-en disco no se considera observada: no puede agregarse como miembro nuevo y, si ya estaba guardada, se
-muestra como `no observada` (`not_observed`) conservando su referencia. Si `packs.json` no se puede leer,
-`skills show` sigue funcionando y omite la pertenencia a packs en lugar de mostrarla vacía.
+The management commands (the second group, except `doctor`) and `project copy` also accept `--dry-run` and
+`--yes --plan <id>`. `<agent>` is the `id` of an agent, such as `claude-code` or `opencode`:
+`skillhub scan` shows them. In `skills install` and `doctor fix`, `--to` can be repeated or separated
+with commas.
 
-Los comandos de gestión (el segundo grupo, salvo `doctor`) admiten además `--dry-run` y
-`--yes --plan <id>`. `<harness>` es el `id` de un agente, como `claude-code` u `opencode`:
-`skillhub scan` los muestra. En `skills install` y `doctor fix`, `--to` se puede repetir o separar con
-comas.
+### How to refer to a skill
 
-### Cómo se indica una skill
+`<skill>` is the name of the skill or its `id`: `lock:<name>`, `parked:<key>`, `git:<path>` or
+`dir:<path>`, with the path relative to the home. If a name matches more than one skill, the command
+refuses and lists the `id`s: run it again with the `id` you want. In `skills remove` you can give the
+store key or the exact identifier (`dir:<path>`, `lock:<name>`, `parked:<key>`,
+`project:.agents/skills/<name>` or `project:.claude/skills/<name>`); when anything is ambiguous it
+refuses instead of removing several copies by name. Skills in provider areas are rejected by default;
+with `--allow-provider` you can plan their reversible removal (it shows an explicit warning that it
+only deletes files from the disk without updating the provider's state or manifest, and it is undone
+with `skillhub undo`). If a provider skill lives inside a Git clone (`git:<path>`), `--allow-provider`
+removes the whole root folder of the clone reversibly, warning which skills it includes.
+`_shared/`, diagnostic profiles, symbolic links and non-provider git clones stay blocked.
 
-`<skill>` es el nombre de la skill o su `id`: `lock:<nombre>`, `parked:<clave>`, `git:<ruta>` o
-`dir:<ruta>`, con la ruta relativa al home. Si un nombre corresponde a más de una skill, el comando se
-niega y lista los `id`: vuelve a ejecutarlo con el `id` que quieras. En `skills remove` puedes indicar la
-clave del almacén o el identificador exacto (`dir:<ruta>`, `lock:<nombre>`, `parked:<clave>`,
-`project:.agents/skills/<nombre>` o `project:.claude/skills/<nombre>`); ante cualquier ambigüedad se niega
-en lugar de eliminar varias copias por nombre. Las skills en zonas de proveedor se rechazan por defecto;
-con `--allow-provider` puedes planificar su eliminación reversible (muestra un aviso explícito de que solo
-borra archivos del disco sin actualizar el estado ni el manifiesto del proveedor, y se deshace con `skillhub undo`).
-Si una skill de proveedor vive dentro de un clon de Git (`git:<ruta>`), `--allow-provider` elimina la
-carpeta raíz completa del clon de forma reversible avisando qué skills incluye.
-`_shared/`, los perfiles de diagnóstico, los enlaces simbólicos y los clones de git no-proveedor siguen bloqueados.
+### JSON output of `skills show`
 
-### Salida JSON de `skills show`
+`skillhub skills show <skill> --json` returns a JSON object with the raw values (unescaped):
 
-`skillhub skills show <skill> --json` devuelve un objeto JSON con los valores crudos (sin escapar):
+- `id`, `name`, `aliases` (optional), `description` (optional): identity and metadata of the skill.
+- `skillhub_state`: status in skillhub (`"active"`, `"disabled"`, `"disabled_by_hand"` or `"ignored"`).
+- `state` (optional) and `issues` (optional): update status and inventory issues.
+- `origin`: source (`kind`, and `lock` or `git_clone` as appropriate).
+- `sightings`: list of agents that see it (`harness`, `harness_name`, `kind` and `entry`).
+- `locations`: locations detected on disk (`path`, `agent_id`, `kind`, `content_tree_sha`).
+- `activity`: skillhub's history for this skill (`at`, `action`, `target`, `v2`, and optionally
+  `operation` and `undo`).
+- `disabled_since` and `return_to` (optional): date and return agents when it is disabled with skillhub.
+- `themes`, `technologies` (optional), `summary` (optional) and `summary_source`: the themes of the skill
+  (ids, the main one first and at most two), the technologies it mentions, the “what it is for” line and
+  where they come from (`"rules"`: the automatic rules; `summary_source` is `"ai"` when the line is the AI's
+  summary of the current content, in the language of the app). A skill disabled with skillhub does not have its
+  folder in view and is classified only by its name, with no `summary`. They were added at the end: no
+  earlier field changes.
+- `themes_source` (`"user"`) and `themes_stale` (optional): they only appear when you corrected the
+  themes of the skill with `skills themes`; `themes_stale` is `true` if the skill changed since then
+  (“may be out of date”).
 
-- `id`, `name`, `aliases` (opcional), `description` (opcional): identidad y metadatos de la skill.
-- `skillhub_state`: estado en skillhub (`"active"`, `"disabled"`, `"disabled_by_hand"` o `"ignored"`).
-- `state` (opcional) e `issues` (opcional): estado de actualización e incidencias del inventario.
-- `origin`: origen (`kind`, y `lock` o `git_clone` según corresponda).
-- `sightings`: lista de agentes que la ven (`harness`, `harness_name`, `kind` y `entry`).
-- `locations`: ubicaciones detectadas en disco (`path`, `agent_id`, `kind`, `content_tree_sha`).
-- `activity`: historial de skillhub para esta skill (`at`, `action`, `target`, `v2`, y opcionalmente `operation` y `undo`).
-- `disabled_since` y `return_to` (opcionales): fecha y agentes de retorno cuando está desactivada con skillhub.
-- `packs`: lista de borradores de packs a los que pertenece (`name` y `description` opcional); se omite si el archivo de packs no puede leerse.
+### Exit codes
 
-### Códigos de salida
+`0` success and `2` error or refusal. `check --exit-code` ends with `1` when there are pending updates;
+without that option, having them is still a success. `updates apply` ends with `2` if any update was
+rejected or failed.
 
-`0` éxito y `2` error o rechazo. `check --exit-code` termina con `1` cuando hay actualizaciones
-pendientes; sin esa opción, tenerlas sigue siendo un éxito. `updates apply` termina con `2` si alguna
-actualización fue rechazada o falló.
+### Updates in detail
 
-### Actualizaciones en detalle
+- **The confirmation only covers what was shown.** `updates apply` shows the `id` of each candidate, the
+  version it leads to and its risk labels, and asks for confirmation. If a check replaced a candidate in
+  the meantime, it is rejected and has to be reviewed again. `--yes` approves the candidates that are
+  pending at the moment it runs, without showing them to you first. Without a terminal and without
+  `--yes`, `apply` refuses.
+- **A skill you edited by hand** is reviewed with two diffs: your changes (from the registered version to
+  the installed one) and the author's (from the registered version to the one in the source repository).
+  `updates show` shows them in two sections and, with `--json`, in the fields `registered_to_installed`
+  and `registered_to_upstream`; in the interactive interface, `v` toggles between the two views of the
+  diff. If the registered version is no longer in the source repository, only the diff from the
+  installed one to the source one is shown (`installed_to_upstream` in JSON) and it is noted. Applying
+  replaces your changes with the author's version; your changes are kept in a backup copy.
+- **`updates apply --all`** leaves out the skills you edited by hand and the blocked ones, and says which;
+  the ones you edited are applied by naming them. The rest are applied one after another, and a failure
+  neither stops nor reverts the others.
+- **Unfinished management operation.** While the record of a management operation exists
+  (`operation-v2.json`, in the state directory), `check`, `updates apply`, `updates skip` and `undo`
+  (also with `--dry-run`) refuse without writing anything and explain why: “a skill management operation
+  is unfinished; run ‘skillhub recover’”. `recover --dry-run` says so, and `recover` resolves it: it
+  reverts it if it had not completed or finishes closing it if it had already completed. If an update
+  was also left interrupted, a second `recover` resolves it. The background review does not notify or
+  save anything in the meantime either.
 
-- **La confirmación vale solo para lo que se mostró.** `updates apply` muestra el `id` de cada
-  candidato, la versión a la que lleva y sus etiquetas de riesgo, y pide confirmación. Si una revisión
-  reemplazó un candidato mientras tanto, se rechaza y hay que revisarlo de nuevo. `--yes` aprueba los
-  candidatos pendientes en el momento de ejecutarse, sin mostrártelos antes. Sin una terminal y sin
-  `--yes`, `apply` se niega.
-- **Una skill que editaste a mano** se revisa con dos diffs: tus cambios (de la versión registrada a la
-  instalada) y los del autor (de la versión registrada a la del repositorio de origen). `updates show`
-  los muestra en dos secciones y, con `--json`, en los campos `registered_to_installed` y
-  `registered_to_upstream`; en la interfaz interactiva, `v` alterna entre las dos vistas del diff. Si la
-  versión registrada ya no está en el repositorio de origen, se muestra solo el diff de la instalada a la
-  de origen (`installed_to_upstream` en JSON) y se indica. Aplicar reemplaza tus cambios por la versión
-  del autor; tus cambios se conservan en una copia de respaldo.
-- **`updates apply --all`** deja fuera las skills que editaste a mano y las bloqueadas, e indica cuáles;
-  las que editaste se aplican nombrándolas. Las demás se aplican una tras otra, y un fallo no detiene ni
-  revierte a las otras.
-- **Operación de gestión sin terminar.** Mientras exista el registro de una operación de gestión
-  (`operation-v2.json`, en el directorio de estado), `check`, `updates apply`, `updates skip` y `undo`
-  (también con `--dry-run`) se niegan sin escribir nada y lo explican: «hay una operación de gestión de
-  skills sin terminar; ejecuta «skillhub recover»». `recover --dry-run` lo dice, y `recover` la
-  resuelve: la revierte si no llegó a completarse o termina de cerrarla si ya se había completado. Si
-  además quedó interrumpida una actualización, un segundo `recover` la resuelve. La revisión en segundo
-  plano tampoco notifica ni guarda nada mientras tanto.
+### Skill management in detail
 
-### Gestión de skills en detalle
+A managed skill lives only once in the store, `~/.agents/skills/<key>`, and each destination agent that
+does not read the store directly sees it through a symbolic link.
 
-Una skill administrada vive una sola vez en el almacén, `~/.agents/skills/<clave>`, y cada agente de
-destino que no lee el almacén directamente la ve por un enlace simbólico.
+- **The plan and its identifier.** Each command first shows its plan: the steps, the links that are
+  removed or created, the agents that keep seeing the skill, the links in folders skillhub does not touch
+  that will be left broken, the other copies with the same name, the pending updates that will become
+  superseded, the agents open right now and which ones should be reloaded afterwards. It ends with the
+  plan identifier, which covers the action, the destinations, the copy that is kept, the source and the
+  state of the lock.
+- **The approval.** Without options, the command asks for confirmation in the terminal, and the
+  confirmation only covers the plan it showed. Without a terminal it refuses. `--dry-run` shows the plan
+  and writes nothing; if there is an interrupted operation, it refuses just like the real run and asks
+  for `skillhub recover`. `--yes` requires `--plan <id>`, the identifier of a plan you saw: for example,
+  `skillhub skills disable my-skill --dry-run` and then
+  `skillhub skills disable my-skill --yes --plan <id>`. Without `--plan`, `--yes` refuses and explains
+  how to get it.
+- **Plan changed.** When approving, skillhub calculates the plan again. If it is no longer the one you
+  approved (for example, because a new link appeared or the lock changed), it refuses, shows the new
+  identifier and runs nothing: it never silently runs a regenerated plan.
+- **Install.** From GitHub: `owner/repo`, `owner/repo@skill`, `owner/repo/path` or the URL
+  `github.com/o/r/tree/ref/path`. Also from a website that publishes its skills at
+  `/.well-known/agent-skills/`, as `npx skills add <url>` does: `https://site@skill`, for example
+  `skillhub skills install https://uizze.sh@ui-taste` (without `@skill`, the site must publish only one).
+  Before the plan it shows the complete review of the prepared copy: files, risk labels and diff against
+  an empty folder. Every install carries the label “new permissions”, because the whole skill is new on
+  this machine. Without `--to`, the destinations are the detected agents that are proposed; it is a
+  proposal you approve with the plan, never an automatic permission. The identifier of an install ends
+  in `@<milliseconds>`: it is the time recorded by its lock entry, and with it `--yes --plan` calculates
+  exactly the same plan again. While there is a pending operation, install refuses before writing
+  anything and asks for `skillhub recover`. GitHub errors (a repository or a ref that does not exist,
+  the rate limit, gh with no session or no network) are explained in plain words.
+- **The prepared copy** for the review lives in `~/.agents/.skillhub/staging/` only while it is in use:
+  if the plan is not applied (`--dry-run`, a refusal, a changed plan or a confirmation that does not
+  arrive), it is deleted, and also when the install is undone, so the home stays as it was. If skillhub
+  was cut off while preparing or deleting that copy, and there is no pending operation, whatever is left
+  in `staging/` belongs to no one: `skillhub recover` deletes it and says it removed incomplete
+  leftovers, and the next install deletes it too. While there is a pending operation, `staging/` is not
+  touched.
+- **Installing from a website.** The source is shown as “website uizze.sh (not GitHub)”. skillhub looks
+  for the index where `npx skills` 1.9.0 looks for it: `/.well-known/agent-skills/index.json` and then
+  `/.well-known/skills/index.json`; if the URL has a path, only under that path, never at the root of
+  the site. It accepts the old index (`files[]`) and the one from version 0.2.0 (`url` and `digest`,
+  which is verified); a skill published as a compressed archive is not installed. It is read only over
+  `https`, with `curl`, without following redirects, and only files from the same site and under the
+  given address, with simple paths (no `..`, absolute paths, control characters or backslashes). Limits:
+  500 files, 8 MiB per file and 32 MiB in total. The review, the labels, the diff, the plan, the approval
+  tied to the plan, the undo and `recover` are the same as for GitHub. The lock entry is the one
+  `npx skills` 1.9.0 writes (`sourceType: "well-known"`, `sourceBaseUrl` and `wellKnownDigest`, with no
+  `ref`). Updates of a skill from a website are not checked yet: `skillhub check` shows it as “web
+  source: the update review will come later”, and it does not count as a failure.
+- **Empty folders of its own.** No operation leaves `~/.agents/.skillhub/disabled` or `~/.agents/.skillhub`
+  empty: when you enable the last disabled skill, for example, they are removed. A folder that is not
+  skillhub's, or that has something in it, is never removed, and if you turned one of those folders into
+  a symbolic link or a file, it is left as it is.
+- **Reload.** The list “Afterwards, reload the skills in:” includes every agent that reads the directory
+  that changes (OpenCode, for example, also reads the Claude Code skills directory) and never fewer than
+  the plan shows. `adopt-off` counts among its destinations the agents whose links it removes, such as
+  Claude Code, because of the links in its own `OFF/` folder.
+- **Disable** removes the links of the skill, stores its folder apart, in
+  `~/.agents/.skillhub/disabled`, and also its lock entry, so `npx skills update` does not reinstall it.
+  An agent that has a copy of its own keeps seeing it, and the plan warns about it.
+- **Enable with a disabled neighbor.** The lock entries go back to their position in the reverse order
+  from the one they left in. If a neighbor is still disabled, `enable` refuses and names the skill that
+  has to be enabled first.
+- **Remove** leaves everything in a backup copy reversible with `undo`. It accepts a global skill of the
+  store (enabled or disabled), an independent global folder in the skills directory of a configured
+  agent or disabled by hand in `~/.agents/skills/OFF/`, or a real folder directly in `.agents/skills` or
+  `.claude/skills` of the project from which you opened skillhub, selecting it by its exact identifier
+  (`dir:<path>`, `lock:<name>`, `parked:<key>`, `project:.agents/skills/<name>` or
+  `project:.claude/skills/<name>`). The confirmation shows the exact paths, removes only the safe links of
+  its own and the chosen folder, and does not alter lock entries, global namesakes or copies in other
+  scopes. When removing a real folder of the current project, it also removes the direct symbolic links
+  of the same project that point to that folder so as not to leave broken links (without touching links
+  that point elsewhere), and `undo` (or `z` in the TUI) restores both the folder and those links with
+  their exact target. It rejects arbitrary paths, roots or symbolically linked copies (choosing a link
+  directly is still rejected), other projects (parent or neighbor), provider or profile copies, and git
+  clones (or folders with `.git`). To undo or recover a project operation, you must reopen skillhub in
+  that same project. If the removal completed but marking its pending updates as superseded failed, it is
+  reported as a success with a warning. Removing a disabled skill without a folder (an entry stored apart
+  with the `park_entry` repair) discards only its record; the plan says so with “No folder”.
+- **Doctor** only reads. `doctor fix` applies the only repair the finding admits; if it admits several,
+  it lists them and asks you to choose one with `--repair`, and if it admits none, it explains why (for
+  example, the gentle-ai copies are only reported). `<finding>` is the identifier that `skillhub doctor`
+  shows. To merge copies that differ (the `adopt` repair), `--canonical <path>` chooses the copy that is
+  kept.
+- **Reinstall** a lock entry without a folder: `skillhub doctor fix <finding> --repair reinstall`. It
+  shows the same review as `skills install` of the source that the entry records on GitHub and then a
+  plan that removes that entry and adds it again with the reviewed tree, along with the folder and the
+  links. `--to` chooses the destinations, as in install, and is only accepted with this repair; in the
+  same way, `--canonical` is only accepted with `adopt`. It is approved like an install (the identifier
+  ends in `@<milliseconds>`) and is undone with `skillhub undo v2:reinstall --to <snapshot>`. It refuses
+  if the lock no longer has the entry, if the entry pins a `ref` (skillhub never removes a `ref`) or if
+  it records another source; an entry that does not come from GitHub cannot be reinstalled.
+- **A skill missing from the project:** inside a project, `skillhub doctor` also lists the skills its
+  `skills-lock.json` records and whose folder is not in `.agents/skills` or `.claude/skills`
+  (`missing_in_project:<name>`; in the TUI, the row says "Missing from the project", in the themed
+  view and in Health). It only reports what it read: a folder it cannot read is not "missing". Repair
+  it with `skillhub doctor fix missing_in_project:<name> --repair install_in_project`, which shows the
+  review of the skill on GitHub, at the commit the lock records, and then the plan; or with
+  `--repair copy_from_global`, offered only when one of your global skills has the same origin and the
+  same content as the lock, which copies it without the network. Neither writes the lock or a `ref`.
+  If the plan has warnings (the lock records no commit, so the tip of the repository is installed, or
+  the downloaded content no longer matches the `computedHash` the lock records), it runs only with
+  `--approve-warnings` (in the TUI, with `a`). In the TUI, on the row of a missing skill, `i` installs it from GitHub and `b` copies it from your globals (when they match). It is undone with `skillhub undo v2:restore-missing`:
+  the folder goes and the lock entry stays. Only skills of GitHub are reinstalled; any other origin
+  is reported with its reason and no action.
+- **Linked dotfiles.** If a configuration directory, such as `~/.claude`, is a symbolic link (for
+  example, managed with stow), the links that `link`, `install` and the repairs create are relative to
+  its real path, as `npx skills` writes them, and therefore they resolve.
 
-- **El plan y su identificador.** Cada comando muestra primero su plan: los pasos, los enlaces que se
-  quitan o se crean, los agentes que siguen viendo la skill, los enlaces en carpetas que skillhub no toca
-  y que quedarán rotos, las otras copias con el mismo nombre, las actualizaciones pendientes que pasarán
-  a reemplazadas, los agentes abiertos ahora y cuáles conviene recargar después. Termina con el
-  identificador del plan, que cubre la acción, los destinos, la copia que se conserva, el origen y el
-  estado del lock.
-- **La aprobación.** Sin opciones, el comando pide confirmación en la terminal, y la confirmación vale
-  solo para el plan que mostró. Sin una terminal se niega. `--dry-run` muestra el plan y no escribe nada;
-  si hay una operación interrumpida, se niega igual que la ejecución real y pide `skillhub recover`.
-  `--yes` exige `--plan <id>`, el identificador de un plan que viste: por ejemplo,
-  `skillhub skills disable mi-skill --dry-run` y después
-  `skillhub skills disable mi-skill --yes --plan <id>`. Sin `--plan`, `--yes` se niega y explica cómo
-  obtenerlo.
-- **Plan cambiado.** Al aprobar, skillhub vuelve a calcular el plan. Si ya no es el que aprobaste (por
-  ejemplo, porque apareció un enlace nuevo o cambió el lock), se niega, muestra el identificador nuevo y
-  no ejecuta nada: nunca ejecuta en silencio un plan regenerado.
-- **Instalar.** Desde GitHub: `owner/repo`, `owner/repo@skill`, `owner/repo/ruta` o la URL
-  `github.com/o/r/tree/ref/ruta`. También desde un sitio web que publica sus skills en
-  `/.well-known/agent-skills/`, como hace `npx skills add <url>`: `https://sitio@skill`, por ejemplo
-  `skillhub skills install https://uizze.sh@ui-taste` (sin `@skill`, el sitio debe publicar una sola).
-  Antes del plan muestra la revisión completa de la copia preparada: archivos, etiquetas de riesgo y diff
-  contra una carpeta vacía. Toda instalación lleva la etiqueta «permisos nuevos», porque la skill entera
-  es nueva en esta máquina. Sin `--to`, los destinos son los agentes detectados que se proponen; es una
-  propuesta que apruebas con el plan, nunca un permiso automático. El identificador de una instalación
-  termina en `@<milisegundos>`: es la hora que registra su entrada del lock, y con ella `--yes --plan`
-  vuelve a calcular exactamente el mismo plan. Mientras haya una operación pendiente, instalar se niega
-  antes de escribir nada y pide `skillhub recover`. Los errores de GitHub (un repositorio o un ref que no
-  existen, el límite de uso, gh sin sesión o sin red) se explican en español.
-- **La copia preparada** para la revisión vive en `~/.agents/.skillhub/staging/` solo mientras se usa:
-  si el plan no se aplica (`--dry-run`, una negativa, un plan cambiado o una confirmación que no llega),
-  se borra, y también al deshacer la instalación, así que el home queda como estaba. Si skillhub se cortó
-  mientras preparaba o borraba esa copia, y no hay ninguna operación pendiente, lo que quede en
-  `staging/` no es de nadie: `skillhub recover` lo borra y dice que eliminó restos incompletos, y la
-  siguiente instalación también lo borra. Mientras haya una operación pendiente, `staging/` no se toca.
-- **Instalar desde un sitio web.** El origen se muestra como «sitio web uizze.sh (no es GitHub)».
-  skillhub busca el índice donde lo busca `npx skills` 1.9.0: `/.well-known/agent-skills/index.json` y
-  después `/.well-known/skills/index.json`; si la URL tiene una ruta, solo bajo esa ruta, nunca en la
-  raíz del sitio. Acepta el índice antiguo (`files[]`) y el de la versión 0.2.0 (`url` y `digest`, que
-  se verifica); una skill publicada como archivo comprimido no se instala. Se lee solo por `https`, con
-  `curl`, sin seguir redirecciones, y solo archivos del mismo sitio y bajo la dirección indicada, con
-  rutas simples (sin `..`, rutas absolutas, caracteres de control ni barras invertidas). Límites: 500
-  archivos, 8 MiB por archivo y 32 MiB en total. La revisión, las etiquetas, el diff, el plan, la
-  aprobación ligada al plan, el deshacer y `recover` son los de GitHub. La entrada del lock es la que
-  escribe `npx skills` 1.9.0 (`sourceType: "well-known"`, `sourceBaseUrl` y `wellKnownDigest`, sin
-  `ref`). Las actualizaciones de una skill de un sitio web todavía no se revisan: `skillhub check` la
-  muestra como «origen web: la revisión de actualizaciones llegará después», y no cuenta como fallo.
-- **Carpetas propias vacías.** Ninguna operación deja vacías `~/.agents/.skillhub/disabled` ni
-  `~/.agents/.skillhub`: al activar la última skill desactivada, por ejemplo, se quitan. Nunca se quita
-  una carpeta que no sea de skillhub ni una que tenga algo, y si convertiste una de esas carpetas en un
-  enlace simbólico o en un archivo, se deja tal cual.
-- **Recargar.** La lista «Después, recarga las skills en:» incluye todos los agentes que leen el
-  directorio que cambia (OpenCode, por ejemplo, también lee el directorio de skills de Claude Code) y
-  nunca menos de los que muestra el plan. `adopt-off` cuenta entre sus destinos los agentes cuyos
-  enlaces quita, como Claude Code, por los enlaces de su propia carpeta `OFF/`.
-- **Desactivar** quita los enlaces de la skill, guarda aparte su carpeta, en
-  `~/.agents/.skillhub/disabled`, y también su entrada del lock, para que `npx skills update` no la
-  reinstale. Un agente que tiene una copia propia la sigue viendo, y el plan lo avisa.
-- **Activar con una vecina desactivada.** Las entradas del lock vuelven a su posición en el orden
-  inverso al que salieron. Si una vecina sigue desactivada, `enable` se niega y nombra la skill que hay
-  que activar primero.
-- **Eliminar** deja todo en una copia de respaldo reversible con `undo`. Acepta una skill global del
-  almacén (activa o desactivada), una carpeta global independiente en el directorio de skills de un
-  agente configurado o desactivada a mano en `~/.agents/skills/OFF/`, o una carpeta real directa en
-  `.agents/skills` o `.claude/skills` del proyecto desde el que abriste skillhub, seleccionándola por su
-  identificador exacto (`dir:<ruta>`, `lock:<nombre>`, `parked:<clave>`, `project:.agents/skills/<nombre>`
-  o `project:.claude/skills/<nombre>`). La confirmación muestra las rutas exactas, quita solo los enlaces
-  propios seguros y la carpeta elegida, y no altera entradas del lock, homónimos globales ni copias de
-  otros ámbitos. Al eliminar una carpeta real del proyecto actual, también quita los enlaces simbólicos
-  directos del mismo proyecto que apuntan a esa carpeta para no dejar enlaces rotos (sin tocar enlaces que
-  apuntan a otro sitio), y `undo` (o `z` en la TUI) restaura tanto la carpeta como esos enlaces con su
-  destino exacto. Rechaza rutas arbitrarias, raíces o copias enlazadas simbólicamente (elegir directamente
-  un enlace sigue rechazándose), otros proyectos (superiores o vecinos), copias de proveedores o perfiles,
-  y clones de git (o carpetas con `.git`). Para deshacer o recuperar una operación de proyecto, debes
-  volver a abrir skillhub en ese mismo proyecto. Si la eliminación se completó pero falló marcar como reemplazadas sus actualizaciones pendientes, se informa
-  como un éxito con un aviso. Eliminar una skill desactivada sin carpeta (una entrada guardada aparte con
-  la reparación `park_entry`) descarta solo su registro; el plan lo indica con «Sin carpeta».
-- **Doctor** solo lee. `doctor fix` aplica la única reparación que admite el hallazgo; si admite varias,
-  las lista y pide que elijas una con `--repair`, y si no admite ninguna, explica por qué (por ejemplo,
-  las copias de gentle-ai solo se informan). `<hallazgo>` es el identificador que muestra `skillhub doctor`. Para unir copias que
-  difieren (la reparación `adopt`), `--canonical <ruta>` elige la copia que se conserva.
-- **Reinstalar** una entrada del lock sin carpeta: `skillhub doctor fix <hallazgo> --repair reinstall`.
-  Muestra la misma revisión que `skills install` del origen que registra la entrada en GitHub y después
-  un plan que quita esa entrada y la vuelve a añadir con el árbol revisado, junto con la carpeta y los
-  enlaces. `--to` elige los destinos, como al instalar, y solo se admite con esta reparación; del mismo
-  modo, `--canonical` solo se admite con `adopt`. Se aprueba igual que una instalación (el identificador
-  termina en `@<milisegundos>`) y se deshace con `skillhub undo v2:reinstall --to <snapshot>`. Se niega
-  si el lock ya no tiene la entrada, si la entrada fija un `ref` (skillhub nunca quita un `ref`) o si
-  registra otro origen; una entrada que no viene de GitHub no se puede reinstalar.
-- **Dotfiles enlazados.** Si un directorio de configuración, como `~/.claude`, es un enlace simbólico
-  (por ejemplo, gestionado con stow), los enlaces que crean `link`, `install` y las reparaciones son
-  relativos a su ruta real, como los escribe `npx skills`, y por eso resuelven.
+### Search skills.sh
 
-### Buscar en skills.sh
+- `skills search` and `skills popular` install nothing. To install a result use
+  `skillhub skills install <source>`, with the usual review, plan and undo: `owner/repo@skill` for
+  GitHub, or `https://site@skill` for a result from a website that publishes
+  `/.well-known/agent-skills/` (for example `https://uizze.sh@ui-taste`), which is marked as “website
+  (not GitHub)”. A result that the install does not support is marked as not installable.
+- “Popular” is not the official skills.sh ranking, which requires a credential: it is built from the
+  fixed searches of each theme in the list of themes (for example, `media`: `video`, `image` and
+  `audio`), without repeats and sorted by installs. `skills popular --theme <id>` shows only those of one
+  theme (the ids are in `skills popular --help`); without `--theme`, those of all of them. `Other` has no
+  popular ones. Each query can update the cache of its own, `catalog.json`; it never touches your skills
+  folders, the locks or the project.
+- `--limit` goes from 1 to 100; by default, 20 in `search` and 30 in `popular`.
+- The results are kept for an hour in the cache; `--refresh` queries again. If skills.sh does not
+  respond and there are saved results, they are used with a warning.
+- It requires `curl`. `SKILLS_API_URL` changes the address of the catalog (`https` only).
 
-- `skills search` y `skills popular` no instalan nada. Para instalar un resultado usa
-  `skillhub skills install <origen>`, con la revisión, el plan y el deshacer de siempre:
-  `owner/repo@skill` para GitHub, o `https://sitio@skill` para un resultado de un sitio web que publica
-  `/.well-known/agent-skills/` (por ejemplo `https://uizze.sh@ui-taste`), que se marca como «sitio web
-  (no es GitHub)». Un resultado que la instalación no admite se marca como no instalable.
-- «Populares» no es el ranking oficial de skills.sh, que exige una credencial: se arma con búsquedas por
-  tema (react, testing, python, docs, design, git, typescript, security, data y agent), ordenadas por
-  instalaciones.
-- `--limit` va de 1 a 100; por defecto, 20 en `search` y 30 en `popular`.
-- Los resultados se guardan una hora en la caché; `--refresh` vuelve a consultar. Si skills.sh no
-  responde y hay resultados guardados, se usan con un aviso.
-- Requiere `curl`. `SKILLS_API_URL` cambia la dirección del catálogo (solo `https`).
+### Copy skills into a project
 
-### La interfaz interactiva
+`skillhub project copy` and, in the interface, `p` on tab **3 Install** (only inside a project) bring skills
+from another project, or from your global skills, into the current project, which is the folder you run
+skillhub from. Nothing is copied until you approve the plan.
 
-- **Cuatro pestañas:** 1 Skills, 2 Actualizar, 3 Instalar y 4 Salud; `tab` las recorre. Entre
-  paréntesis, cuántas skills hay, cuántas actualizaciones están pendientes y cuántos problemas se pueden
-  reparar. `h` abre el Historial y `c` los Ajustes desde cualquier pestaña; `esc` vuelve. `r` revisa si
-  hay actualizaciones, `ctrl+r` o `f5` recarga el inventario local desde disco y `q` sale.
-- **Teclas:** todas son letras minúsculas. Si Bloq Mayús está activado, la mayúscula hace lo mismo, pero
-  nunca se muestra; lo que escribes en un filtro o en un campo conserva sus mayúsculas. Ninguna letra
-  tiene dos significados en la misma pestaña. Las listas se mueven con las flechas, PgUp, PgDn, `home` y
-  `end`. La línea de abajo muestra siempre las teclas de la pestaña y de la fila actual; `?` abre la
-  ayuda de la pestaña.
-- **Skills:** arriba, un resumen («17 skills · 12 activas · 5 desactivadas · 2 con actualización · 3 con
-  problemas», más «· 2 ignoradas» cuando ignoras alguna). A la izquierda, la lista con un ícono por fila
-  (`●` activa, `↑` con una actualización, `○` desactivada, `⚠` con problemas, `-` ignorada); a la
-  derecha, el panel de la skill: primero su situación y el paso recomendado, después su descripción, los
-  agentes que la ven de verdad, su origen y las acciones que admite. El panel solo ofrece acciones que la
-  app puede planificar para esa fila; las skills gestionadas por un proveedor o plugin (como un plugin de
-  Claude Code o `gentle-ai`) muestran la etiqueta `proveedor` e indican quién las gestiona y a qué
-  superficie acudir, y cuando pertenecen a un proveedor confirmado permiten eliminarlas con `e` mostrando
-  un aviso explícito antes de confirmar (en plugins o skills de proveedor instalados como clon de Git,
-  elimina la carpeta completa del clon de forma reversible indicando qué skills incluye). `/` busca,
-  `f` filtra por estado (todas, activas, desactivadas, con
-  problemas, con actualización, ignoradas) y `g` muestra solo lo que ve un agente («Qué ve Claude
-  Code»). Por debajo de 100 columnas, el panel va debajo de la lista.
-- **Teclas de Skills:** `d` desactivar, `a` activar, `e` eliminar (disponible para skills del almacén,
-  desactivadas, en `OFF/`, carpetas globales independientes de un agente que no sean clones de git,
-  copias reales y clones de Git de proveedores confirmados con aviso explícito y respaldo reversible,
-  carpetas reales directas en `.agents/skills` o `.claude/skills` del proyecto actual y filas del filtro
-  «ignoradas», manteniendo la lista `ignore` en `settings.toml`), `l` elegir en qué agentes está
-  (casillas: espacio marca, `enter` confirma; cada enlace que cambia es un plan con su propia
-  confirmación), `o` desactivarla de verdad (una skill apagada a mano en `OFF/` que algunos agentes
-  siguen viendo: adopta todas las de `OFF/` en un solo plan y las nombra), `p` arreglar su enlace roto
-  con la reparación de Salud, `x` ignorar (la oculta de skillhub; tus agentes la siguen usando). Con el
-  filtro «ignoradas», `x` deja de ignorar la skill elegida y vuelve a aparecer en Skills. Ignorar o dejar
-  de ignorar solo cambia `settings.toml`; nunca toca los archivos de la skill.
-- **Confirmaciones:** empiezan con una pregunta («¿Desactivar agent-browser?») y unas pocas líneas en
-  palabras simples: qué va a pasar, en qué agentes, qué no se pierde, cómo se deshace y qué hay que
-  recargar. Debajo, `[s] Sí  [n] No  [v] Ver detalles`: `v` muestra el detalle técnico (rutas, pasos,
-  lock e identificador del plan), el mismo que imprime la línea de comandos. Cada acción se aplica solo
-  cuando confirmas con `s` (o `enter`) y aprueba exactamente ese plan; si el plan cambió mientras lo
-  mirabas, se muestra el nuevo y vuelve a preguntar. Mientras una operación corre, ninguna otra tecla de
-  escritura actúa.
-- **Deshacer:** después de aplicar algo, la línea de estado dice «Listo: … [z] deshacer»; `z` abre su
-  deshacer, con resumen y confirmación. En el Historial, cada línea se lee en palabras simples
-  («Desactivaste agent-browser — hace 2 horas — se puede deshacer [u]») y `u` deshace esa operación.
-- **Actualizar:** cada actualización lleva un semáforo de riesgo con su consecuencia: `● bajo` (cambia
-  solo texto, es decir, las instrucciones que lee el agente), `▲ medio` (scripts, binarios o una edición
-  tuya) y `◆ revisar` (permisos de ejecución o texto sospechoso). `enter` muestra los cambios, `a` aplica
-  esta, `o` omite esta versión y `t` aplica todas, una por una y sin las modificadas por ti ni las
-  bloqueadas.
-- **Instalar:** muestra las skills populares de skills.sh al abrir la pestaña. Pulsa `/` para buscar,
-  `esc` para volver a las populares o `u` para recargar el catálogo. La ficha muestra el origen, las
-  instalaciones y si la skill ya está instalada o podría ser un duplicado. Con `enter` eliges un
-  resultado para revisar. También puedes pulsar `o` y escribir un origen de GitHub (`owner/repo…`)
-  o de un sitio web (`https://sitio[/ruta][@skill]`), aunque el catálogo no esté disponible. Tanto
-  desde el catálogo como desde un origen escrito, primero revisas el contenido y sus cambios, luego
-  eliges los agentes con casillas y solo se instala si confirmas el plan.
-- **Salud:** los hallazgos se agrupan por skill; los que no tienen una skill asociada aparecen aparte.
-  Cada hallazgo explica el problema y, cuando corresponde, propone una reparación. Las copias de
-  gentle-ai se resumen en una sola línea, porque skillhub no las toca. `enter` muestra cómo reparar el
-  hallazgo elegido. Ante dos skills con el mismo nombre, `m` compara sus rutas, los agentes que las ven
-  y las diferencias entre archivos, sin modificar nada. El mismo atajo aparece en la ficha de la skill
-  cuando hay otra con el mismo nombre; `esc` vuelve a la vista anterior.
-- **Ajustes:** cada ajuste lleva una línea que dice qué hace. En «Ignoradas», `enter` abre una casilla
-  por skill ignorada, todas marcadas: desmarca las que quieras volver a ver y confirma con `enter`. Un
-  nombre de la lista que ya no corresponde a ninguna skill también aparece, para poder quitarlo.
-- Los colores se adaptan al fondo claro u oscuro y desaparecen con `NO_COLOR`; los íconos dicen lo mismo
-  sin ellos.
+- **The origin** is the path of another project (`~/…` and relative paths work) or `global`. In the
+  interface, `tab` switches between typing a project and your global skills. The origin is never changed.
+- **What to copy.** `--theme <id>` copies every skill of a theme (the ids are listed in `skillhub project copy --help`, and an unknown one is refused with the list)
+  and `--skill <name>` one by name; both can be repeated. Without either, the command only lists what the
+  origin offers, by theme, and marks the ones that are already in this project. In the interface the
+  skills are grouped by theme: `space` marks a skill or, on a theme, all of its skills, and `enter` shows
+  the plan.
+- **A skill that is already in the project** (a folder in `.agents/skills` or `.claude/skills`, or an entry
+  with that name, or the name `npx skills` would give it, in `skills-lock.json`) shows “already in this project” and cannot be marked. Copying
+  never replaces anything.
+- **Real files.** If the origin holds a link (for example a global skill in the store), its files are
+  copied, never a link that points outside the project, so the repository can carry them alone.
+- **Where they land**, as `npx skills add` leaves them: the folder in `.agents/skills`, the link in
+  `.claude/skills` and, when the skill has a known origin, its entry in `skills-lock.json` (never with a
+  `ref`). If the project already uses the opposite layout throughout, that one is followed. The skills
+  folders of other agents are not linked: the plan says so.
+- **Entries of special origins.** A skill that came from `local`, `node_modules` or `via` is copied
+  without a lock entry. One that came from a website (`well-known`) or a download is copied with its entry
+  only if its origin is complete and its files still match the hash it recorded; otherwise only the files
+  are copied, and the plan says that the lock cannot restore it. A copy you changed after installing it
+  (its hash no longer matches) is copied without an entry too, with a warning.
+- **From the global skills,** a skill that is in the global lock keeps its source and path; its `ref`, if
+  it has one, is not copied. Skills inside git clones are not offered, because skillhub does not run git
+  (not even to read a clone): they are listed as “could not be read”.
+- **Approval and undo** are those of every operation: `--dry-run` only shows the plan, an interactive run
+  asks, and `--yes --plan <id>` approves a plan you already saw. It is undone with
+  `skillhub undo v2:copy --to <snapshot>`, which removes only what was copied and leaves alone a copy you
+  changed afterwards. The global lock is never touched, and skillhub never runs git in the project:
+  committing the skills is up to you.
 
-### Ajustes
+### The interactive interface
 
-Están en `~/.config/skillhub/settings.toml` (o bajo `XDG_CONFIG_HOME`). Se cambian con
-`skillhub settings set <key> <value>` o desde los Ajustes de la interfaz (`c`):
+- **Four tabs:** 1 Skills, 2 Updates, 3 Install and 4 Health; `tab` cycles through them. In parentheses,
+  how many skills there are, how many updates are pending and how many problems can be repaired. `h`
+  opens the History and `c` the Settings from any tab; `esc` goes back. `r` checks for updates,
+  `ctrl+r` or `f5` reloads the local inventory from disk and `q` quits.
+- **Keys:** they are all lowercase letters. If Caps Lock is on, the capital letter does the same, but it
+  is never shown; what you type in a filter or in a field keeps its capitals. No letter has two meanings
+  in the same tab. Lists move with the arrows, PgUp, PgDn, `home` and `end`. The bottom line always shows
+  the keys of the tab and of the current row; `?` opens the help of the tab.
+- **Skills:** at the top, a summary (“17 skills · 12 enabled · 5 disabled · 2 with update · 3 with
+  problems”, plus “· 2 ignored” when you ignore any). On the left, the skills organized by theme (the
+  default view; see below), with an icon per row (`●` enabled, `↑` with an update, `○` disabled, `⚠`
+  with problems, `-` ignored); on the right, the skill panel: first what it is for, its theme and its
+  technologies; then its situation and the recommended step, the agents that really see it, its source
+  and the actions it admits; at the end, the complete original description. The panel only offers actions
+  that the app can plan for that row; the skills managed by a provider or plugin (such as a Claude Code
+  plugin or `gentle-ai`) show the `provider` label and say who manages them and which surface to go to,
+  and when they belong to a confirmed provider they allow removing them with `e`, showing an explicit
+  warning before confirming (for plugins or provider skills installed as a Git clone, it removes the
+  whole folder of the clone reversibly, saying which skills it includes). `/` searches, `f` filters by
+  status (all, enabled, disabled, with problems, with update, ignored) and `g` shows only what an agent
+  sees (“What Claude Code sees”). Below 100 columns, the panel goes under the list.
+- **Skills by theme:** the Skills tab opens grouped by theme, without you having to classify anything:
+  each heading (`▾ Testing (4)`) says how many skills it has, the themes with the most skills come first
+  (on a tie, in alphabetical order) and “Other” is always last. Each row shows its icon, the name and
+  what it is for. A skill with two themes appears in both: it is the same skill, so any action (remove,
+  disable, choose agents…) done from one of the two places is seen in both and plans exactly the same
+  as from the flat list. `space` or `enter` on a heading folds or unfolds its theme (`←` folds the theme
+  of the row and `→` unfolds it; all start unfolded and the folding is not saved on exit). `/`, `f` and
+  `g` filter inside each theme and hide the themes that end up empty. `w` toggles between this view and
+  the earlier flat list, with its “Global” and “Current project” sections. (`w` was chosen because `v`
+  already opens the skill's `SKILL.md`.) `t` on a skill opens its theme checkboxes (“Which themes does it
+  belong to?”): `↑/↓` choose, `space` marks, `enter` saves (nothing is saved without at least one
+  theme), `a` goes back to the automatic themes and `esc` cancels. A corrected skill carries a `✎` mark
+  next to its name and its panel says “Classification: corrected by you”, with “(may be out of date)”
+  if its content changed. Saving only writes `insights.json`; it touches no skill folder or lock.
+- **Skills keys:** `d` disable, `a` enable, `e` remove (available for store skills, disabled ones, ones in
+  `OFF/`, independent global folders of an agent that are not git clones, real copies and Git clones of
+  confirmed providers with an explicit warning and reversible backup, real folders directly in
+  `.agents/skills` or `.claude/skills` of the current project and rows of the “ignored” filter, keeping
+  the `ignore` list in `settings.toml`), `l` choose which agents it is in (checkboxes: space marks,
+  `enter` confirms; each link that changes is a plan with its own confirmation), `o` really disable it
+  (a skill turned off by hand in `OFF/` that some agents still see: it adopts all the ones in `OFF/` in
+  a single plan and names them), `p` fix its broken link with the Health repair, `x` ignore (it hides it
+  from skillhub; your agents keep using it). With the “ignored” filter, `x` stops ignoring the chosen
+  skill and it appears again in Skills. Ignoring or ceasing to ignore only changes `settings.toml`; it
+  never touches the skill's files.
+- **Confirmations:** they start with a question (“Disable agent-browser?”) and a few lines in plain
+  words: what is going to happen, in which agents, what is not lost, how it is undone and what has to be
+  reloaded. Below, `[y] Yes  [n] No  [v] Show details`: `v` shows the technical detail (paths, steps,
+  lock and plan identifier), the same one the command line prints. Each action is applied only when you
+  confirm with `y` (or `enter`) and approves exactly that plan; if the plan changed while you were
+  looking at it, the new one is shown and it asks again. While an operation runs, no other writing key
+  acts.
+- **Undo:** after applying something, the status line says “Done: … [z] undo”; `z` opens its undo, with
+  a summary and confirmation. In the History, each line reads in plain words (“You disabled
+  agent-browser — 2 hours ago — can be undone [u]”) and `u` undoes that operation.
+- **Updates:** each update carries a risk indicator with its consequence: `● low` (changes only text,
+  that is, the instructions the agent reads), `▲ medium` (scripts, binaries or an edit of yours) and
+  `◆ review` (execute permissions or suspicious text). `enter` shows the changes, `a` applies this
+  one, `o` skips this version and `t` applies all of them, one by one and without the ones modified by
+  you or the blocked ones.
+- **Install:** it shows the popular skills of skills.sh when you open the tab. Press `t` to see the Top
+  of a theme (each press moves to the next one and, after the last, goes back to all), `/` to search,
+  `esc` to go back to the popular ones of the theme or `u` to reload the catalog. The card shows the
+  source, the installs and whether the skill is already installed or could be a duplicate. With `enter`
+  you choose a result to review. You can also press `o` and type a GitHub source (`owner/repo…`) or a
+  website one (`https://site[/path][@skill]`), even if the catalog is not available. Both from the
+  catalog and from a typed source, you first review the content and its changes, then choose the agents
+  with checkboxes and it is only installed if you confirm the plan. Inside a project, `p` opens “Copy
+  skills into this project” (see Copy skills into a project).
+- **Health:** the findings are grouped by skill; the ones with no associated skill appear apart. Each
+  finding explains the problem and, when it applies, proposes a repair. The gentle-ai copies are
+  summarized in a single line, because skillhub does not touch them. `enter` shows how to repair the
+  chosen finding. With two skills with the same name, `m` compares their paths, the agents that see them
+  and the differences between files, without modifying anything. The same shortcut appears in the card
+  of the skill when there is another with the same name; `esc` goes back to the previous view.
+- **Settings:** each setting carries a line that says what it does. In “Ignored”, `enter` opens a
+  checkbox per ignored skill, all marked: uncheck the ones you want to see again and confirm with
+  `enter`. A name on the list that no longer matches any skill also appears, so that you can remove it.
+- The colors adapt to a light or dark background and disappear with `NO_COLOR`; the icons say the same
+  without them.
 
-| Clave | Por defecto | Qué hace |
+### Settings
+
+They are in `~/.config/skillhub/settings.toml` (or under `XDG_CONFIG_HOME`). They are changed with
+`skillhub settings set <key> <value>` or from the interface Settings (`c`):
+
+| Key | Default | What it does |
 |---|---|---|
-| `check_interval` | `1h` | Cada cuánto busca actualizaciones la revisión en segundo plano; el mínimo es `15m` |
-| `notifications` | `true` | `false` silencia todas las notificaciones |
-| `ignore` | vacía | Nombres o `id` que el inventario deja fuera, separados por comas en `settings set` |
+| `check_interval` | `1h` | How often the background review looks for updates; the minimum is `15m` |
+| `notifications` | `true` | `false` silences all notifications |
+| `ignore` | empty | Names or `id`s that the inventory leaves out, separated by commas in `settings set` |
+| `language` | from the environment | Interface language: `es`, `en` or `auto`. With no setting, an `LC_ALL`, `LC_MESSAGES` or `LANG` (the first one that is not empty) that starts with `es` chooses Spanish and any other value, or none, chooses English. `auto` removes the setting. |
+| `ai_base_url` | empty (AI off) | Base address of an OpenAI-compatible API for the optional AI summary: `https://…`, or `http://` only to `127.0.0.1` or `[::1]` (no `localhost`, no credentials in the address). An empty value removes it |
+| `ai_model` | empty (AI off) | The model id; without `ai_base_url` and `ai_model` nothing is sent and no process runs |
+| `ai_key_env` | empty | The name of the environment variable that holds the API key (a local model does not need it); never the key itself. `settings show` shows this name, never the key |
 
-### Revisión en segundo plano
+### Background review
 
-La revisión en segundo plano busca actualizaciones con la app cerrada, las prepara y te avisa con una
-notificación de escritorio cuando aparece una actualización nueva, cuando una revisión empieza a fallar
-o cuando hay una operación interrumpida. Una lista de pendientes sin cambios no se vuelve a anunciar.
-Nunca aplica nada.
+The background review looks for updates with the app closed, prepares them and notifies you with a
+desktop notification when a new update appears, when a check starts failing or when there is an
+interrupted operation. A list of pending updates with no changes is not announced again. It never
+applies anything.
 
-**Activarla es una acción tuya**: ningún otro comando ni la instalación la activan. Cuando quieras,
-ejecuta:
+**Turning it on is an action of yours**: no other command or the installation turns it on. When you
+want, run:
 
 ```bash
 skillhub background enable
 ```
 
-Esto escribe `skillhub-check.service` y `skillhub-check.timer` en tu directorio de usuario de systemd
-(`~/.config/systemd/user`), apuntando a la ruta del binario que lo ejecutó, y activa el temporizador.
-El temporizador se dispara poco después de iniciar sesión y cada 15 minutos, y ejecuta
-`skillhub check --if-due --notify`, que revisa solo cuando ya pasó `check_interval` desde la última
-revisión exitosa. Cambiar el intervalo nunca reescribe las unidades. `skillhub background status`
-muestra su estado y `skillhub background disable` la desactiva y borra las unidades. Si mueves el
-binario, vuelve a ejecutar `enable`.
+This writes `skillhub-check.service` and `skillhub-check.timer` in your systemd user directory
+(`~/.config/systemd/user`), pointing to the path of the binary that ran it, and turns on the timer.
+The timer fires shortly after you log in and every 15 minutes, and runs
+`skillhub check --if-due --notify`, which only checks when `check_interval` has already passed since the
+last successful check. Changing the interval never rewrites the units. `skillhub background status`
+shows its status and `skillhub background disable` turns it off and deletes the units. If you move the
+binary, run `enable` again.
 
-### El estado de skillhub y los binarios anteriores
+### skillhub's state and older binaries
 
-skillhub guarda su estado en `~/.local/state/skillhub/state.json` (o bajo `XDG_STATE_HOME`). La
-versión 2 de ese archivo añade las skills administradas, las desactivadas y los destinos preferidos.
+skillhub saves its state in `~/.local/state/skillhub/state.json` (or under `XDG_STATE_HOME`). Version 2
+of that file adds the managed skills, the disabled ones and the preferred destinations.
 
-- **Migración.** skillhub lee un `state.json` de la versión 1 tal como está. La primera vez que lo
-  escribe, deja antes una copia idéntica en `state.v1.json`, en el mismo directorio, y después escribe la
-  versión 2. Los candidatos, las omisiones, los resultados de cada revisión, las marcas de notificación y
-  el historial (`journal.jsonl`) se conservan. Si `state.v1.json` ya existe, nunca se sobrescribe.
-- **Migración en espera.** Si el `state.json` de la versión 1 registra una operación interrumpida, la
-  migración espera: skillhub sigue escribiéndolo en la versión 1 hasta que `skillhub recover` resuelve
-  esa operación, de modo que un binario anterior también puede recuperarla.
-- **Binarios anteriores.** Un binario de la versión 1 se niega a leer un `state.json` de la versión 2 y
-  termina con error antes de escribir nada, así que no puede estropearlo. Si la revisión en segundo
-  plano quedó apuntando a un binario anterior, sus revisiones fallarán sin tocar nada: instala el nuevo
-  en la misma ruta o vuelve a ejecutar `skillhub background enable`. Para volver a la versión 1, restaura
-  `state.v1.json` como `state.json`; lo que se hizo después con la versión 2 no está en esa copia.
+- **Migration.** skillhub reads a version 1 `state.json` as it is. The first time it writes it, it
+  first leaves an identical copy in `state.v1.json`, in the same directory, and then writes version 2.
+  The candidates, the skips, the results of each check, the notification marks and the history
+  (`journal.jsonl`) are kept. If `state.v1.json` already exists, it is never overwritten.
+- **Migration on hold.** If the version 1 `state.json` records an interrupted operation, the migration
+  waits: skillhub keeps writing it as version 1 until `skillhub recover` resolves that operation, so an
+  older binary can also recover it.
+- **Older binaries.** A version 1 binary refuses to read a version 2 `state.json` and ends with an error
+  before writing anything, so it cannot spoil it. If the background review was left pointing to an older
+  binary, its checks will fail without touching anything: install the new one at the same path or run
+  `skillhub background enable` again. To go back to version 1, restore `state.v1.json` as `state.json`;
+  what was done afterwards with version 2 is not in that copy.
 
-## Ejecutar las pruebas
+## Run the tests
 
 ```bash
 go test ./...
 go vet ./...
 ```
 
-Las pruebas son herméticas: cada paquete apunta `HOME` y las variables `XDG_*` a un directorio
-temporal, rechaza cualquier ruta dentro de tu home real y sustituye `gh`, `git`, `npx` y otras
-herramientas por versiones que fallan, de modo que ninguna prueba toca tus skills ni la red. Las pruebas
-contra herramientas reales son opcionales y van tras una etiqueta de compilación: `-tags network` para
-`gh` y `curl`, y `-tags realgit` para `git`. La matriz de aceptación de la versión 2 corre siempre su
-camino rápido (unos segundos); con `go test -tags acceptance ./internal/entrypoints/cli/` además provoca
-una caída y un fallo en cada escritura de cada paso, seguidos de dos `recover` (varios minutos).
+The tests are hermetic: each package points `HOME` and the `XDG_*` variables to a temporary directory,
+rejects any path inside your real home and replaces `gh`, `git`, `npx` and other tools with versions
+that fail, so no test touches your skills or the network. The tests against real tools are optional and
+sit behind a build tag: `-tags network` for `gh` and `curl`, and `-tags realgit` for `git`. The version 2
+acceptance matrix always runs its fast path (a few seconds); with
+`go test -tags acceptance ./internal/entrypoints/cli/` it also causes a crash and a failure in each
+write of each step, followed by two `recover` runs (several minutes).

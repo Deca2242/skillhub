@@ -1,0 +1,95 @@
+package text
+
+func init() {
+	bind("TUIColSkillName", &TUIColSkillName, "Name")
+	bind("TUIColSkillOrigin", &TUIColSkillOrigin, "Source")
+	bind("TUIColSkillHarns", &TUIColSkillHarns, "Agents")
+	bind("TUIColSkillState", &TUIColSkillState, "State")
+	bind("TUIColSkillIssues", &TUIColSkillIssues, "Problems")
+
+	bind("TUIColUpdTarget", &TUIColUpdTarget, "Target")
+	bind("TUIColUpdID", &TUIColUpdID, "Candidate")
+	bindUnchangedB("TUIColUpdCommit", &TUIColUpdCommit)
+	bind("TUIColUpdState", &TUIColUpdState, "State")
+	bind("TUIColUpdLabels", &TUIColUpdLabels, "Labels")
+
+	bind("TUIColHistAt", &TUIColHistAt, "Date")
+	bind("TUIColHistAction", &TUIColHistAction, "Action")
+	bind("TUIColHistTarget", &TUIColHistTarget, "Target")
+	bind("TUIColHistVersions", &TUIColHistVersions, "Versions")
+	bindUnchangedB("TUIColHistSnapshot", &TUIColHistSnapshot)
+	bind("TUIColHistDetail", &TUIColHistDetail, "Detail")
+
+	bind("TUIMsgEmpty", &TUIMsgEmpty, "none")
+	bind("TUIMsgYes", &TUIMsgYes, "yes")
+	bind("TUIMsgNoSkills", &TUIMsgNoSkills, "No installed skills were found.")
+	bind("TUIMsgAllSkillsIgnored", &TUIMsgAllSkillsIgnored, "All skills are ignored. Press f until “ignored” or c in Settings to see them again.")
+	bind("TUIMsgNoHistory", &TUIMsgNoHistory, "There are no entries in the history.")
+	bind("TUIMsgFilterPrompt", &TUIMsgFilterPrompt, "Filter: ")
+	bind("TUIMsgChecking", &TUIMsgChecking, "Checking for updates...")
+	bind("TUIMsgApplying", &TUIMsgApplying, "Applying update...")
+	bind("TUIMsgApplyingAll", &TUIMsgApplyingAll, "Applying updates...")
+	bind("TUIMsgSkipping", &TUIMsgSkipping, "Skipping update...")
+	bind("TUIMsgUndoing", &TUIMsgUndoing, "Undoing apply...")
+	bind("TUIMsgRecovering", &TUIMsgRecovering, "Recovering interrupted operation...")
+	bind("TUIMsgLoadingDiff", &TUIMsgLoadingDiff, "Loading diff...")
+	bind("TUIMsgLoadingData", &TUIMsgLoadingData, "Loading data...")
+	bind("TUIMsgReloading", &TUIMsgReloading, "Reloading local inventory...")
+	bind("TUIMsgReloaded", &TUIMsgReloaded, "Inventory reloaded.")
+	bind("TUIMsgLoadFailed", &TUIMsgLoadFailed, "The data could not be loaded; the reason appears below.")
+	bind("TUIMsgRejectedReplaced", &TUIMsgRejectedReplaced, "Approval rejected: candidate %s changed during the review. The current candidate was loaded.")
+	bind("TUIMsgBlockedNoApply", &TUIMsgBlockedNoApply, "Candidate %s is blocked (%s) and cannot be applied.")
+	bind("TUIMsgExcludedLocal", &TUIMsgExcludedLocal, "modified locally (apply one by one)")
+	bind("TUIMsgLocallyModified", &TUIMsgLocallyModified, "Warning: this skill was modified locally. Applying replaces your changes with the author's version (a permanent copy is kept).")
+
+	bind("TUIMsgDiffLabel", &TUIMsgDiffLabel, "View: installed → upstream")
+	bind("TUIMsgDiffUserLabel", &TUIMsgDiffUserLabel, "Your changes (registered → installed)")
+	bind("TUIMsgDiffAuthorLabel", &TUIMsgDiffAuthorLabel, "Author's changes (registered → upstream)")
+	bind("TUIMsgDiffRegisteredGone", &TUIMsgDiffRegisteredGone, "The registered version is no longer in upstream:\nonly the diff from installed to upstream is shown.")
+	bind("TUIMsgDiffLocalNotice", &TUIMsgDiffLocalNotice, "This skill has local changes: applying the update\nreplaces them with the author's version.")
+	bind("TUIMsgDiffBinary", &TUIMsgDiffBinary, "(binary file)")
+	bind("TUIMsgDiffEmpty", &TUIMsgDiffEmpty, "(no text differences)")
+
+	bind("TUIMsgErrStateLocked", &TUIMsgErrStateLocked, "Another skillhub process is working; try again in a moment.")
+	bind("TUIMsgErrInterrupted", &TUIMsgErrInterrupted, "There is an interrupted operation; recover it before continuing.")
+	bind("TUIMsgErrInstalledChanged", &TUIMsgErrInstalledChanged, "Approval rejected: the installed folder changed.")
+	bind("TUIMsgErrStagedChanged", &TUIMsgErrStagedChanged, "Approval rejected: the prepared copy changed.")
+	bind("TUIMsgErrCandidateReplaced", &TUIMsgErrCandidateReplaced, "Approval rejected: the candidate changed during the review.")
+	bind("TUIMsgErrRejected", &TUIMsgErrRejected, "Approval rejected.")
+	bind("TUIMsgErrNothingToUndo", &TUIMsgErrNothingToUndo, "There is no apply to undo.")
+	bind("TUIMsgErrSnapshotNotFound", &TUIMsgErrSnapshotNotFound, "That snapshot does not exist.")
+	bind("TUIMsgErrAmbiguous", &TUIMsgErrAmbiguous, "“%s” matches several skills: %s")
+	bind("TUIMsgErrUnknownSetting", &TUIMsgErrUnknownSetting, "Unknown setting.")
+	bind("TUIMsgErrGeneric", &TUIMsgErrGeneric, "An unexpected error occurred while running the operation.")
+
+	bind("TUIMsgIgnoreComma", &TUIMsgIgnoreComma, "A name with a comma cannot be ignored from here; add it in settings.toml.")
+
+	bind("TUIMsgBgOn", &TUIMsgBgOn, "enabled")
+	bind("TUIMsgBgOff", &TUIMsgBgOff, "disabled")
+
+	bindUnchangedB("TUIMsgCmdEnable", &TUIMsgCmdEnable)
+	bindUnchangedB("TUIMsgCmdDisable", &TUIMsgCmdDisable)
+
+	bind("TUIMsgIntervalTooShort", &TUIMsgIntervalTooShort, "The minimum interval is 15 minutes.")
+	bind("TUIMsgInvalidInterval", &TUIMsgInvalidInterval, "Invalid interval (example: 1h, 30m).")
+	bind("TUIMsgSettingsSaved", &TUIMsgSettingsSaved, "Settings saved.")
+	bind("TUIMsgIgnoredAdded", &TUIMsgIgnoredAdded, "%q was added to ignored (press f until ignored or c in Settings to see it again).")
+
+	bind("TUIMsgOutcomeApplied", &TUIMsgOutcomeApplied, "applied")
+	bind("TUIMsgOutcomeRejected", &TUIMsgOutcomeRejected, "rejected (review again)")
+	bind("TUIMsgOutcomeFailed", &TUIMsgOutcomeFailed, "failed and reverted")
+	bind("TUIMsgOutcomeExcluded", &TUIMsgOutcomeExcluded, "excluded")
+
+	bind("TUIMsgConfirmApplyPrompt", &TUIMsgConfirmApplyPrompt, "Apply this update? (y/n)")
+	bind("TUIMsgConfirmApplyAllPrompt", &TUIMsgConfirmApplyAllPrompt, "Apply the included updates? (y/n)")
+	bind("TUIMsgConfirmUndoPrompt", &TUIMsgConfirmUndoPrompt, "The folder changed after applying. A copy was saved in %s. Undo anyway? (y/n)")
+	bind("TUIMsgRecoverPrompt", &TUIMsgRecoverPrompt, "Press r or enter to recover the previous version, or q to quit.")
+
+	bind("TUIMsgInterruptedTitle", &TUIMsgInterruptedTitle, "Interrupted operation detected")
+	bind("TUIMsgInterruptedNote", &TUIMsgInterruptedNote, "The TUI does not repair operations automatically. Recover the previous version before continuing.")
+
+	bind("TUIMsgHelpTitle", &TUIMsgHelpTitle, "Keyboard shortcuts")
+	bind("TUIMsgHelpClose", &TUIMsgHelpClose, "Press ? or esc to close the help.")
+
+	bind("TUIMsgTUINilApp", &TUIMsgTUINilApp, "skillhub: the application could not be initialized.\n")
+}

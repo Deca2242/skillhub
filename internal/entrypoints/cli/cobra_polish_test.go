@@ -66,7 +66,6 @@ func TestS13HelpGroupsAndExamples(t *testing.T) {
 			{"doctor", "fix", "--help"},
 			{"undo", "--help"},
 			{"settings", "set", "--help"},
-			{"packs", "add", "--help"},
 		}
 		for _, args := range cmds {
 			r := f.ok(args...)
@@ -157,20 +156,11 @@ func TestS13ShellCompletionAndDynamicCompletors(t *testing.T) {
 		}
 	})
 
-	t.Run("__complete packs and skills suggest local names without network or state writes", func(t *testing.T) {
-		p := newPackMachine(t)
+	t.Run("__complete skills suggests local names without network or state writes", func(t *testing.T) {
+		p := newFixture(t)
 		p.home.WriteFile(".agents/skills/alpha/SKILL.md", "---\nname: alpha\ndescription: Alpha\n---\nbody\n")
 		p.home.Symlink(".claude/skills/alpha", "../../.agents/skills/alpha")
-		p.ok("packs", "create", "seguridad")
 
-		packNames := p.ok("__complete", "packs", "show", "")
-		if !strings.Contains(packNames.stdout, "seguridad") || !strings.Contains(packNames.stdout, ":4\n") {
-			t.Errorf("__complete packs show = %q", packNames.stdout)
-		}
-		packAddSkill := p.ok("__complete", "packs", "add", "seguridad", "")
-		if !strings.Contains(packAddSkill.stdout, "alpha") || !strings.Contains(packAddSkill.stdout, ":4\n") {
-			t.Errorf("__complete packs add second arg = %q", packAddSkill.stdout)
-		}
 		skillShow := p.ok("__complete", "skills", "show", "")
 		if !strings.Contains(skillShow.stdout, "alpha") || !strings.Contains(skillShow.stdout, ":4\n") {
 			t.Errorf("__complete skills show = %q", skillShow.stdout)

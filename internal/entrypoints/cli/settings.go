@@ -17,9 +17,14 @@ type settingsShowJSON struct {
 	CheckIntervalSeconds int64    `json:"check_interval_seconds"`
 	Notifications        bool     `json:"notifications"`
 	Ignore               []string `json:"ignore"`
+	// The AI summary (docs/design-v3.md section 8): the address without
+	// credentials, the model and the name of the key variable, never a key.
+	AIBaseURL string `json:"ai_base_url"`
+	AIModel   string `json:"ai_model"`
+	AIKeyEnv  string `json:"ai_key_env"`
 }
 
-func toSettingsShowJSON(s domain.Settings) settingsShowJSON {
+func toSettingsShowJSON(s domain.Settings, ai app.AIConfig) settingsShowJSON {
 	ignore := make([]string, len(s.Ignore))
 	copy(ignore, s.Ignore)
 	return settingsShowJSON{
@@ -27,6 +32,9 @@ func toSettingsShowJSON(s domain.Settings) settingsShowJSON {
 		CheckIntervalSeconds: int64(s.CheckInterval.Seconds()),
 		Notifications:        s.Notifications,
 		Ignore:               ignore,
+		AIBaseURL:            text.WithoutCredentials(ai.BaseURL),
+		AIModel:              ai.Model,
+		AIKeyEnv:             ai.KeyEnv,
 	}
 }
 
@@ -40,7 +48,7 @@ func (r *runner) settingsCmd() *cobra.Command {
 	var showJSON bool
 	show := &cobra.Command{
 		Use:   "show [--json]",
-		Short: settingsShowS,
+		Short: text.CLISettingsShowS,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := r.facade(cmd.ErrOrStderr(), true)
@@ -51,19 +59,24 @@ func (r *runner) settingsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			ai, err := a.AISettings()
+			if err != nil {
+				return err
+			}
 			if showJSON {
-				return writeJSON(cmd.OutOrStdout(), toSettingsShowJSON(s))
+				return writeJSON(cmd.OutOrStdout(), toSettingsShowJSON(s, ai))
 			}
 			printSettings(cmd, s)
+			fmt.Fprint(cmd.OutOrStdout(), text.SettingsAI(ai.BaseURL, ai.Model, ai.KeyEnv))
 			return nil
 		},
 	}
-	show.Flags().BoolVar(&showJSON, "json", false, flagJSON)
+	show.Flags().BoolVar(&showJSON, "json", false, text.CLIFlagJSON)
 	var dryRun bool
 	set := &cobra.Command{
 		Use:               "set <key> <value> [--dry-run]",
-		Short:             settingsSetS,
-		Example:           settingsSetExample,
+		Short:             text.CLISettingsSetS,
+		Example:           text.CLISettingsSetExample,
 		Args:              exactArgs(2),
 		ValidArgsFunction: r.completeSettingArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -74,29 +87,32 @@ func (r *runner) settingsCmd() *cobra.Command {
 			s, err := a.SetSetting(args[0], args[1], dryRun)
 			switch {
 			case errors.Is(err, app.ErrUnknownSetting):
-				return fail(msgUnknownSetting, args[0])
+				return fail(text.CLIMsgUnknownSetting, text.SafeLine(args[0]))
+			case errors.Is(err, app.ErrInvalidSettingValue) && strings.HasPrefix(args[0], "ai_"):
+				reason, _ := app.AIReason(err)
+				return failText(text.AIInvalidSetting(args[0], args[1], reason))
 			case errors.Is(err, domain.ErrIntervalTooShort):
-				return fail(msgIntervalTooShort)
+				return failText(text.CLIMsgIntervalTooShort)
 			case errors.Is(err, app.ErrInvalidSettingValue):
-				return fail(msgInvalidSetting, args[0], args[1])
+				return fail(text.CLIMsgInvalidSetting, args[0], text.SafeLine(args[1]))
 			case err != nil:
 				return err
 			}
 			printSettings(cmd, s)
 			if dryRun {
-				fmt.Fprint(cmd.OutOrStdout(), msgDryRun)
+				fmt.Fprint(cmd.OutOrStdout(), text.CLIMsgDryRun)
 			} else {
-				fmt.Fprint(cmd.OutOrStdout(), msgSaved)
+				fmt.Fprint(cmd.OutOrStdout(), text.CLIMsgSaved)
 			}
 			return nil
 		},
 	}
-	set.Flags().BoolVar(&dryRun, "dry-run", false, flagDryRun)
-	return group("settings", settingsShort, show, set)
+	set.Flags().BoolVar(&dryRun, "dry-run", false, text.CLIFlagDryRun)
+	return group("settings", text.CLISettingsShort, show, set)
 }
 
 func printSettings(cmd *cobra.Command, s domain.Settings) {
-	ignore := msgNone
+	ignore := text.CLIMsgNone
 	if len(s.Ignore) > 0 {
 		items := make([]string, len(s.Ignore))
 		for i, item := range s.Ignore {
@@ -104,14 +120,14 @@ func printSettings(cmd *cobra.Command, s domain.Settings) {
 		}
 		ignore = strings.Join(items, ", ")
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), fmtSettings, formatDuration(s.CheckInterval), yesNo(s.Notifications), ignore)
+	fmt.Fprintf(cmd.OutOrStdout(), text.CLIFmtSettings, formatDuration(s.CheckInterval), yesNo(s.Notifications), ignore)
 }
 
 func (r *runner) backgroundCmd() *cobra.Command {
 	var statusJSON bool
 	status := &cobra.Command{
 		Use:   "status [--json]",
-		Short: bgStatusShort,
+		Short: text.CLIBgStatusShort,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := r.facade(cmd.ErrOrStderr(), true)
@@ -130,22 +146,22 @@ func (r *runner) backgroundCmd() *cobra.Command {
 					Active:    st.Active,
 				})
 			}
-			on := msgBgOff
+			on := text.CLIMsgBgOff
 			if st.Enabled {
-				on = msgBgOn
+				on = text.CLIMsgBgOn
 			}
-			fmt.Fprintf(out, fmtBgStatus, on, yesNo(st.Installed), yesNo(st.Active))
+			fmt.Fprintf(out, text.CLIFmtBgStatus, on, yesNo(st.Installed), yesNo(st.Active))
 			if !st.Enabled {
-				fmt.Fprint(out, msgBgHowTo)
+				fmt.Fprint(out, text.CLIMsgBgHowTo)
 			}
 			return nil
 		},
 	}
-	status.Flags().BoolVar(&statusJSON, "json", false, flagJSON)
+	status.Flags().BoolVar(&statusJSON, "json", false, text.CLIFlagJSON)
 	var enableDry, disableDry bool
 	enable := &cobra.Command{
 		Use:   "enable [--dry-run]",
-		Short: bgEnableShort,
+		Short: text.CLIBgEnableShort,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := r.facade(cmd.ErrOrStderr(), true)
@@ -153,25 +169,25 @@ func (r *runner) backgroundCmd() *cobra.Command {
 				return err
 			}
 			if r.env.Executable == "" {
-				return fail(msgNoExecutable)
+				return failText(text.CLIMsgNoExecutable)
 			}
 			out := cmd.OutOrStdout()
 			if enableDry {
-				fmt.Fprintf(out, fmtBgEnablePlan, a.Paths().SystemdUserDir(), r.env.Executable)
-				fmt.Fprint(out, msgDryRun)
+				fmt.Fprintf(out, text.CLIFmtBgEnablePlan, a.Paths().SystemdUserDir(), r.env.Executable)
+				fmt.Fprint(out, text.CLIMsgDryRun)
 				return nil
 			}
 			if err := a.EnableBackground(r.ctx, r.env.Executable); err != nil {
 				return err
 			}
-			fmt.Fprint(out, msgBgEnabled)
+			fmt.Fprint(out, text.CLIMsgBgEnabled)
 			return nil
 		},
 	}
-	enable.Flags().BoolVar(&enableDry, "dry-run", false, flagDryRun)
+	enable.Flags().BoolVar(&enableDry, "dry-run", false, text.CLIFlagDryRun)
 	disable := &cobra.Command{
 		Use:   "disable [--dry-run]",
-		Short: bgDisableShort,
+		Short: text.CLIBgDisableShort,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := r.facade(cmd.ErrOrStderr(), true)
@@ -180,17 +196,17 @@ func (r *runner) backgroundCmd() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if disableDry {
-				fmt.Fprint(out, msgBgDisablePl)
-				fmt.Fprint(out, msgDryRun)
+				fmt.Fprint(out, text.CLIMsgBgDisablePl)
+				fmt.Fprint(out, text.CLIMsgDryRun)
 				return nil
 			}
 			if err := a.DisableBackground(r.ctx); err != nil {
 				return err
 			}
-			fmt.Fprint(out, msgBgDisabled)
+			fmt.Fprint(out, text.CLIMsgBgDisabled)
 			return nil
 		},
 	}
-	disable.Flags().BoolVar(&disableDry, "dry-run", false, flagDryRun)
-	return group("background", backgroundShort, status, enable, disable)
+	disable.Flags().BoolVar(&disableDry, "dry-run", false, text.CLIFlagDryRun)
+	return group("background", text.CLIBackgroundShort, status, enable, disable)
 }

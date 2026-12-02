@@ -120,6 +120,8 @@ type plannedMsg struct {
 	req app.Request
 	p   app.Proposal
 	err error
+	// rev is the prepared copy a restore of a missing skill holds.
+	rev app.Revision
 }
 
 type appliedMsg struct {
@@ -173,6 +175,13 @@ func (m *Model) updateManage(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		return m, nil, true
 	case choicesMsg:
 		m.handleChoices(msg)
+		return m, nil, true
+	case copyListedMsg:
+		return m, m.handleCopyListed(msg), true
+	case proposalDiscardedMsg:
+		if msg.err != nil {
+			m.setStatus(statusWarn, strings.TrimSpace(m.status+"\n"+text.TUIDiscardFailed))
+		}
 		return m, nil, true
 	case revisionDiscardedMsg:
 		if m.v2.discarding > 0 {
@@ -269,11 +278,17 @@ func (m *Model) startPlan(req app.Request) tea.Cmd {
 
 func (m *Model) handlePlanned(msg plannedMsg) tea.Cmd {
 	m.busy = false
+	if msg.rev.Prepared.StagedPath != "" {
+		m.v2.revision = msg.rev
+	}
 	if !m.fresh(msg.id) {
 		m.dropStale()
 		m.v2.chain = chain{}
-		if msg.req.Action == app.ActionInstall {
+		if holdsRevision(msg.req.Action) {
 			return m.discardRevision()
+		}
+		if msg.req.Action == app.ActionCopy {
+			return discardProposalCmd(msg.p)
 		}
 		return nil
 	}
@@ -343,20 +358,39 @@ func (m *Model) handlePlanKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 		m.details = !m.details
 		m.layoutPlan()
 		return m, nil
-	case "s", "y", "enter":
+	case "s", "y", "enter", "a":
 		if m.busy {
+			return m, nil
+		}
+		if mp := m.v2.plan.Missing; mp != nil && mp.NeedsApproval != (k == "a") {
+			// A plan with warnings runs only with the explicit key; a plan
+			// without them has no use for it.
+			if k != "a" {
+				m.status = text.TUIMissingNeedsApproval
+			}
+			return m, nil
+		}
+		if k == "a" && m.v2.plan.Missing == nil {
 			return m, nil
 		}
 		m.beginWrite()
 		m.mode = modeNormal
 		m.status = text.TUIApplying
-		return m, applyPlanCmd(m.app, m.v2.plan, m.ask())
+		p := m.v2.plan
+		if k == "a" {
+			p.Request = p.Request.WithApproval()
+		}
+		return m, applyPlanCmd(m.app, p, m.ask())
 	case "n", "esc":
 		m.mode = modeNormal
 		m.status = sentence(text.NotConfirmed)
 		m.stopChain()
-		if m.v2.plan.Request.Action == app.ActionInstall {
+		if holdsRevision(m.v2.plan.Request.Action) {
 			return m, m.discardRevision()
+		}
+		if m.v2.plan.Request.Action == app.ActionCopy {
+			// The staged files of a plan that is not applied are discarded.
+			return m, discardProposalCmd(m.v2.plan)
 		}
 		return m, nil
 	}
@@ -373,7 +407,7 @@ func (m *Model) handleApplied(msg appliedMsg) tea.Cmd {
 	case res.ClosePending:
 		m.managedPending = true
 		m.status = sentence(text.ClosePending(res.Committed, res.SnapshotID, msg.err))
-		if msg.req.Action == app.ActionInstall {
+		if holdsRevision(msg.req.Action) {
 			cmds = append(cmds, m.discardRevision())
 		}
 	case res.SnapshotID != "":
@@ -388,7 +422,7 @@ func (m *Model) handleApplied(msg appliedMsg) tea.Cmd {
 		if msg.err != nil {
 			m.status += "\n" + strings.TrimSpace(text.SupersedeWarning(msg.err))
 		}
-		if msg.req.Action == app.ActionInstall {
+		if holdsRevision(msg.req.Action) {
 			m.v2.revision = app.Revision{}
 		}
 	case errors.Is(msg.err, app.ErrPlanChanged) && res.Proposal.PlanID != "" && m.fresh(msg.id):
@@ -398,12 +432,12 @@ func (m *Model) handleApplied(msg appliedMsg) tea.Cmd {
 	case errors.Is(msg.err, app.ErrPlanChanged) && res.Proposal.PlanID != "":
 		// Nothing ran, and the user left: the new plan is not shown.
 		m.dropStale()
-		if msg.req.Action == app.ActionInstall {
+		if holdsRevision(msg.req.Action) {
 			cmds = append(cmds, m.discardRevision())
 		}
 	default:
 		m.status = explainManage(msg.err, msg.req)
-		if msg.req.Action == app.ActionInstall {
+		if holdsRevision(msg.req.Action) {
 			cmds = append(cmds, m.discardRevision())
 		}
 	}
@@ -434,7 +468,7 @@ func explainManage(err error, req app.Request) string {
 // (L83).
 func (m *Model) handleManageSkillsKey(k string) (tea.Cmd, bool) {
 	switch k {
-	case "d", "e", "a", "o", "p", "l":
+	case "d", "e", "a", "o", "p", "l", "i", text.TUICopyKey:
 	default:
 		return nil, false
 	}
@@ -459,6 +493,9 @@ func (m *Model) handleManageSkillsKey(k string) (tea.Cmd, bool) {
 		}
 		return nil, true
 	}
+	if row.Missing != nil {
+		return m.startMissing(row, k), true
+	}
 	if row.Project != nil {
 		if k == "e" {
 			if row.Project.Removable {
@@ -467,7 +504,7 @@ func (m *Model) handleManageSkillsKey(k string) (tea.Cmd, bool) {
 			m.status = projectNonRemovableReason(*row.Project)
 			return nil, true
 		}
-		m.status = "En el proyecto actual solo puedes eliminar carpetas reales independientes con [e]."
+		m.status = text.TUIProjectRemoveOnlyReal
 		return nil, true
 	}
 	if row.Ignored && k != "e" {
@@ -482,6 +519,8 @@ func (m *Model) handleManageSkillsKey(k string) (tea.Cmd, bool) {
 	if !m.offers(row, k) {
 		if row.Ignored {
 			m.status = text.TUIIgnoredRow(text.SafeLine(row.RawName))
+		} else if m.hasUnread() {
+			m.status = text.TUIUnreadNoActions
 		} else {
 			m.status = notOffered(k, acts, m.actions != nil)
 		}
@@ -549,8 +588,8 @@ func notOffered(k string, acts app.SkillActions, known bool) string {
 // selectedParked is the key of the disabled skill on the selected row, or
 // "" when the row is no disabled skill.
 func (m *Model) selectedParked() string {
-	idx := m.skillsList.Cursor()
-	if idx < 0 || idx >= len(m.skillRows) {
+	idx, ok := m.cursorRow()
+	if !ok {
 		return ""
 	}
 	return m.skillRows[idx].ParkedKey
@@ -593,6 +632,9 @@ func (m *Model) undoManaged(row HistoryRow) tea.Cmd {
 
 // handleInstallKey handles the Install screen outside its prompts.
 func (m *Model) handleInstallKey(k string) (tea.Model, tea.Cmd) {
+	if k == keyCopy {
+		return m.openCopy()
+	}
 	if m.app.HasCatalog() {
 		if k == "enter" && m.v2.discarding > 0 && !m.busy && !m.catalogLoading {
 			if entry, ok := m.selectedCatalogEntry(); ok && !entry.Installed && entry.Installable {
@@ -895,6 +937,13 @@ func (m *Model) handleChooseKey(k string) (tea.Model, tea.Cmd) {
 		if m.busy || m.v2.cursor >= len(items) {
 			return m, nil
 		}
+		if name, ok := strings.CutPrefix(m.v2.finding.ID, missingFindingPrefix); ok && m.mode != modeCanonical {
+			// A skill the project lock records and the project lacks has no
+			// repair in the repair package: its repairs are the restore flow.
+			m.v2.repair = items[m.v2.cursor]
+			m.mode = modeNormal
+			return m, m.startRestore(name, m.v2.repair == app.RepairCopyFromGlobal)
+		}
 		req := app.Request{Action: app.ActionRepair, Finding: m.v2.finding.ID}
 		if m.mode == modeCanonical {
 			req.Repair, req.Canonical = m.v2.repair, items[m.v2.cursor]
@@ -1028,3 +1077,53 @@ func repairsCmd(a *app.App, f app.Finding, id int) tea.Cmd {
 		return repairsMsg{id: id, finding: f, offer: o, err: err}
 	}
 }
+
+// holdsRevision is true for the actions whose plan holds a prepared copy of
+// a download, which the app discards only when it runs.
+func holdsRevision(a app.Action) bool {
+	return a == app.ActionInstall || a == app.ActionRestoreMissing
+}
+
+// startMissing handles the keys of a skill the project lock records and the
+// project lacks: i installs it from GitHub after its review, c copies the
+// global skill that has its provenance and content. The row offers only what
+// the app found possible.
+func (m *Model) startMissing(row SkillRow, k string) tea.Cmd {
+	if !m.offers(row, k) {
+		m.status = text.TUIMissingKeyNotOffered
+		return nil
+	}
+	return m.startRestore(row.Missing.Name, k == text.TUICopyKey)
+}
+
+// startRestore reviews and plans bringing the missing skill name back: from
+// GitHub, after its review, or from the global copy that matches the lock.
+// The key of its row and the repair Salud offers both come here.
+func (m *Model) startRestore(name string, fromGlobal bool) tea.Cmd {
+	m.busy = true
+	m.status = text.TUIPlanning
+	id := m.ask()
+	a := m.app
+	if fromGlobal {
+		return func() tea.Msg {
+			p, err := a.PlanCopyMissing(context.Background(), name)
+			return plannedMsg{id: id, req: app.Request{Action: app.ActionRestoreMissing, Missing: &app.MissingRequest{Name: name, FromGlobal: true}}, p: p, err: err}
+		}
+	}
+	return func() tea.Msg {
+		req := app.Request{Action: app.ActionRestoreMissing, Missing: &app.MissingRequest{Name: name}}
+		rev, err := a.ResolveMissing(context.Background(), name)
+		if err != nil {
+			return plannedMsg{id: id, req: req, err: err}
+		}
+		p, err := a.PlanRestoreMissing(context.Background(), name, rev.Revision)
+		if err != nil {
+			return plannedMsg{id: id, req: req, err: errors.Join(err, a.DiscardRevision(rev.Revision))}
+		}
+		return plannedMsg{id: id, req: p.Request, p: p, rev: rev.Revision}
+	}
+}
+
+// missingFindingPrefix starts the Doctor finding of a skill the project lock
+// records and the project lacks.
+const missingFindingPrefix = "missing_in_project:"

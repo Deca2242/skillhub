@@ -1,0 +1,35 @@
+$ skillhub skills list --by-theme
+Agent tools (3)
+  agent-browser  not reviewed  agent-browser
+  find-skills    not reviewed  find-skills
+  orchestration  not reviewed  orchestration
+
+Code quality (1)
+  web-quality-audit  disabled  web-quality-audit
+
+Design & UI (1)
+  accessibility  disabled  accessibility
+
+Docs & writing (1)
+  grill-with-docs  not reviewed  grill-with-docs
+
+Git & workflow (1)
+  git-guardrails-claude-code  disabled  git-guardrails-claude-code
+
+Security (1)
+  web-quality-audit  disabled  web-quality-audit
+
+Other (10)
+  archify                   not reviewed  archify
+  brainstorming             no source     codex only
+  computer-use              not reviewed  computer use
+  domain-driven-design      disabled      domain-driven-design
+  grill-me                  not reviewed  grill-me
+  humanizer                 no source     own copy
+  i-have-adhd               no source     manual
+  karpathy-guidelines       not reviewed  plugin
+  orca-cli                  not reviewed  orca-cli
+  requirements-elicitation  no source     copied by hand
+
+--- stderr ---
+--- exit 0 ---

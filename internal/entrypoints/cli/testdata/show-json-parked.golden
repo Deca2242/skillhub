@@ -1,0 +1,24 @@
+{
+  "activity": [
+    {
+      "action": "applied",
+      "at": "2026-11-22T10:00:00Z",
+      "operation": "disable",
+      "target": "v2:disable",
+      "v2": true
+    }
+  ],
+  "disabled_since": "2026-11-22T10:00:00Z",
+  "id": "lock:agent-browser",
+  "locations": [],
+  "name": "agent-browser",
+  "origin": {
+    "kind": "none"
+  },
+  "return_to": [
+    "claude-code",
+    "opencode"
+  ],
+  "sightings": [],
+  "skillhub_state": "disabled"
+}

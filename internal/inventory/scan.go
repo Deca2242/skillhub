@@ -132,7 +132,12 @@ type scan struct {
 	off          map[string]folder
 	skills       []*building
 
-	hashes       map[string]string
+	hashes map[string]string
+
+	// unread are the paths that could not be read; classifyClone's workers
+	// add to it, so mu guards it.
+	mu           sync.Mutex
+	unread       []ports.Unreadable
 	frontmatters map[string]frontmatter
 }
 
@@ -184,17 +189,50 @@ func (s *scan) dirs() ([]scannedDir, error) {
 	return out, nil
 }
 
-// list scans dir; a missing directory has no entries.
+// list scans dir; a directory that was checked not to exist has no entries.
+// A directory or entries that could not be read are recorded in s.unread and
+// the entries that were read are returned.
 func (s *scan) list(dir string) ([]ports.DirEntry, error) {
 	entries, err := s.deps.Dirs.Scan(dir)
 	if errors.Is(err, iofs.ErrNotExist) {
 		return nil, nil
+	}
+	if ie, ok := errors.AsType[*ports.IncompleteScanError](err); ok {
+		for _, u := range ie.Unreadable {
+			s.warn(u)
+		}
+		return entries, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("scan %s: %w", dir, err)
 	}
 	return entries, nil
 }
+
+// warn records a path that could not be read.
+func (s *scan) warn(u ports.Unreadable) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.unread = append(s.unread, u)
+}
+
+// unreadSorted is the unread paths, by path, each once.
+func (s *scan) unreadSorted() []ports.Unreadable {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := slices.Clone(s.unread)
+	slices.SortStableFunc(out, func(a, b ports.Unreadable) int { return cmp.Compare(a.Path, b.Path) })
+	return slices.CompactFunc(out, func(a, b ports.Unreadable) bool { return a.Path == b.Path })
+}
+
+// unreadError is a skill folder that could not be hashed.
+type unreadError struct {
+	path string
+	err  error
+}
+
+func (e *unreadError) Error() string { return fmt.Sprintf("read %s: %v", e.path, e.err) }
+func (e *unreadError) Unwrap() error { return e.err }
 
 func isFolderKind(k ports.EntryKind) bool {
 	return k == ports.EntryDir || k == ports.EntrySymlink
@@ -367,7 +405,13 @@ func (s *scan) classifyClone(ctx context.Context, u *unit) cloneClassification {
 	}
 	status, err := s.deps.Git.Describe(ctx, root.entry.ResolvedPath)
 	if err != nil {
-		return cloneClassification{unit: u, err: fmt.Errorf("describe the clone %s: %w", root.entry.Path, err)}
+		if ctx.Err() != nil {
+			return cloneClassification{unit: u, err: fmt.Errorf("describe the clone %s: %w", root.entry.Path, err)}
+		}
+		// A clone git cannot describe is not decided: it is left out and
+		// reported, so it is not taken for a plain folder.
+		s.warn(ports.Unreadable{Path: root.entry.Path, Err: err})
+		return cloneClassification{unit: u, taken: true}
 	}
 	if _, github := domain.GitHubRemoteRepo(status.Remote); !github {
 		return cloneClassification{unit: u, taken: !root.entry.HasSkillMD}
@@ -491,6 +535,12 @@ func (s *scan) buildLockSkills(entries []domain.LockEntry) {
 				b.state = domain.StateDisabled
 			}
 		}
+		if len(b.units) == 0 && (Unverified(s.unread, filepath.Join(store, e.Name)) ||
+			Unverified(s.unread, filepath.Join(store, offDirName, e.Name))) {
+			// The folder could be in a place that was not read: neither
+			// present nor missing.
+			b.state = domain.StateUnchecked
+		}
 		s.skills = append(s.skills, b)
 	}
 }
@@ -542,6 +592,12 @@ func (s *scan) attachOriginless() error {
 		best := u.best()
 		if !best.broken() && s.gentleManagesSkills {
 			fm, err := s.frontmatter(best.entry.ResolvedPath)
+			if ur, ok := errors.AsType[*unreadError](err); ok {
+				// A folder whose SKILL.md cannot be read is not decided: it
+				// is left out and reported.
+				s.warn(ports.Unreadable{Path: best.entry.Path, Err: ur.err})
+				continue
+			}
 			if err != nil {
 				return err
 			}
@@ -601,7 +657,7 @@ func (s *scan) hash(dir string) (string, error) {
 	}
 	tree, err := s.deps.HashDir(dir)
 	if err != nil {
-		return "", fmt.Errorf("hash %s: %w", dir, err)
+		return "", &unreadError{path: dir, err: err}
 	}
 	s.hashes[dir] = tree.SHA
 	return tree.SHA, nil
@@ -644,6 +700,9 @@ func (s *scan) finish(b *building) (domain.Skill, error) {
 		loc := domain.Location{Path: f.entry.Path, AgentID: f.agentID, Kind: f.kind()}
 		if !f.broken() {
 			sha, err := s.hash(f.entry.ResolvedPath)
+			if ur, ok := errors.AsType[*unreadError](err); ok {
+				return domain.Skill{}, &unreadError{path: f.entry.Path, err: ur.err}
+			}
 			if err != nil {
 				return domain.Skill{}, err
 			}
@@ -657,10 +716,14 @@ func (s *scan) finish(b *building) (domain.Skill, error) {
 		primarySHA = skill.Locations[0].ContentTreeSHA
 		primaryDir = b.primary.entry.ResolvedPath
 		fm, err := s.frontmatter(primaryDir)
+		if ur, ok := errors.AsType[*unreadError](err); ok {
+			return domain.Skill{}, &unreadError{path: b.primary.entry.Path, err: ur.err}
+		}
 		if err != nil {
 			return domain.Skill{}, err
 		}
 		skill.Description = fm.description
+		skill.Headings = fm.headings
 	}
 	skill.Issues = issues(b, ordered, skill.Locations, primaryDir, primarySHA)
 	return skill, nil

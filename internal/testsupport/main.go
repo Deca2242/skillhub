@@ -62,8 +62,8 @@ var active *sandbox
 //	func TestMain(m *testing.M) { testsupport.Main(m) }
 //
 // Before any test runs it:
-//   - points HOME, TMPDIR and every XDG base directory variable at a fresh
-//     temporary root, and unsets every other XDG_* variable;
+//   - points HOME, TMPDIR, GOTMPDIR and every XDG base directory variable at a
+//     fresh temporary root, and unsets every other XDG_* variable;
 //   - sets paths.ForbidPrefixEnv to the real home, read from the password
 //     database rather than from HOME, plus the inherited HOME and any
 //     prefixes already listed, so Paths, FileOps and proc refuse them;
@@ -152,6 +152,7 @@ func populateSandbox(box *sandbox, prefixes string) error {
 		"XDG_CONFIG_DIRS": "xdg/config-dirs",
 		"XDG_DATA_DIRS":   "xdg/data-dirs",
 		"TMPDIR":          "tmp",
+		"GOTMPDIR":        "tmp",
 	}
 	set := map[string]string{
 		paths.ForbidPrefixEnv: prefixes,

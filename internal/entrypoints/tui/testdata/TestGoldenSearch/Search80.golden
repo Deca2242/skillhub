@@ -4,10 +4,8 @@ Visibles: 15 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 Búsqueda: own copy
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills (1)
-│ ── Globales (1) ──
-│ ⚠ humanizer                                                           manual
-│
-│
+│ ▾ Otra (1)
+│   ⚠ humanizer  own copy
 │
 │
 │
@@ -17,14 +15,16 @@ Búsqueda: own copy
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ humanizer
 │ Coincide en: descripción
+│ Para qué sirve: own copy
+│ Tema: Otra
+│
 │ Instalación manual: skillhub no la gestiona ni la actualiza.
 │ Recomendado: [e] Eliminar
-│
-│ own copy
 │
 │ En skillhub: activa
 │ Disponible en: Claude Code y OpenCode
 │   Claude Code y OpenCode: por una copia propia
+│ Origen: copiada a mano, sin origen registrado
 ╰──────────────────────────────────────────────────────────────────────────────╯
 e eliminar • enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar
-• g ver por agente • ? ayuda • q salir • h hist • c ajus
+• g ver por agente • w ver como lista • ? ayuda • q salir • h hist • c ajus

@@ -85,7 +85,7 @@ func TestCatalogLazyNavigation(t *testing.T) {
 		t.Run(strings.Join(route, "-"), func(t *testing.T) {
 			mc := newMachine(t)
 			cat := fakes.NewCatalog()
-			cat.Set("react", catalogSkill("acme/tools", "tidy", "tidy", 1200))
+			cat.Set("design", catalogSkill("acme/tools", "tidy", "tidy", 1200))
 			a := catalogApp(t, mc, cat)
 			m := openSized(t, a, 100, 30)
 			if got := cat.Calls(); len(got) != 0 {
@@ -94,13 +94,13 @@ func TestCatalogLazyNavigation(t *testing.T) {
 			for _, k := range route {
 				pressRun(m, k)
 			}
-			if got := cat.Queries(); !slices.Equal(got, app.PopularTopics) {
-				t.Errorf("catalog calls = %v, want %v", got, app.PopularTopics)
+			if got := cat.Queries(); !slices.Equal(got, app.PopularQueries("")) {
+				t.Errorf("catalog calls = %v, want %v", got, app.PopularQueries(""))
 			}
 			wantCatalogView(t, m, "Populares en skills.sh (1)", "tidy", "1200", "[enter] Instalar")
 			pressRun(m, "1")
 			pressRun(m, "3")
-			if got := len(cat.Calls()); got != len(app.PopularTopics) {
+			if got := len(cat.Calls()); got != len(app.PopularQueries("")) {
 				t.Errorf("reopening made catalog calls: %d", got)
 			}
 		})
@@ -158,7 +158,7 @@ func TestCatalogManualOriginUnblockedAndResponsesAreIndependent(t *testing.T) {
 	mc := newMachine(t)
 	mc.publishTool()
 	cat := fakes.NewCatalog()
-	cat.Set("react", catalogSkill("acme/other", "old", "Old result", 10))
+	cat.Set("design", catalogSkill("acme/other", "old", "Old result", 10))
 	cat.Set("tidy", catalogSkill("acme/tools", "tidy", "New result", 20))
 	m := openSized(t, catalogApp(t, mc, cat), 100, 30)
 	old := press(m, "3")
@@ -210,7 +210,7 @@ func TestCatalogInstallApprovalAndBadges(t *testing.T) {
 				mc.publishTool()
 			}
 			cat := fakes.NewCatalog()
-			cat.Set("react", catalogSkill(tt.source, tt.id, tt.id, 42))
+			cat.Set("design", catalogSkill(tt.source, tt.id, tt.id, 42))
 			m := openSized(t, catalogApp(t, mc, cat), 160, 44)
 			pressRun(m, "3")
 			if tt.duplicate {
@@ -252,7 +252,7 @@ func TestCatalogInstallApprovalAndBadges(t *testing.T) {
 				t.Fatal("approval did not install skill and update lock")
 			}
 			wantCatalogView(t, m, "instalada")
-			if len(cat.Calls()) != len(app.PopularTopics) {
+			if len(cat.Calls()) != len(app.PopularQueries("")) {
 				t.Fatalf("install reread the remote catalog: %v", cat.Calls())
 			}
 			pressRun(m, "z")
@@ -263,7 +263,7 @@ func TestCatalogInstallApprovalAndBadges(t *testing.T) {
 			if strings.Contains(screen(m), "instalada") {
 				t.Errorf("undo left the installed badge:\n%s", screen(m))
 			}
-			if len(cat.Calls()) != len(app.PopularTopics) {
+			if len(cat.Calls()) != len(app.PopularQueries("")) {
 				t.Fatalf("undo reread the remote catalog: %v", cat.Calls())
 			}
 		})
@@ -273,7 +273,7 @@ func TestCatalogInstallApprovalAndBadges(t *testing.T) {
 func TestCatalogUninstallableRowsDoNotResolve(t *testing.T) {
 	mc := newMachine(t)
 	cat := fakes.NewCatalog()
-	cat.Set("react", catalogSkill("owner/agent-browser", "agent-browser", "agent-browser", 20), catalogSkill("invalid", "broken", "broken", 10))
+	cat.Set("design", catalogSkill("owner/agent-browser", "agent-browser", "agent-browser", 20), catalogSkill("invalid", "broken", "broken", 10))
 	m := openSized(t, catalogApp(t, mc, cat), 100, 30)
 	pressRun(m, "3")
 	if press(m, "enter") != nil {
@@ -297,14 +297,14 @@ func TestCatalogErrorStaleAndSafeOutput(t *testing.T) {
 	cat := fakes.NewCatalog()
 	const bad = "\x1b[31m\r\u202e"
 	q := "fi\u202end"
-	cat.Fail("react", errors.New("broken"+bad))
+	cat.Fail("design", errors.New("broken"+bad))
 	m := openSized(t, catalogApp(t, mc, cat), 100, 30)
 	pressRun(m, "3")
 	wantCatalogView(t, m, `broken\x1b[31m\r\u202e`, "[o] Escribir origen", "[u] Recargar catálogo")
 	pressRun(m, "o")
 	wantCatalogView(t, m, "Origen (GitHub o sitio web):")
 	pressRun(m, "esc")
-	cat.Set("react")
+	cat.Set("design")
 	pressRun(m, "u")
 	wantCatalogView(t, m, "Populares en skills.sh (0)")
 	cat.Set(q, catalogSkill("acme/tools", "tidy", "evil"+bad+"\nline", 2), catalogSkill("evil"+bad, "\tname", "broken", 1))
@@ -342,7 +342,7 @@ func TestCatalog(t *testing.T) {
 		m := openSized(t, catalogApp(t, newMachine(t), fakes.NewCatalog()), 80, 24)
 		pressRun(m, "?")
 		got := screen(m)
-		const catalogHelp = "3 Instalar: / buscar • o escribir origen • u recargar catálogo • enter instalar • esc cancelar"
+		const catalogHelp = "3 Instalar: / buscar • t tema • o escribir origen • u recargar catálogo • enter instalar • esc cancelar"
 		if !strings.Contains(plainCatalogLines(got), catalogHelp) {
 			t.Errorf("help lacks catalog keys:\n%s", got)
 		}
@@ -355,7 +355,7 @@ func TestCatalog(t *testing.T) {
 		width, height := size[0], size[1]
 		t.Run(fmt.Sprintf("duplicate evidence and footer %dx%d", width, height), func(t *testing.T) {
 			cat := fakes.NewCatalog()
-			cat.Set("react",
+			cat.Set("design",
 				catalogSkill("acme/tools", "agent-browser", "agent-browser", 30),
 				catalogSkill("owner/agent-browser", "agent-browser", "agent-browser", 20),
 				catalogSkill("unsupported", "broken", "broken", 10),
@@ -406,7 +406,7 @@ func TestGoldenCatalog(t *testing.T) {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			mc := newMachine(t)
 			cat := fakes.NewCatalog()
-			cat.Set("react", catalogSkill("acme/tools", "agent-browser", "agent-browser", 12345), catalogSkill("example.com", "ui-taste", "ui-taste", 4389), catalogSkill("owner/agent-browser", "agent-browser", "agent-browser", 500), catalogSkill("unknown", "unsupported", "unsupported", 50))
+			cat.Set("design", catalogSkill("acme/tools", "agent-browser", "agent-browser", 12345), catalogSkill("example.com", "ui-taste", "ui-taste", 4389), catalogSkill("owner/agent-browser", "agent-browser", "agent-browser", 500), catalogSkill("unknown", "unsupported", "unsupported", 50))
 			m := openSized(t, catalogApp(t, mc, cat), width, 30)
 			pressRun(m, "3")
 			teatest.RequireEqualOutput(t, []byte(screen(m)))

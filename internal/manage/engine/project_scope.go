@@ -211,6 +211,12 @@ func (e *Engine) requireProjectScopeGate(scope ProjectScope, op string) error {
 }
 
 func (e *Engine) requireProjectGate(p Plan, op string) error {
+	if p.Batch != nil {
+		if err := p.ValidateProjectBatch(); err != nil {
+			return err
+		}
+		return e.requireBatchGate(*p.Batch, op)
+	}
 	if p.Project == nil {
 		return nil
 	}
@@ -221,7 +227,7 @@ func (e *Engine) requireProjectGate(p Plan, op string) error {
 }
 
 func (p Plan) verifyAndCheckProjectScope(e *Engine, op string) error {
-	if p.Project == nil {
+	if p.Project == nil && p.Batch == nil {
 		return nil
 	}
 	if err := p.verifyID(); err != nil {

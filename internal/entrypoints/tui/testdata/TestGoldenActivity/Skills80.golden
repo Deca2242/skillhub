@@ -4,10 +4,8 @@ Visibles: 0 · sin agente: 2 (2 activas sin agente)
 Búsqueda: alpha
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills (1)                                                                   │
-│ ── Globales (1) ──                                                           │
-│ ● alpha                                                          sin revisar │
-│                                                                              │
-│                                                                              │
+│ ▾ Otra (1)                                                                   │
+│   ● alpha  Sin descripción.                                                  │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -16,7 +14,8 @@ Búsqueda: alpha
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ alpha                                                                        │
-│ Sin descripción.                                                             │
+│ Para qué sirve: Sin descripción.                                             │
+│ Tema: Otra                                                                   │
 │                                                                              │
 │ En skillhub: activa                                                          │
 │ Disponible en: ningún agente                                                 │
@@ -25,6 +24,7 @@ Búsqueda: alpha
 │   • Falló la actualización — hace 5 minutos                                  │
 │   • Actualización deshecha — hace 15 minutos                                 │
 │   • Actualización aplicada — hace 25 minutos                                 │
+│                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por  
-agente • ? ayuda • q salir                                                      
+agente • w ver como lista • ? ayuda • q salir                                   

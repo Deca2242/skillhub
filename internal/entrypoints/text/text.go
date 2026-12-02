@@ -9,7 +9,7 @@ import "github.com/Deca2242/skillhub/internal/shared/domain"
 // V2OperationPending explains updates.ErrV2OperationPending: a version 2
 // operation record stops every version 1 flow until recover resolves it.
 // The CLI prints it as is and the TUI as a sentence.
-const V2OperationPending = "hay una operación de gestión de skills sin terminar; ejecuta «skillhub recover»"
+var V2OperationPending = "hay una operación de gestión de skills sin terminar; ejecuta «skillhub recover»"
 
 // lookup returns the name of v, or its code escaped with SafeLine when v is
 // unknown, so a value added later is still shown without acting on the terminal.

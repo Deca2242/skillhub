@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -48,11 +49,11 @@ func (m *Model) loadCatalog(refresh bool) tea.Cmd {
 	m.catalogErr = nil
 	ctx, cancel := context.WithCancel(context.Background())
 	m.catalogCancel = cancel
-	a, seq, q := m.app, m.catalogSeq, m.catalogQuery
+	a, seq, q, theme := m.app, m.catalogSeq, m.catalogQuery, m.catalogTheme
 	return func() tea.Msg {
 		opts := app.CatalogOptions{Refresh: refresh}
 		if q == "" {
-			res, err := a.PopularCatalog(ctx, opts)
+			res, err := a.PopularCatalog(ctx, theme, opts)
 			return catalogLoadedMsg{seq: seq, result: res, err: err}
 		}
 		res, err := a.SearchCatalog(ctx, q, 0, opts)
@@ -83,6 +84,24 @@ func (m *Model) changeCatalogQuery(query string) tea.Cmd {
 		m.catalogCursor, m.catalogTop = 0, 0
 		m.catalogResult = app.CatalogResult{}
 	}
+	m.syncCatalogScroll()
+	m.clearCatalogStatus()
+	return m.loadCatalog(false)
+}
+
+// cycleCatalogTheme moves the popular view to the next theme that has a Top,
+// and back to every theme after the last. A search in view is left.
+func (m *Model) cycleCatalogTheme() tea.Cmd {
+	themes := app.PopularThemes()
+	next := ""
+	if m.catalogTheme == "" {
+		next = themes[0]
+	} else if i := slices.Index(themes, m.catalogTheme); i >= 0 && i+1 < len(themes) {
+		next = themes[i+1]
+	}
+	m.catalogTheme, m.catalogQuery = next, ""
+	m.catalogCursor, m.catalogTop = 0, 0
+	m.catalogResult = app.CatalogResult{}
 	m.syncCatalogScroll()
 	m.clearCatalogStatus()
 	return m.loadCatalog(false)
@@ -134,6 +153,11 @@ func (m *Model) handleCatalogKey(k string) tea.Cmd {
 		if m.catalogQuery != "" {
 			return m.changeCatalogQuery("")
 		}
+	case "t":
+		if m.busy {
+			return nil
+		}
+		return m.cycleCatalogTheme()
 	case "o":
 		if !m.busy {
 			m.clearCatalogStatus()
@@ -200,7 +224,11 @@ func (m *Model) moveCatalogCursor(key string) {
 
 func (m *Model) catalogPrefix(boxW int) string {
 	entries := m.catalogResult.Entries
-	prefix := ansi.Truncate(text.TUICatalogHeading(m.catalogQuery, len(entries)), boxW, "…") + "\n"
+	heading := text.TUICatalogHeading(m.catalogQuery, len(entries))
+	if m.catalogQuery == "" && m.catalogTheme != "" {
+		heading = text.TUICatalogThemeHeading(m.catalogTheme, len(entries))
+	}
+	prefix := ansi.Truncate(heading, boxW, "…") + "\n"
 	if m.mode == modeCatalogSearch {
 		return m.catalogInputView() + "\n"
 	}
@@ -271,7 +299,7 @@ func (m *Model) catalogInputView() string {
 }
 
 func (m *Model) catalogEmpty() string {
-	actions := []string{text.TUICatalogActionOrigin}
+	actions := []string{text.TUICatalogActionTheme, text.TUICatalogActionOrigin}
 	message := text.TUICatalogEmpty
 	switch {
 	case m.catalogLoading:
@@ -302,7 +330,7 @@ func (m *Model) catalogPanel(width int) []string {
 		}
 		lines = append(lines, wrap(line)...)
 	}
-	actions := []string{text.TUICatalogActionSearch, text.TUICatalogActionOrigin, text.TUICatalogActionReload}
+	actions := []string{text.TUICatalogActionSearch, text.TUICatalogActionTheme, text.TUICatalogActionOrigin, text.TUICatalogActionReload}
 	if !e.Installed && e.Installable {
 		actions = append(actions, text.TUICatalogActionInstall)
 	}

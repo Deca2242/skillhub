@@ -30,6 +30,13 @@ const (
 	ActionReinstall Action = "reinstall"
 	ActionRepair    Action = "repair"
 	ActionUndo      Action = "undo"
+	// ActionCopy copies skills of another project or of the global store into
+	// the current project (copy.go).
+	ActionCopy Action = "copy"
+	// ActionRestoreMissing brings back into the startup project a skill its
+	// skills-lock.json records and the project lacks, from GitHub or from the
+	// user's global copy (docs/design-v3.md 6.4). It never writes the lock.
+	ActionRestoreMissing Action = "restore-missing"
 )
 
 // Request is what the user asked for, serializable, so that approving a
@@ -55,9 +62,40 @@ type Request struct {
 	Canonical string `json:"canonical,omitempty"`
 	// Snapshot is the version 2 operation an undo undoes.
 	Snapshot string `json:"snapshot,omitempty"`
+	// Copy is the origin and the names of a copy.
+	Copy *CopyRequest `json:"copy,omitempty"`
 	// DryRun plans and compares without writing anything: no state lock,
 	// no record, no counter.
 	DryRun bool `json:"dry_run,omitempty"`
+	// Missing is the skill of the project lock to bring back.
+	Missing *MissingRequest `json:"missing,omitempty"`
+}
+
+// WithApproval is r with the explicit approval of what its plan warns about:
+// a download that does not match the locked hash, or an entry with no
+// recorded commit. It changes nothing else, so the plan is the same.
+func (r Request) WithApproval() Request {
+	if r.Missing != nil {
+		m := *r.Missing
+		m.Approved = true
+		r.Missing = &m
+	}
+	return r
+}
+
+// MissingRequest is a skill of the project lock as the user approves it.
+type MissingRequest struct {
+	// Name is the entry's key in the project lock.
+	Name string `json:"name"`
+	// FromGlobal copies the user's global skill with the same provenance
+	// and content; no network is used and Revision is empty.
+	FromGlobal bool `json:"from_global,omitempty"`
+	// Revision is the reviewed copy from GitHub (ResolveMissing).
+	Revision Revision `json:"revision"`
+	// Approved is the user's explicit approval of the warnings of the plan
+	// (MissingPreview.NeedsApproval). A plan with warnings never runs
+	// without it.
+	Approved bool `json:"approved,omitempty"`
 }
 
 // InstallRequest is an install as the user approves it: the prepared
@@ -113,6 +151,8 @@ type Proposal struct {
 	Install *InstallPreview
 	Repair  *RepairPreview
 	Undo    *UndoPreview
+	Copy    *CopyPreview
+	Missing *MissingPreview
 
 	// Running are the harness processes running now: they may hold the
 	// skill while it changes (section 9). It is a warning, never a block.
@@ -122,6 +162,9 @@ type Proposal struct {
 	Reload []string
 
 	plan engine.Plan
+	// discard removes what planning staged: a copy plan and a plan that brings
+	// back a missing skill have one (see clearStaging in staging.go).
+	discard func() error
 }
 
 // Step is one step of a plan: Kind is move, link, unlink, lockPark,

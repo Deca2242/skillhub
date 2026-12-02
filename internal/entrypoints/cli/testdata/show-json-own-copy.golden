@@ -1,0 +1,33 @@
+{
+  "activity": [],
+  "description": "own copy",
+  "id": "dir:.claude/skills/humanizer",
+  "locations": [
+    {
+      "agent_id": "claude-code",
+      "content_tree_sha": "73eaa7d71348267fde7dbd31df2d8b36937d6707",
+      "kind": "real",
+      "path": "~/.claude/skills/humanizer"
+    }
+  ],
+  "name": "humanizer",
+  "origin": {
+    "kind": "none"
+  },
+  "sightings": [
+    {
+      "entry": "~/.claude/skills/humanizer",
+      "harness": "claude-code",
+      "harness_name": "Claude Code",
+      "kind": "copy"
+    },
+    {
+      "entry": "~/.claude/skills/humanizer",
+      "harness": "opencode",
+      "harness_name": "OpenCode",
+      "kind": "copy"
+    }
+  ],
+  "skillhub_state": "active",
+  "state": "no_origin"
+}

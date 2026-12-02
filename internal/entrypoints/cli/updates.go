@@ -14,7 +14,7 @@ import (
 )
 
 func (r *runner) updatesCmd() *cobra.Command {
-	return group("updates", updatesShort, r.listCmd(), r.showCmd(), r.applyCmd(), r.skipCmd())
+	return group("updates", text.CLIUpdatesShort, r.listCmd(), r.showCmd(), r.applyCmd(), r.skipCmd())
 }
 
 // candidateFor resolves what the user typed to the candidate waiting for
@@ -26,7 +26,7 @@ func (r *runner) candidateFor(a *app.App, ref string) (domain.UpdateCandidate, e
 	}
 	c, err := a.CandidateFor(id)
 	if errors.Is(err, app.ErrNoCandidate) {
-		return domain.UpdateCandidate{}, fail(msgNoCandidate, ref)
+		return domain.UpdateCandidate{}, fail(text.CLIMsgNoCandidate, ref)
 	}
 	return c, err
 }
@@ -36,7 +36,7 @@ func (r *runner) candidateFor(a *app.App, ref string) (domain.UpdateCandidate, e
 func (r *runner) resolve(a *app.App, ref string) (string, error) {
 	id, err := a.Resolve(r.ctx, ref)
 	if errors.Is(err, app.ErrSkillNotFound) {
-		return "", fail(msgNotFound, ref)
+		return "", fail(text.CLIMsgNotFound, ref)
 	}
 	return id, err
 }
@@ -45,7 +45,7 @@ func (r *runner) listCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   "list [--json]",
-		Short: listShort,
+		Short: text.CLIListShort,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := r.facade(cmd.ErrOrStderr(), true)
@@ -61,22 +61,22 @@ func (r *runner) listCmd() *cobra.Command {
 				return writeJSON(out, cands)
 			}
 			if len(cands) == 0 {
-				fmt.Fprint(out, msgNoUpdates)
+				fmt.Fprint(out, text.CLIMsgNoUpdates)
 				return nil
 			}
 			tw := table(out)
-			fmt.Fprint(tw, hdrUpdates)
+			fmt.Fprint(tw, text.CLIHdrUpdates)
 			for _, c := range cands {
 				state := text.CandidateState(c.State)
 				if c.State == domain.CandidateBlocked {
 					state += ": " + text.BlockReason(c.BlockReason)
 				}
-				fmt.Fprintf(tw, fmtUpdateRow, text.SafeLine(c.Target), c.ID, shortSHA(c.ToCommit), state, labelNames(c.Labels))
+				fmt.Fprintf(tw, text.CLIFmtUpdateRow, text.SafeLine(c.Target), c.ID, shortSHA(c.ToCommit), state, labelNames(c.Labels))
 			}
 			return tw.Flush()
 		},
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, flagJSON)
+	c.Flags().BoolVar(&asJSON, "json", false, text.CLIFlagJSON)
 	return c
 }
 
@@ -84,8 +84,8 @@ func (r *runner) showCmd() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:               "show <skill> [--json]",
-		Short:             showShort,
-		Long:              showLong,
+		Short:             text.CLIShowShort,
+		Long:              text.CLIShowLong,
 		Args:              exactArgs(1),
 		ValidArgsFunction: r.completeCandidates(false),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -105,29 +105,29 @@ func (r *runner) showCmd() *cobra.Command {
 			if asJSON {
 				return writeJSON(out, newShowJSON(c, review))
 			}
-			fmt.Fprintf(out, fmtShowHeader, text.SafeLine(c.Target), c.ID, shortSHA(c.FromSHA), shortSHA(c.ToCommit),
+			fmt.Fprintf(out, text.CLIFmtShowHeader, text.SafeLine(c.Target), c.ID, shortSHA(c.FromSHA), shortSHA(c.ToCommit),
 				shortSHA(c.ToSHA), text.CandidateState(c.State), labelNames(c.Labels))
 			if c.State == domain.CandidateBlocked {
-				fmt.Fprintf(out, fmtShowBlocked, text.BlockReason(c.BlockReason))
+				fmt.Fprintf(out, text.CLIFmtShowBlocked, text.BlockReason(c.BlockReason))
 			}
 			if review.LocallyModified || isLocallyModified(c) {
-				fmt.Fprint(out, msgShowLocal)
+				fmt.Fprint(out, text.CLIMsgShowLocal)
 			}
 			switch {
 			case review.Split():
-				if err := writeDiffs(out, fmt.Sprintf(fmtShowSection, msgShowUser), review.User); err != nil {
+				if err := writeDiffs(out, fmt.Sprintf(text.CLIFmtShowSection, text.CLIMsgShowUser), review.User); err != nil {
 					return err
 				}
-				return writeDiffs(out, fmt.Sprintf(fmtShowSection, msgShowAuthor), review.Author)
+				return writeDiffs(out, fmt.Sprintf(text.CLIFmtShowSection, text.CLIMsgShowAuthor), review.Author)
 			case review.LocallyModified:
-				fmt.Fprint(out, msgShowRegisteredGone)
-				return writeDiffs(out, fmt.Sprintf(fmtShowSection, msgShowInstalled), review.Installed)
+				fmt.Fprint(out, text.CLIMsgShowRegisteredGone)
+				return writeDiffs(out, fmt.Sprintf(text.CLIFmtShowSection, text.CLIMsgShowInstalled), review.Installed)
 			default:
-				return writeDiffs(out, msgShowFiles, review.Installed)
+				return writeDiffs(out, text.CLIMsgShowFiles, review.Installed)
 			}
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, flagJSON)
+	cmd.Flags().BoolVar(&asJSON, "json", false, text.CLIFlagJSON)
 	return cmd
 }
 
@@ -138,7 +138,7 @@ func writeDiffs(out io.Writer, header string, diffs []app.FileDiff) error {
 	fmt.Fprint(out, header)
 	tw := table(out)
 	for _, d := range diffs {
-		fmt.Fprintf(tw, fmtShowFile, text.FileChangeKind(d.Change), text.SafeLine(d.Path))
+		fmt.Fprintf(tw, text.CLIFmtShowFile, text.FileChangeKind(d.Change), text.SafeLine(d.Path))
 	}
 	if err := tw.Flush(); err != nil {
 		return err
@@ -146,7 +146,7 @@ func writeDiffs(out io.Writer, header string, diffs []app.FileDiff) error {
 	for _, d := range diffs {
 		fmt.Fprintln(out)
 		if d.Binary {
-			fmt.Fprintf(out, "%s: %s", text.SafeLine(d.Path), msgShowBinary)
+			fmt.Fprintf(out, "%s: %s", text.SafeLine(d.Path), text.CLIMsgShowBinary)
 			continue
 		}
 		fmt.Fprint(out, text.SafeDiff(d.Path, d.Unified))
@@ -197,15 +197,15 @@ func (r *runner) applyCmd() *cobra.Command {
 	var yes, dryRun, all bool
 	c := &cobra.Command{
 		Use:               "apply <skill>... | --all [--yes] [--dry-run]",
-		Short:             applyShort,
-		Long:              applyLong,
+		Short:             text.CLIApplyShort,
+		Long:              text.CLIApplyLong,
 		ValidArgsFunction: r.completeCandidates(true),
 		Args: func(_ *cobra.Command, args []string) error {
 			switch {
 			case all && len(args) > 0:
-				return fail(msgApplyBoth)
+				return failText(text.CLIMsgApplyBoth)
 			case !all && len(args) == 0:
-				return fail(msgApplyWhat)
+				return failText(text.CLIMsgApplyWhat)
 			}
 			return nil
 		},
@@ -222,24 +222,24 @@ func (r *runner) applyCmd() *cobra.Command {
 			if err != nil || len(plan) == 0 {
 				return err
 			}
-			fmt.Fprint(out, msgPlanHeader)
+			fmt.Fprint(out, text.CLIMsgPlanHeader)
 			tw := table(out)
 			for _, c := range plan {
-				fmt.Fprintf(tw, fmtPlanRow, text.SafeLine(c.Target), c.ID, shortSHA(c.ToCommit), shortSHA(c.ToSHA), labelNames(c.Labels))
+				fmt.Fprintf(tw, text.CLIFmtPlanRow, text.SafeLine(c.Target), c.ID, shortSHA(c.ToCommit), shortSHA(c.ToSHA), labelNames(c.Labels))
 			}
 			if err := tw.Flush(); err != nil {
 				return err
 			}
 			if dryRun {
-				fmt.Fprint(out, msgDryRun)
+				fmt.Fprint(out, text.CLIMsgDryRun)
 				return nil
 			}
 			if !yes {
 				if !r.env.Interactive {
-					return fail(msgNeedsYes)
+					return failText(text.CLIMsgNeedsYes)
 				}
-				if !r.confirm(out, msgConfirmApply) {
-					return fail(msgNotConfirmed)
+				if !r.confirm(out, text.CLIMsgConfirmApply) {
+					return failText(text.CLIMsgNotConfirmed)
 				}
 			}
 			// The approval names exactly the candidates printed above.
@@ -259,9 +259,9 @@ func (r *runner) applyCmd() *cobra.Command {
 			return reportApply(out, plan, results)
 		},
 	}
-	c.Flags().BoolVar(&all, "all", false, flagAll)
-	c.Flags().BoolVar(&yes, "yes", false, flagYes)
-	c.Flags().BoolVar(&dryRun, "dry-run", false, flagDryRun)
+	c.Flags().BoolVar(&all, "all", false, text.CLIFlagAll)
+	c.Flags().BoolVar(&yes, "yes", false, text.CLIFlagYes)
+	c.Flags().BoolVar(&dryRun, "dry-run", false, text.CLIFlagDryRun)
 	return c
 }
 
@@ -277,7 +277,7 @@ func (r *runner) applyPlan(out io.Writer, a *app.App, refs []string, all bool) (
 				return nil, err
 			}
 			if c.State == domain.CandidateBlocked {
-				return nil, fail(msgBlocked, text.SafeLine(c.Target), text.BlockReason(c.BlockReason))
+				return nil, fail(text.CLIMsgBlocked, text.SafeLine(c.Target), text.BlockReason(c.BlockReason))
 			}
 			if !containsCandidate(plan, c.ID) {
 				plan = append(plan, c)
@@ -293,15 +293,15 @@ func (r *runner) applyPlan(out io.Writer, a *app.App, refs []string, all bool) (
 	for _, c := range cands {
 		switch {
 		case c.State == domain.CandidateBlocked:
-			left = append(left, fmt.Sprintf(fmtExcludedBlock, text.SafeLine(c.Target), text.BlockReason(c.BlockReason)))
+			left = append(left, fmt.Sprintf(text.CLIFmtExcludedBlock, text.SafeLine(c.Target), text.BlockReason(c.BlockReason)))
 		case isLocallyModified(c):
-			left = append(left, fmt.Sprintf(fmtExcludedLocal, text.SafeLine(c.Target)))
+			left = append(left, fmt.Sprintf(text.CLIFmtExcludedLocal, text.SafeLine(c.Target)))
 		default:
 			plan = append(plan, c)
 		}
 	}
 	if len(left) > 0 {
-		fmt.Fprint(out, msgExcludedHeader)
+		fmt.Fprint(out, text.CLIMsgExcludedHeader)
 		tw := table(out)
 		for _, l := range left {
 			fmt.Fprint(tw, l)
@@ -311,7 +311,7 @@ func (r *runner) applyPlan(out io.Writer, a *app.App, refs []string, all bool) (
 		}
 	}
 	if len(plan) == 0 {
-		fmt.Fprint(out, msgNothingToApply)
+		fmt.Fprint(out, text.CLIMsgNothingToApply)
 	}
 	return plan, nil
 }
@@ -337,19 +337,19 @@ func reportApply(out io.Writer, plan []domain.UpdateCandidate, results []updates
 		target = text.SafeLine(target)
 		switch res.Outcome {
 		case updates.OutcomeApplied:
-			fmt.Fprintf(out, fmtApplied, target, res.SnapshotID)
+			fmt.Fprintf(out, text.CLIFmtApplied, target, res.SnapshotID)
 		case updates.OutcomeRejected:
 			failed = true
-			fmt.Fprintf(out, fmtRejected, target, text.Safe(explain(res.Err)))
+			fmt.Fprintf(out, text.CLIFmtRejected, target, text.Safe(explain(res.Err)))
 		case updates.OutcomeExcluded:
-			fmt.Fprintf(out, fmtExcluded, target)
+			fmt.Fprintf(out, text.CLIFmtExcluded, target)
 		default:
 			failed = true
-			fmt.Fprintf(out, fmtFailed, target, text.Safe(explain(res.Err)))
+			fmt.Fprintf(out, text.CLIFmtFailed, target, text.Safe(explain(res.Err)))
 		}
 	}
 	if failed {
-		return fail(msgSomeNotApplied)
+		return failText(text.CLIMsgSomeNotApplied)
 	}
 	return nil
 }
@@ -358,7 +358,7 @@ func (r *runner) skipCmd() *cobra.Command {
 	var dryRun bool
 	c := &cobra.Command{
 		Use:               "skip <skill> [--dry-run]",
-		Short:             skipShort,
+		Short:             text.CLISkipShort,
 		Args:              exactArgs(1),
 		ValidArgsFunction: r.completeCandidates(false),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -375,17 +375,17 @@ func (r *runner) skipCmd() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if dryRun {
-				fmt.Fprintf(out, fmtSkipPlan, shortSHA(c.ToCommit), text.SafeLine(c.Target))
-				fmt.Fprint(out, msgDryRun)
+				fmt.Fprintf(out, text.CLIFmtSkipPlan, shortSHA(c.ToCommit), text.SafeLine(c.Target))
+				fmt.Fprint(out, text.CLIMsgDryRun)
 				return nil
 			}
 			if err := a.Skip(r.ctx, updates.Approval{CandidateID: c.ID, ToSHA: c.ToSHA}); err != nil {
 				return err
 			}
-			fmt.Fprintf(out, fmtSkipped, shortSHA(c.ToCommit), text.SafeLine(c.Target))
+			fmt.Fprintf(out, text.CLIFmtSkipped, shortSHA(c.ToCommit), text.SafeLine(c.Target))
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&dryRun, "dry-run", false, flagDryRun)
+	c.Flags().BoolVar(&dryRun, "dry-run", false, text.CLIFlagDryRun)
 	return c
 }

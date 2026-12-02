@@ -49,6 +49,10 @@ type manager struct {
 	engine    *engine.Engine
 	toggle    *toggle.Planner
 	repair    *repair.Planner
+	// dirs is what the planners list directories through; see v2Over.
+	dirs ports.SkillDirScanner
+	// batch makes the planners resolve the harness directories once; see v2Over.
+	batch bool
 }
 
 // observer is the graph source the repair planner observes through.
@@ -106,6 +110,15 @@ var diagnosticProfiles = sync.OnceValues(data.DiagnosticProfiles)
 
 // v2 composes the engine and the planners over the ports the App holds.
 func (a *App) v2(ctx context.Context) (*manager, error) {
+	return a.v2Over(ctx, a.d.Dirs, false)
+}
+
+// v2Over is v2 with the planners (toggle, repair and the removal planners
+// newRemover builds) listing directories through dirs. A read-only caller that
+// plans many things on one observation passes a scanMemo; the application of an
+// operation always plans over the real scanner, through v2. With batch, the
+// planners also resolve the harness directories once instead of once per plan.
+func (a *App) v2Over(ctx context.Context, dirs ports.SkillDirScanner, batch bool) (*manager, error) {
 	var missing []string
 	if a.d.Links == nil {
 		missing = append(missing, "Links")
@@ -124,21 +137,24 @@ func (a *App) v2(ctx context.Context) (*manager, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load the diagnostic profiles: %w", err)
 	}
-	m := &manager{a: a, ctx: ctx, harnesses: harnesses, profiles: profiles}
+	m := &manager{a: a, ctx: ctx, harnesses: harnesses, profiles: profiles, dirs: dirs, batch: batch}
 	m.engine = engine.New(engine.Deps{
 		Paths: a.d.Paths, Files: a.d.Files, Links: a.d.Links,
 		Lock: a.d.ManagedLock, DropLock: a.d.ManagedLock,
 		State: a.d.State, Dirs: a.d.Dirs, Clock: a.d.Clock, HashDir: a.d.HashDir,
-		ProjectDir: a.projectDir, ProjectFS: a.d.Project,
+		ProjectDir: a.projectDir, ProjectFS: a.d.Project, ProjectLock: a.d.ProjectLock,
 	})
 	m.toggle = toggle.New(toggle.Deps{
 		Paths: a.d.Paths, Harnesses: harnesses, Profiles: profiles,
-		Plans: m.engine, State: a.d.State, Lock: a.d.ManagedLock, Stat: a.d.Files, Dirs: a.d.Dirs,
+		Plans: m.engine, State: a.d.State, Lock: a.d.ManagedLock, Stat: a.d.Files, Dirs: dirs,
 	})
+	if batch {
+		m.toggle = m.toggle.Batch()
+	}
 	m.repair = repair.New(repair.Deps{
 		Paths: a.d.Paths, Harnesses: harnesses, Profiles: profiles,
 		Observe: observer{m}, Plans: m.engine, Toggle: m.toggle,
-		State: a.d.State, Lock: a.d.ManagedLock, Stat: a.d.Files, HashDir: a.d.HashDir, Dirs: a.d.Dirs,
+		State: a.d.State, Lock: a.d.ManagedLock, Stat: a.d.Files, HashDir: a.d.HashDir, Dirs: dirs,
 	})
 	return m, nil
 }
@@ -146,32 +162,36 @@ func (a *App) v2(ctx context.Context) (*manager, error) {
 // newRemover binds the graph observation for a single planning operation.
 func (m *manager) newRemover(observe func() (graph.Graph, error)) *remove.Remover {
 	a := m.a
-	return remove.New(remove.Deps{
+	rem := remove.New(remove.Deps{
 		Paths: a.d.Paths, Planner: m.engine, Lock: a.d.ManagedLock, State: a.d.State,
 		Observe: observe, Harnesses: m.harnesses, Profiles: m.profiles,
-		Dirs: a.d.Dirs, Links: a.d.Links, Files: a.d.Files, HashDir: a.d.HashDir,
+		Dirs: m.dirs, Links: a.d.Links, Files: a.d.Files, HashDir: a.d.HashDir,
 		ProjectDir: a.projectDir, Project: a.d.Project,
 	})
+	if m.batch {
+		return rem.Batch()
+	}
+	return rem
 }
 
 // observe builds the graph from the inventory without the ignore list: an
 // ignored skill is still on disk and still managed (L37).
 func (m *manager) observe() (graph.Graph, error) {
 	a := m.a
-	skills, err := inventory.Scan(m.ctx, inventory.Deps{
+	res, err := inventory.ScanPartial(m.ctx, inventory.Deps{
 		Paths: a.d.Paths, Agents: a.d.Agents, Dirs: a.d.Dirs, Files: a.d.Files,
 		Lock: a.d.Lock, Git: a.d.Git, HashDir: a.d.HashDir,
 	}, nil)
 	if err != nil {
 		return graph.Graph{}, fmt.Errorf("scan the skills: %w", err)
 	}
-	return m.observeInventory(skills)
+	return m.observeInventory(res.Skills, res.Unread)
 }
 
-func (m *manager) observeInventory(skills []domain.Skill) (graph.Graph, error) {
+func (m *manager) observeInventory(skills []domain.Skill, unread []ports.Unreadable) (graph.Graph, error) {
 	a := m.a
 	g, err := graph.Build(graph.Deps{
-		Paths: a.d.Paths, Harnesses: m.harnesses, Profiles: m.profiles, Inventory: skills,
+		Paths: a.d.Paths, Harnesses: m.harnesses, Profiles: m.profiles, Inventory: skills, Unread: unread,
 		Dirs: a.d.Dirs, Files: a.d.Files, Links: a.d.Links, HashDir: a.d.HashDir,
 	})
 	if err != nil {
@@ -287,6 +307,12 @@ func (a *App) ResolveInstall(ctx context.Context, input string) (Revision, error
 	if err != nil {
 		return Revision{}, err
 	}
+	return a.prepareRevision(ctx, input, res)
+}
+
+// prepareRevision stages the resolved skill at the install staging and
+// reviews it, as an install does.
+func (a *App) prepareRevision(ctx context.Context, input string, res install.Resolved) (Revision, error) {
 	rev, err := install.Preparer{Paths: a.d.Paths, Files: a.d.Files, GitHub: a.d.GitHub, HashDir: a.hashDir}.Prepare(ctx, res)
 	if err != nil {
 		if res.Site != "" {
@@ -348,11 +374,21 @@ func (a *App) Doctor(ctx context.Context) ([]Finding, error) {
 	for _, f := range doctor.Detect(g) {
 		out = append(out, findingView(f))
 	}
+	project, _, _, err := a.projectFindings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range project {
+		out = append(out, findingView(f))
+	}
 	return out, nil
 }
 
 // Repairs tells what Doctor can do with the finding with that id now.
 func (a *App) Repairs(ctx context.Context, finding string) (Offer, error) {
+	if strings.HasPrefix(finding, missingFindingPrefix) {
+		return a.missingOffer(ctx, finding)
+	}
 	m, err := a.v2(ctx)
 	if err != nil {
 		return Offer{}, err
@@ -394,7 +430,14 @@ func (m *manager) plan(req Request) (Proposal, error) {
 		return Proposal{}, err
 	}
 	if err := m.decorate(&p, g); err != nil {
-		return Proposal{}, err
+		return Proposal{}, errors.Join(err, p.Discard())
+	}
+	if p.Missing != nil {
+		// A restore that is only shown keeps no staged copy: applying it plans
+		// again and stages it again, to the same plan (planMissing).
+		if err := p.Discard(); err != nil {
+			return Proposal{}, err
+		}
 	}
 	return p, nil
 }
@@ -497,6 +540,12 @@ func (m *manager) planRaw(req Request) (Proposal, *graph.Graph, error) {
 		return p, nil, err
 	case ActionRepair:
 		return m.planRepair(req)
+	case ActionCopy:
+		p, err := m.planCopy(req)
+		return p, nil, err
+	case ActionRestoreMissing:
+		p, err := m.planMissing(req)
+		return p, nil, err
 	case ActionUndo:
 		plan, err := m.engine.UndoPlan(req.Snapshot)
 		if err != nil {
@@ -685,6 +734,18 @@ func (a *App) ApplyPlan(ctx context.Context, req Request, approvedID string) (re
 	if err != nil {
 		return Result{}, err
 	}
+	// A plan that stages copies (a copy, a restore of a missing skill) staged
+	// them when it was planned again: whatever happens before it runs, they are
+	// discarded. Once it ran and failed they stay, as the interrupted operation
+	// may need them (clearCopyStaging).
+	keepStaged := false
+	defer func() {
+		if !keepStaged {
+			if derr := p.Discard(); derr != nil {
+				err = errors.Join(err, derr)
+			}
+		}
+	}()
 	if p.PlanID == "" {
 		return Result{Proposal: p}, fmt.Errorf("%w: %s %s", ErrNoPlan, req.Action, req.Repair)
 	}
@@ -698,18 +759,33 @@ func (a *App) ApplyPlan(ctx context.Context, req Request, approvedID string) (re
 		}
 		return Result{Proposal: p, DryRun: true}, nil
 	}
+	if p.Missing != nil && p.Missing.NeedsApproval && (req.Missing == nil || !req.Missing.Approved) {
+		// A warning is never approved by approving the plan: it needs its
+		// own, explicit approval.
+		return Result{Proposal: p}, &RefusalError{Kind: ErrNeedsApproval, Err: ErrNeedsApproval}
+	}
 	run, err := m.engine.Begin(ctx, p.plan)
 	if err != nil {
 		return Result{Proposal: p}, refusal(err)
 	}
 	out, err := run.Execute()
 	if err != nil {
-		return Result{
+		keepStaged = true
+		res := Result{
 			Proposal:     p,
 			SnapshotID:   out.SnapshotID,
 			Committed:    out.Committed,
 			ClosePending: out.ClosePending || errors.Is(err, engine.ErrClosePending),
-		}, errors.Join(refusal(err), run.Release())
+		}
+		err = errors.Join(refusal(err), run.Release())
+		if p.discard != nil {
+			// The copy was rolled back, so nothing owns its staged files any
+			// more; if the record is still pending, this removes nothing.
+			if _, cerr := a.clearCopyStaging(); cerr != nil {
+				err = errors.Join(err, cerr)
+			}
+		}
+		return res, err
 	}
 	superseded, err := a.supersede(p)
 	if serr := a.tidyAfter(p); serr != nil {

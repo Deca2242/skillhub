@@ -1,30 +1,30 @@
 skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)   h historial • c ajustes
 17 skills · 13 activas · 4 desactivadas · 0 con actualización · 11 con problemas
 Visibles: 15 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
-╭──────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│ Skills (17)                          ││ agent-browser
-│ ── Globales (17) ──                  ││ agent-browser
-│ ⚠ accessibility          enlace roto ││
-│ ● agent-browser          sin revisar ││ En skillhub: activa
-│ ● archify                sin revisar ││ Disponible en: Claude Code, Codex, Cursor, Droid, Gemini
-│ ⚠ brainstorming               manual ││ CLI, GitHub Copilot, Kilo Code, OpenCode y Pi
-│ ⚠ computer-use            modificada ││   Codex, Gemini CLI, OpenCode y Pi: directamente, sin
-│ ⚠ domain-driven-design   enlace roto ││ enlace
-│ ● find-skills            sin revisar ││   Claude Code: por un enlace
-│ ⚠ git-guardrails-claude… enlace roto ││   Cursor, Droid, GitHub Copilot, Kilo Code y OpenCode:
-│ ● grill-me               sin revisar ││ indeterminado (carpeta o enlaces sin verificar)
-│ ● grill-with-docs        sin revisar ││ Origen: owner/agent-browser
-│ ⚠ humanizer                   manual ││ Actividad en skillhub: sin actividad registrada
-│ ⚠ i-have-adhd                 manual ││
-│ ● karpathy-guidelines      proveedor ││ [d] Desactivar   [e] Eliminar
-│ ⚠ orca-cli                modificada ││ [l] Elegir agentes   [x] Ignorar
-│ ⚠ orchestration           modificada ││ [enter] Ver todo
-│ ⚠ requirements-elicitat…      manual ││
-│ ⚠ web-quality-audit      enlace roto ││
-│                                      ││
-│                                      ││
-│                                      ││
-│                                      ││
-╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
+│ Skills (17)                               ││ find-skills
+│ ▾ Herramientas del agente (3)             ││ Para qué sirve: find-skills
+│   ● agent-browser             agent-brow… ││ Tema: Herramientas del agente
+│   ● find-skills               find-skills ││
+│   ⚠ orchestration             orchestrat… ││ En skillhub: activa
+│ ▾ Calidad de código (1)                   ││ Disponible en: Claude Code, Codex, Cursor, Droid,
+│   ⚠ web-quality-audit         web-qualit… ││ Gemini CLI, GitHub Copilot, Kilo Code, OpenCode y
+│ ▾ Diseño e interfaz (1)                   ││ Pi
+│   ⚠ accessibility             accessibil… ││   Codex, Gemini CLI, OpenCode y Pi: directamente,
+│ ▾ Documentación y escritura (1)           ││ sin enlace
+│   ● grill-with-docs           grill-with… ││   Claude Code y Pi: por un enlace
+│ ▾ Git y flujo de trabajo (1)              ││   Cursor, Droid, GitHub Copilot, Kilo Code y
+│   ⚠ git-guardrails-claude-c…  git-guardr… ││ OpenCode: indeterminado (carpeta o enlaces sin
+│ ▾ Seguridad (1)                           ││ verificar)
+│   ⚠ web-quality-audit         web-qualit… ││ Origen: owner/find-skills
+│ ▾ Otra (10)                               ││ Actividad en skillhub: sin actividad registrada
+│   ● archify                   archify     ││
+│   ⚠ brainstorming             codex only  ││ [d] Desactivar   [e] Eliminar
+│   ⚠ computer-use              computer u… ││ [l] Elegir agentes   [x] Ignorar
+│   ⚠ domain-driven-design      domain-dri… ││ [enter] Ver todo
+│   ● grill-me                  grill-me    ││
+│   ⚠ humanizer                 own copy    ││ Descripción original: find-skills
+│   ⚠ i-have-adhd               manual      ││
+╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
 d desactivar • e eliminar • l elegir agentes • enter ver todo • v ver SKILL.md • x ignorar • /
-buscar • f filtrar • g ver por agente • ? ayuda • q salir
+buscar • f filtrar • g ver por agente • w ver como lista • ? ayuda • q salir

@@ -1,0 +1,30 @@
+skillhub   1 Skills (3)  2 Updates (2)  3 Install  4 Health   h hist • c set
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Updates (3)                                                                  │
+│ ● myclone                                                            blocked │
+│ ● alpha                                                                  low │
+│ ▲ gamma                                                               medium │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ alpha                                                                        │
+│ From version 50fc624fda to b7990da8eb.                                       │
+│ Risk: ● low. Changes the instructions the agent reads.                       │
+│ What changes: changes text only.                                             │
+│                                                                              │
+│ Files that change (1):                                                       │
+│   modified  SKILL.md                                                         │
+│                                                                              │
+│ [enter] See changes   [a] Apply this one                                     │
+│ [o] Skip this version   [t] Apply all                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+enter see changes • a apply this one • o skip this version • t apply all • r    
+check now • ? help • q quit                                                     

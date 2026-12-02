@@ -3,11 +3,8 @@ skillhub   1 Skills (1)  2 Actualizar  3 Instalar  4 Salud   h hist • c ajus
 Visibles: 0 · sin agente: 1 (1 activa sin agente)
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills (1)                                                                   │
-│ ── Globales (1) ──                                                           │
-│ ● evil\r\x1b[2K\u202ename                                        sin revisar │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│ ▾ Otra (1)                                                                   │
+│   ● evil\r\x1b[2K\u202ename  Útil\r\x1b[2K\u202efalsa                        │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -17,7 +14,8 @@ Visibles: 0 · sin agente: 1 (1 activa sin agente)
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ evil\r\x1b[2K\u202ename                                                      │
-│ Útil\r\x1b[2K\u202efalsa                                                     │
+│ Para qué sirve: Útil\r\x1b[2K\u202efalsa                                     │
+│ Tema: Otra                                                                   │
 │                                                                              │
 │ En skillhub: activa                                                          │
 │ Disponible en: ningún agente                                                 │
@@ -25,6 +23,8 @@ Visibles: 0 · sin agente: 1 (1 activa sin agente)
 │ Actividad en skillhub: sin actividad registrada                              │
 │                                                                              │
 │ [x] Ignorar   [enter] Ver todo                                               │
+│                                                                              │
+│ Descripción original: Útil\r\x1b[2K\u202efalsa                               │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por  
-agente • ? ayuda • q salir                                                      
+agente • w ver como lista • ? ayuda • q salir                                   

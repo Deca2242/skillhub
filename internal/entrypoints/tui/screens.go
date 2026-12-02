@@ -110,7 +110,7 @@ func (m *Model) updatePanel(width int) []string {
 	lines = append(lines, "", text.TUIUpdateFiles(len(c.FileChanges)))
 	for i, f := range c.FileChanges {
 		if i == maxPanelFiles {
-			lines = append(lines, fmt.Sprintf("  … y %d más", len(c.FileChanges)-maxPanelFiles))
+			lines = append(lines, fmt.Sprintf(text.TUIMoreLines, len(c.FileChanges)-maxPanelFiles))
 			break
 		}
 		lines = append(lines, ansi.Truncate(fmt.Sprintf("  %s  %s", text.FileChangeKind(f.Change), text.SafeLine(f.Path)), width, "…"))
@@ -145,7 +145,7 @@ func (m *Model) renderApplyAll(boxW int) string {
 	var excluded []text.TUIExcluded
 	for _, e := range m.applyAllPlan.Excluded {
 		reason := text.TUIExcludedModified
-		if e.Reason != msgExcludedLocal {
+		if e.Reason != text.TUIMsgExcludedLocal {
 			reason = fmt.Sprintf(text.TUIExcludedBlocked, e.Reason)
 		}
 		excluded = append(excluded, text.TUIExcluded{Name: targetName(e.Target), Reason: reason})
@@ -168,7 +168,7 @@ func (m *Model) syncHistoryScroll() {
 
 func (m *Model) renderHistory() string {
 	if len(m.historyRows) == 0 {
-		return msgNoHistory
+		return text.TUIMsgNoHistory
 	}
 	now := m.app.Now()
 	items := make([]listItem, 0, len(m.historyRows))
@@ -200,17 +200,17 @@ func (m *Model) historyPanel(width int) []string {
 	r := m.historyRows[i]
 	wrap := m.wrapLines(width)
 	lines := wrap(m.styles.title.Render(m.historyDid(i)))
-	lines = append(lines, wrap(fmt.Sprintf("Cuándo: %s (%s)", r.At, text.TUIAgo(r.at, m.app.Now())))...)
-	lines = append(lines, wrap("Operación: "+text.SafeLine(r.Target))...)
-	if r.SnapshotID != msgEmpty {
-		lines = append(lines, wrap("Snapshot: "+text.SafeLine(r.SnapshotID))...)
+	lines = append(lines, wrap(fmt.Sprintf(text.TUIHistoryWhen, r.At, text.TUIAgo(r.at, m.app.Now())))...)
+	lines = append(lines, wrap(text.TUIHistoryOperation+text.SafeLine(r.Target))...)
+	if r.SnapshotID != text.TUIMsgEmpty {
+		lines = append(lines, wrap(text.TUIHistorySnapshot+text.SafeLine(r.SnapshotID))...)
 	}
 	if !strings.HasPrefix(r.Target, "v2:") {
-		lines = append(lines, wrap("Versiones: "+text.SafeLine(r.Versions))...)
+		lines = append(lines, wrap(text.TUIHistoryVersions+text.SafeLine(r.Versions))...)
 	}
-	if r.Detail != msgEmpty {
+	if r.Detail != text.TUIMsgEmpty {
 		// The detail holds long identifiers: one per line, cut, never wrapped.
-		lines = append(lines, "Detalle:")
+		lines = append(lines, text.TUIHistoryDetail)
 		for _, f := range strings.Fields(r.Detail) {
 			lines = append(lines, ansi.Truncate("  "+text.SafeLine(f), width, "…"))
 		}
@@ -246,23 +246,23 @@ func (m *Model) renderSettings() string {
 	inner := boxW - m.styles.box.GetHorizontalFrameSize()
 	note := func(s string) string { return m.styles.muted.PaddingLeft(4).Width(inner).Render(s) + "\n" }
 	var b strings.Builder
-	fmt.Fprintf(&b, "%sIntervalo de revisión:  %s\n", p0, sv.CheckInterval)
+	fmt.Fprintf(&b, text.TUISettingsInterval, p0, sv.CheckInterval)
 	b.WriteString(note(text.TUISettingInterval))
-	fmt.Fprintf(&b, "%sNotificaciones:         %s\n", p1, sv.Notifications)
+	fmt.Fprintf(&b, text.TUISettingsNotifications, p1, sv.Notifications)
 	b.WriteString(note(text.TUISettingNotifications))
-	fmt.Fprintf(&b, "%sIgnoradas:              %s\n", p2, sv.Ignore)
+	fmt.Fprintf(&b, text.TUISettingsIgnored, p2, sv.Ignore)
 	b.WriteString(note(text.TUISettingIgnore) + "\n")
-	fmt.Fprintf(&b, "  Revisión en segundo plano: %s (instalada: %s, activa: %s)\n",
+	fmt.Fprintf(&b, text.TUISettingsBackground,
 		sv.BackgroundState, sv.BackgroundInstalled, sv.BackgroundActive)
 	b.WriteString(note(text.TUISettingBackground))
-	fmt.Fprintf(&b, "  Comando: %s\n", sv.BackgroundCommand)
+	fmt.Fprintf(&b, text.TUISettingsCommand, sv.BackgroundCommand)
 	body := strings.TrimRight(b.String(), "\n")
 	if m.mode == modeEditInterval {
-		editor := m.intervalInput.View() + "\n(enter para guardar, esc para cancelar)"
+		editor := m.intervalInput.View() + text.TUISettingsEditHint
 		room := m.bodyHeight() - m.styles.box.GetVerticalFrameSize() - len(fitLines(editor, inner))
 		if bodyLines := fitLines(body+"\n", inner); len(bodyLines) > room {
 			// Other settings remain available when the interval editor closes.
-			body = fmt.Sprintf("> Intervalo de revisión:  %s\n", sv.CheckInterval) + note(text.TUISettingInterval)
+			body = fmt.Sprintf(text.TUISettingsEditInterval, sv.CheckInterval) + note(text.TUISettingInterval)
 			body = strings.Join(limitLines(fitLines(body, inner), inner, room), "\n")
 		}
 		body += "\n\n" + editor
@@ -726,7 +726,7 @@ func (m *Model) doctorPanel(width int) []string {
 	if others := healthLines(groups, f, g); len(others) > 0 {
 		lines = append(lines, wrap(text.TUIHealthAlsoIn(others))...)
 	}
-	lines = append(lines, wrap("Hallazgo: "+text.SafeLine(f.ID))...)
+	lines = append(lines, wrap(text.TUIHealthFindingPrefix+text.SafeLine(f.ID))...)
 	lines = append(lines, "")
 	actions := []string{text.TUIDoctorActionRepair}
 	if f.Kind == "homonyms" && len(f.Skills) >= 2 {

@@ -16,7 +16,7 @@ import (
 // panel that guides. Neutral Spanish (S11).
 
 // The four tabs and the two shortcuts of the header.
-const (
+var (
 	TUITabSkills  = "1 Skills"
 	TUITabUpdates = "2 Actualizar"
 	TUITabInstall = "3 Instalar"
@@ -81,9 +81,9 @@ func (f SkillFilter) Name() string { return filterNames[f] }
 // TUISkillsListTitle heads the Skills list: the agent whose view is shown,
 // if any, the state filter, and the rows shown.
 func TUISkillsListTitle(agent string, f SkillFilter, n int) string {
-	title := "Skills"
+	title := tr("Skills", "Skills")
 	if agent != "" {
-		title = "Qué ve " + agent
+		title = tr("Qué ve "+agent, "What "+agent+" sees")
 	}
 	if name := f.Name(); name != "" {
 		title += " · " + name
@@ -92,7 +92,7 @@ func TUISkillsListTitle(agent string, f SkillFilter, n int) string {
 }
 
 // TUISkillsNoneShown replaces the list when the filters keep no row.
-const TUISkillsNoneShown = "Ninguna skill cumple el filtro. Pulsa f o g para cambiarlo."
+var TUISkillsNoneShown = "Ninguna skill cumple el filtro. Pulsa f o g para cambiarlo."
 
 // SkillCounts are the numbers of the summary line above the Skills list.
 type SkillCounts struct {
@@ -104,16 +104,16 @@ type SkillCounts struct {
 // TUISkillsSummary is the one line that tells, before the list, how the
 // skills are.
 func TUISkillsSummary(c SkillCounts) string {
-	s := fmt.Sprintf("%d skills · %d activas · %d desactivadas · %d con actualización · %d con problemas",
+	s := fmt.Sprintf(tr("%d skills · %d activas · %d desactivadas · %d con actualización · %d con problemas", "%d skills · %d enabled · %d disabled · %d with update · %d with problems"),
 		c.Total, c.Active, c.Disabled, c.Updates, c.Problems)
 	if c.Ignored > 0 {
-		s += fmt.Sprintf(" · %d ignoradas", c.Ignored)
+		s += fmt.Sprintf(tr(" · %d ignoradas", " · %d ignored"), c.Ignored)
 	}
 	return s
 }
 
 // The agent filter (g) and the agent check boxes (l).
-const (
+var (
 	TUIAgentFilterQuestion = "¿Qué agente quieres ver?"
 	TUIAgentFilterAll      = "Todos los agentes"
 	TUIAgentFilterHint     = "Muestra solo las skills que ese agente ve."
@@ -144,7 +144,7 @@ const (
 // distinguishing zero skills explicitly.
 func TUIAgentFilterItem(name string, count int) string {
 	if count == 0 {
-		return fmt.Sprintf("%s (0 · sin skills)", name)
+		return fmt.Sprintf(tr("%s (0 · sin skills)", "%s (0 · no skills)"), name)
 	}
 	return fmt.Sprintf("%s (%d)", name, count)
 }
@@ -156,18 +156,18 @@ func TUIAgentFilterUndetected(n int) string {
 		return ""
 	}
 	if n == 1 {
-		return "1 agente conocido: no detectado en este equipo."
+		return tr("1 agente conocido: no detectado en este equipo.", "1 known agent: not detected on this machine.")
 	}
-	return fmt.Sprintf("%d agentes conocidos: no detectados en este equipo.", n)
+	return fmt.Sprintf(tr("%d agentes conocidos: no detectados en este equipo.", "%d known agents: not detected on this machine."), n)
 }
 
 // TUIChecksQuestion heads the check boxes of the skill key.
 func TUIChecksQuestion(key string) string {
-	return fmt.Sprintf("¿En qué agentes está %s?", SafeLine(key))
+	return fmt.Sprintf(tr("¿En qué agentes está %s?", "Which agents is %s in?"), SafeLine(key))
 }
 
 // TUIChecksInstall heads the check boxes of an install, its step 3.
-const TUIChecksInstall = "Marca los agentes donde quedará disponible. Se proponen los detectados en tu equipo: es una propuesta, nunca un permiso."
+var TUIChecksInstall = "Marca los agentes donde quedará disponible. Se proponen los detectados en tu equipo: es una propuesta, nunca un permiso."
 
 // TUIChecksReaders tells, in one line, why the agents that read the store
 // are not in the list.
@@ -176,16 +176,18 @@ func TUIChecksReaders(names []string) string {
 	case 0:
 		return ""
 	case 1:
-		return fmt.Sprintf("%s no aparece: lee las skills directamente del almacén, así que no necesita enlace.", names[0])
+		return fmt.Sprintf(tr("%s no aparece: lee las skills directamente del almacén, así que no necesita enlace.", "%s is not listed: it reads skills directly from the store, so it needs no link."), names[0])
 	}
-	return fmt.Sprintf("%s no aparecen: leen las skills directamente del almacén, así que no necesitan enlace.", JoinNames(names))
+	return fmt.Sprintf(tr("%s no aparecen: leen las skills directamente del almacén, así que no necesitan enlace.", "%s are not listed: they read skills directly from the store, so they need no link."), JoinNames(names))
 }
 
 // TUIChainStep heads the confirmation of step i of n chained plans.
-func TUIChainStep(i, n int) string { return fmt.Sprintf("Cambio %d de %d", i, n) }
+func TUIChainStep(i, n int) string {
+	return fmt.Sprintf(tr("Cambio %d de %d", "Change %d of %d"), i, n)
+}
 
 // Undoing the last operation with z.
-const (
+var (
 	TUIUndoKey = "[z] deshacer"
 	// TUIZNothing is z before anything was applied in this session.
 	TUIZNothing = "Todavía no aplicaste nada en esta sesión que se pueda deshacer con z. Lo anterior está en el Historial (h)."
@@ -209,10 +211,10 @@ func TUIWithUndo(done string) string {
 // update.
 func TUIUndoUpdateAsk(name string) Summary {
 	return Summary{
-		Question: fmt.Sprintf("¿Deshacer la actualización de %s?", name),
+		Question: fmt.Sprintf(tr("¿Deshacer la actualización de %s?", "Undo the update of %s?"), name),
 		Lines: []string{
-			"Vuelve a la versión que tenías antes de actualizarla.",
-			"La versión nueva se puede volver a aplicar desde Actualizar (2) cuando la revises otra vez.",
+			tr("Vuelve a la versión que tenías antes de actualizarla.", "Goes back to the version you had before updating."),
+			tr("La versión nueva se puede volver a aplicar desde Actualizar (2) cuando la revises otra vez.", "The new version can be applied again from Updates (2) when you review it again."),
 		},
 	}
 }
@@ -291,7 +293,7 @@ func TUIInstallRiskLine(labels []domain.Label) string {
 // TUIRiskLine is the panel's line of the traffic light.
 func TUIRiskLine(labels []domain.Label) string {
 	r, why := RiskOf(labels)
-	return fmt.Sprintf("Riesgo: %s. %s.", r, upperFirst(why))
+	return fmt.Sprintf(tr("Riesgo: %s. %s.", "Risk: %s. %s."), r, upperFirst(why))
 }
 
 func contains(list []string, s string) bool {
@@ -315,7 +317,7 @@ func upperFirst(s string) string {
 }
 
 // The panel that guides: the situation, then the recommended next step.
-const (
+var (
 	// TUIGuideRecommended introduces the recommended action.
 	TUIGuideRecommended = "Recomendado: "
 	TUIGuideUpdate      = "Hay una versión nueva de su autor."
@@ -334,17 +336,17 @@ const (
 func TUIGuideProvider(provider string) string {
 	switch provider {
 	case app.ProviderClaudePlugin:
-		return "Gestionada por un plugin de Claude Code. skillhub no puede eliminar una skill suelta de un plugin; desde Claude Code (plugins o «enabledPlugins» en settings.json, o con «claude plugin list» y «claude plugin uninstall <plugin>») desactivas o quitas el plugin completo."
+		return tr("Gestionada por un plugin de Claude Code. skillhub no puede eliminar una skill suelta de un plugin; desde Claude Code (plugins o «enabledPlugins» en settings.json, o con «claude plugin list» y «claude plugin uninstall <plugin>») desactivas o quitas el plugin completo.", "Managed by a Claude Code plugin. skillhub cannot remove a single skill from a plugin; from Claude Code (plugins or «enabledPlugins» in settings.json, or with «claude plugin list» and «claude plugin uninstall <plugin>») you disable or remove the whole plugin.")
 	case app.ProviderGentleAI:
-		return "Gestionada por gentle-ai. skillhub no puede eliminarla y gentle-ai no ofrece una acción verificada para quitar una sola skill; revisa la documentación o la configuración de gentle-ai (componente «skills» en state.json), que gestiona el conjunto."
+		return tr("Gestionada por gentle-ai. skillhub no puede eliminarla y gentle-ai no ofrece una acción verificada para quitar una sola skill; revisa la documentación o la configuración de gentle-ai (componente «skills» en state.json), que gestiona el conjunto.", "Managed by gentle-ai. skillhub cannot remove it, and gentle-ai offers no verified action to remove a single skill; check the gentle-ai documentation or configuration («skills» component in state.json), which manages the whole set.")
 	case app.ProviderClaudeSynced:
-		return "Gestionada por Claude Code (skills sincronizadas de claude.ai). skillhub no puede eliminarla; revísala desde la interfaz o la configuración de Claude Code / claude.ai."
+		return tr("Gestionada por Claude Code (skills sincronizadas de claude.ai). skillhub no puede eliminarla; revísala desde la interfaz o la configuración de Claude Code / claude.ai.", "Managed by Claude Code (skills synced from claude.ai). skillhub cannot remove it; review it from the Claude Code / claude.ai interface or settings.")
 	case app.ProviderCursor:
-		return "Gestionada por Cursor (skills integradas). skillhub no puede eliminarla; revísala en los ajustes o la documentación de Cursor."
+		return tr("Gestionada por Cursor (skills integradas). skillhub no puede eliminarla; revísala en los ajustes o la documentación de Cursor.", "Managed by Cursor (built-in skills). skillhub cannot remove it; review it in the Cursor settings or documentation.")
 	case app.ProviderCodex:
-		return "Gestionada por Codex (skills del sistema o plugins). skillhub no puede eliminarla; para desactivarla o revisar el plugin, usa la configuración de Codex («config.toml» / «[[skills.config]]» o su interfaz de plugins) según su documentación."
+		return tr("Gestionada por Codex (skills del sistema o plugins). skillhub no puede eliminarla; para desactivarla o revisar el plugin, usa la configuración de Codex («config.toml» / «[[skills.config]]» o su interfaz de plugins) según su documentación.", "Managed by Codex (system skills or plugins). skillhub cannot remove it; to disable it or review the plugin, use the Codex configuration («config.toml» / «[[skills.config]]» or its plugin interface) according to its documentation.")
 	default:
-		return "Gestionada por otro gestor. skillhub no puede eliminarla; revísala desde la interfaz o la documentación de ese proveedor."
+		return tr("Gestionada por otro gestor. skillhub no puede eliminarla; revísala desde la interfaz o la documentación de ese proveedor.", "Managed by another manager. skillhub cannot remove it; review it from the interface or documentation of that provider.")
 	}
 }
 
@@ -353,17 +355,17 @@ func TUIGuideProvider(provider string) string {
 func TUIGuideBrokenLinks(n int, agents []string) string {
 	where := ""
 	if len(agents) > 0 {
-		where = " en " + JoinNames(agents)
+		where = tr(" en ", " in ") + JoinNames(agents)
 	}
 	if n == 1 {
-		return "Tiene un enlace roto" + where + "."
+		return tr("Tiene un enlace roto", "It has a broken link") + where + "."
 	}
-	return fmt.Sprintf("Tiene %d enlaces rotos%s.", n, where)
+	return fmt.Sprintf(tr("Tiene %d enlaces rotos%s.", "It has %d broken links%s."), n, where)
 }
 
 // The texts of UX4 (S13, L90): stopping to ignore a skill, from the check
 // boxes of Ajustes or with x under the «ignoradas» filter of Skills.
-const (
+var (
 	// TUIIgnoredNone is the Ignoradas row of Ajustes with nothing ignored.
 	TUIIgnoredNone = "ninguna"
 	// TUIIgnoredEmpty answers enter on that row.
@@ -387,17 +389,17 @@ func TUIUnignored(skills, entries []string) string {
 	switch len(skills) {
 	case 0:
 	case 1:
-		parts = append(parts, fmt.Sprintf("Ya no se ignora %s: vuelve a aparecer en Skills.", SafeLine(skills[0])))
+		parts = append(parts, fmt.Sprintf(tr("Ya no se ignora %s: vuelve a aparecer en Skills.", "%s is no longer ignored: it appears again in Skills."), SafeLine(skills[0])))
 	default:
-		parts = append(parts, fmt.Sprintf("Ya no se ignoran %s: vuelven a aparecer en Skills.", JoinNames(skills)))
+		parts = append(parts, fmt.Sprintf(tr("Ya no se ignoran %s: vuelven a aparecer en Skills.", "%s are no longer ignored: they appear again in Skills."), JoinNames(skills)))
 	}
 	if len(entries) > 0 {
-		parts = append(parts, fmt.Sprintf("Se quitó %s de la lista de ignoradas.", JoinNames(entries)))
+		parts = append(parts, fmt.Sprintf(tr("Se quitó %s de la lista de ignoradas.", "%s was removed from the ignored list."), JoinNames(entries)))
 	}
 	return strings.Join(parts, " ")
 }
 
 // TUIIgnoredRow tells why a write key does nothing on an ignored skill.
 func TUIIgnoredRow(name string) string {
-	return name + " está ignorada: pulsa x para dejar de ignorarla."
+	return name + tr(" está ignorada: pulsa x para dejar de ignorarla.", " is ignored: press x to stop ignoring it.")
 }

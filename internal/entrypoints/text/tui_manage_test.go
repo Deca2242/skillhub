@@ -51,6 +51,7 @@ func TestTUIHelpNamesTheVersion2Keys(t *testing.T) {
 // refusalKinds are every refusal kind app.RefusalError carries, by name:
 // TestEveryAppRefusalIsListed keeps it complete.
 var refusalKinds = map[string]error{
+	"ErrUnreadable":         app.ErrUnreadable,
 	"ErrPlanChanged":        app.ErrPlanChanged,
 	"ErrNoPlan":             app.ErrNoPlan,
 	"ErrInvalidRequest":     app.ErrInvalidRequest,
@@ -120,6 +121,13 @@ var refusalKinds = map[string]error{
 	"ErrProjectLinked":      app.ErrProjectLinked,
 	"ErrWrongProject":       app.ErrWrongProject,
 	"ErrCrossDevice":        app.ErrCrossDevice,
+
+	"ErrNotMissing":            app.ErrNotMissing,
+	"ErrNotRestorable":         app.ErrNotRestorable,
+	"ErrLockedMismatch":        app.ErrLockedMismatch,
+	"ErrNeedsApproval":         app.ErrNeedsApproval,
+	"ErrNoGlobalCopy":          app.ErrNoGlobalCopy,
+	"ErrProjectLockUnreadable": app.ErrProjectLockUnreadable,
 }
 
 // cliWords are what only the CLI user can act on: a skillhub command, a
@@ -242,6 +250,7 @@ func TestTUIHealthRowNamesEveryKind(t *testing.T) {
 		"lock_name_mismatch":        "nombre distinto",
 		"parked_but_visible":        "apagada pero visible",
 		"homonyms":                  "nombre repetido",
+		"missing_in_project":        "falta en el proyecto",
 	}
 	internal := regexp.MustCompile(`(?i)\b(lock|harness|destinos?|canónica|aparcada)\b`)
 	for _, kind := range text.TUIFindingOrder {
@@ -270,6 +279,7 @@ func TestTUIHealthFindingsTellsOneInTheSingular(t *testing.T) {
 		"lock_name_mismatch":        "1 nombre distinto: el nombre que guarda npx skills no coincide con el de la skill. Arreglo sugerido: ninguno, skillhub solo lo informa.",
 		"parked_but_visible":        "1 skill apagada pero visible: está en OFF/, pero algún agente todavía la ve. Arreglo sugerido: desactivarla con skillhub.",
 		"homonyms":                  "1 skill con nombre repetido: hay otra skill distinta que se llama igual. Arreglo sugerido: ninguno, skillhub nunca las une por su nombre.",
+		"missing_in_project":        "1 skill que falta en el proyecto: el skills-lock.json del proyecto la registra, pero su carpeta no está. Arreglo sugerido: instalarla en el proyecto o copiarla de tus globales.",
 	}
 	for _, kind := range text.TUIFindingOrder {
 		if got := text.TUIHealthFindings(kind, 1); got != want[kind] {

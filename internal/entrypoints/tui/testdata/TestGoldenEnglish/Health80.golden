@@ -1,0 +1,30 @@
+skillhub   1 Skills (21)  2 Updates  3 Install  4 Health (26)   h hist • c set
+11 gentle-ai skills: gentle-ai manages them, skillhub does not touch them.
+Searching changes nothing: only what you choose and confirm is repaired.
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ 21 skills affected · 36 findings
+│ ▾ accessibility                                                   8 findings
+│ · broken link                                                          Droid
+│ · broken link                                                          Junie
+│ · broken link                                                      Kilo Code
+│ · broken link                                                       Kiro CLI
+│ · broken link                                                             Pi
+│ · broken link                                                      Qwen Code
+│ · turned off but visible                              Codex, OpenCode and Pi
+│ · repeated name
+│ ▸ domain-driven-design                                            7 findings
+│ ▸ git-guardrails-claude-code                                      5 findings
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ accessibility
+│
+│ 1 broken link: points to a skill that no longer exists. Suggested fix:
+│ delete the link.
+│ Agents: Droid
+│ Where:
+│   ~/.factory/skills/accessibility
+│ Finding: broken_link:.factory/skills/accessibility
+│
+│ [enter] See how to repair it
+╰──────────────────────────────────────────────────────────────────────────────╯
+enter see how to repair it • r check now • ? help • q quit

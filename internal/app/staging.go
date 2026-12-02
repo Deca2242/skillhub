@@ -60,6 +60,16 @@ func (a *App) tidyAfter(p Proposal) error {
 	switch {
 	case p.Request.Action == ActionInstall || p.Request.Action == ActionReinstall:
 		return a.tidyStaging()
+	case p.Request.Action == ActionRestoreMissing:
+		// The restore copied the reviewed folder; the reviewed copy goes.
+		if mr := p.Request.Missing; mr != nil && !mr.FromGlobal {
+			if staged := filepath.Clean(mr.Revision.Prepared.StagedPath); filepath.Dir(staged) == a.d.Paths.InstallStagingDir() {
+				if err := a.removeStaged(staged); err != nil {
+					return err
+				}
+			}
+		}
+		return a.tidyStaging()
 	case p.Undo == nil || !undoesInstall(p.Undo.Of):
 		return nil
 	}
@@ -140,7 +150,12 @@ func (a *App) clearOrphanStaging() (bool, error) {
 			return false, stagingFailed("remove the orphan install staging: %w", err)
 		}
 	}
-	return found, a.tidyStaging()
+	// The staged copies into a project are orphans too.
+	copies, err := a.clearCopyStaging()
+	if err != nil {
+		return found, err
+	}
+	return found || copies, a.tidyStaging()
 }
 
 // removeStaged removes one entry of the install staging, if it is there.

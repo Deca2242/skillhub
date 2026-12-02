@@ -34,7 +34,10 @@ func (e *Engine) UndoPlan(id string) (Plan, error) {
 	if err := e.requireProjectGate(orig, "undo"); err != nil {
 		return Plan{}, err
 	}
-	v := e.newPlanView(orig.Project)
+	if orig.HasProjectBatch() {
+		return e.undoBatchPlan(id, snap)
+	}
+	v := e.newPlanViewOf(orig)
 	clones := cloneObjects(orig)
 	for _, want := range finalImages(orig) {
 		if onlyRequired(orig, want.object()) {

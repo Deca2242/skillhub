@@ -2,9 +2,12 @@ package tui_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
+	"charm.land/bubbles/v2/cursor"
+	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -53,6 +56,13 @@ func runSyncCmd(m *tui.Model, cmd tea.Cmd) {
 		for _, sub := range batch {
 			runSyncCmd(m, sub)
 		}
+		return
+	}
+	switch msg.(type) {
+	case spinner.TickMsg, cursor.BlinkMsg:
+		return
+	}
+	if strings.HasPrefix(fmt.Sprintf("%T", msg), "cursor.") {
 		return
 	}
 	next, nextCmd := m.Update(msg)

@@ -3,28 +3,28 @@ skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)
 Visibles: 15 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills (17)
-│ ── Globales (17) ──
-│ ⚠ accessibility                                                  enlace roto
-│ ● agent-browser                                                  sin revisar
-│ ● archify                                                        sin revisar
-│ ⚠ brainstorming                                                       manual
-│ ⚠ computer-use                                                    modificada
-│ ⚠ domain-driven-design                                           enlace roto
-│ ● find-skills                                                    sin revisar
-│ ⚠ git-guardrails-claude-code                                     enlace roto
+│ ▾ Herramientas del agente (3)
+│   ● agent-browser             agent-browser
+│   ● find-skills               find-skills
+│   ⚠ orchestration             orchestration
+│ ▾ Calidad de código (1)
+│   ⚠ web-quality-audit         web-quality-audit
+│ ▾ Diseño e interfaz (1)
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ agent-browser
-│ agent-browser
+│ find-skills
+│ Para qué sirve: find-skills
+│ Tema: Herramientas del agente
 │
 │ En skillhub: activa
 │ Disponible en: Claude Code, Codex, Cursor, Droid, Gemini CLI, GitHub
 │ Copilot, Kilo Code, OpenCode y Pi
 │   Codex, Gemini CLI, OpenCode y Pi: directamente, sin enlace
-│   Claude Code: por un enlace
+│   Claude Code y Pi: por un enlace
 │   Cursor, Droid, GitHub Copilot, Kilo Code y OpenCode: indeterminado
 │ (carpeta o enlaces sin verificar)
+│ Origen: owner/find-skills
 ╰──────────────────────────────────────────────────────────────────────────────╯
 d desactivar • e eliminar • l elegir agentes • enter ver todo • v ver SKILL.md •
-x ignorar • / buscar • f filtrar • g ver por agente • ? ayuda • q salir • h hist
-• c ajus
+x ignorar • / buscar • f filtrar • g ver por agente • w ver como lista • ? ayuda
+• q salir • h hist • c ajus

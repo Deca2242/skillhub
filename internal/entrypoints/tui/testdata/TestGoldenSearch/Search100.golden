@@ -2,29 +2,29 @@ skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)   h historial �
 17 skills · 13 activas · 4 desactivadas · 0 con actualización · 11 con problemas
 Visibles: 15 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 Búsqueda: own copy
-╭──────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│ Skills (1)                           ││ humanizer
-│ ── Globales (1) ──                   ││ Coincide en: descripción
-│ ⚠ humanizer                   manual ││ Instalación manual: skillhub no la gestiona ni la
-│                                      ││ actualiza.
-│                                      ││ Recomendado: [e] Eliminar
-│                                      ││
-│                                      ││ own copy
-│                                      ││
-│                                      ││ En skillhub: activa
-│                                      ││ Disponible en: Claude Code y OpenCode
-│                                      ││   Claude Code y OpenCode: por una copia propia
-│                                      ││ Origen: copiada a mano, sin origen registrado
-│                                      ││ No tiene un origen registrado: skillhub no puede
-│                                      ││ actualizarla.
-│                                      ││ Actividad en skillhub: sin actividad registrada
-│                                      ││
-│                                      ││ [x] Ignorar   [enter] Ver todo
-│                                      ││
-│                                      ││
-│                                      ││
-│                                      ││
-│                                      ││
-╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
+│ Skills (1)                                ││ humanizer
+│ ▾ Otra (1)                                ││ Coincide en: descripción
+│   ⚠ humanizer  own copy                   ││ Para qué sirve: own copy
+│                                           ││ Tema: Otra
+│                                           ││
+│                                           ││ Instalación manual: skillhub no la gestiona ni la
+│                                           ││ actualiza.
+│                                           ││ Recomendado: [e] Eliminar
+│                                           ││
+│                                           ││ En skillhub: activa
+│                                           ││ Disponible en: Claude Code y OpenCode
+│                                           ││   Claude Code y OpenCode: por una copia propia
+│                                           ││ Origen: copiada a mano, sin origen registrado
+│                                           ││ No tiene un origen registrado: skillhub no puede
+│                                           ││ actualizarla.
+│                                           ││ Actividad en skillhub: sin actividad registrada
+│                                           ││
+│                                           ││ [x] Ignorar   [enter] Ver todo
+│                                           ││
+│                                           ││ Descripción original: own copy
+│                                           ││
+│                                           ││
+╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
 e eliminar • enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por agente •
-? ayuda • q salir
+w ver como lista • ? ayuda • q salir

@@ -308,6 +308,9 @@ func (e *StaleError) Unwrap() error { return ErrStale }
 // Repairs lists the repairs of f on g, the graph f was detected on, or none
 // and the reason.
 func (p *Planner) Repairs(g graph.Graph, f doctor.Finding) (Offer, error) {
+	if err := g.Complete(); err != nil {
+		return Offer{}, err
+	}
 	st, err := p.loadState()
 	if err != nil {
 		return Offer{}, err
@@ -353,6 +356,9 @@ func (p *Planner) Plan(seen doctor.Finding, k Kind, o Options) (Proposal, error)
 	g, err := p.d.Observe.Observe()
 	if err != nil {
 		return Proposal{}, fmt.Errorf("observe the machine: %w", err)
+	}
+	if err := g.Complete(); err != nil {
+		return Proposal{}, err
 	}
 	findings := doctor.Detect(g)
 	i := slices.IndexFunc(findings, func(f doctor.Finding) bool { return f.ID == seen.ID })

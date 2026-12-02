@@ -63,6 +63,15 @@ const (
 	modeChecks
 	// modeUnignore shows the check boxes of the ignored skills (UX4).
 	modeUnignore
+	// modeEditThemes shows the check boxes of the themes of a skill (themes_edit.go).
+	modeEditThemes
+	// modeCopyOrigin asks for the project to copy skills from, and modeCopy
+	// shows what it offers by theme (copy.go).
+	modeCopyOrigin
+	modeCopy
+	// modeAIConfirm shows the notice of the AI summary, the size of a batch,
+	// or both, before anything is sent (ai.go).
+	modeAIConfirm
 )
 
 type dataLoadedMsg struct {
@@ -74,19 +83,26 @@ type dataLoadedMsg struct {
 	managedPending bool
 	parked         []app.ParkedSkill
 	projectSkills  []app.ProjectSkillView
+	missingSkills  []app.MissingSkill
 	visibility     map[string][]string
 	sightings      map[string][]app.Sighting
 	detectedAgents app.AgentPresence
 	skills         []domain.Skill
-	ignored        []app.IgnoredSkill
-	candidates     []domain.UpdateCandidate
-	lastCheck      time.Time
-	unchecked      []app.UncheckedSkill
-	history        []domain.HistoryEntry
-	operations     map[string]app.OperationView
-	settings       domain.Settings
-	bgStatus       ports.BackgroundStatus
-	err            error
+	unread         []app.ReadWarning
+	insights       map[string]app.SkillInsight
+	// insightsProblem is why insights.json cannot be used, or nil.
+	insightsProblem error
+	ignored         []app.IgnoredSkill
+	candidates      []domain.UpdateCandidate
+	lastCheck       time.Time
+	unchecked       []app.UncheckedSkill
+	history         []domain.HistoryEntry
+	operations      map[string]app.OperationView
+	settings        domain.Settings
+	bgStatus        ports.BackgroundStatus
+	// aiOn is whether the AI summary is configured (ai.go).
+	aiOn bool
+	err  error
 }
 
 type checkFinishedMsg struct {
@@ -164,14 +180,28 @@ type Model struct {
 	managedPending bool
 
 	skills []domain.Skill
+	// unreadData and unreadActions are what the last data load and the last
+	// observation could not read; the header names both (R6).
+	unreadData, unreadActions []app.ReadWarning
 	// parked are the disabled skills, listed after skills on the Skills
 	// screen so that A enables one from its row.
-	parked           []app.ParkedSkill
-	projectSkills    []app.ProjectSkillView
-	skillRows        []SkillRow
-	ignoredRows      []SkillRow
-	skillsByID       map[string]domain.Skill
-	skillsList       listCursor
+	parked        []app.ParkedSkill
+	projectSkills []app.ProjectSkillView
+	missingSkills []app.MissingSkill
+	skillRows     []SkillRow
+	ignoredRows   []SkillRow
+	skillsByID    map[string]domain.Skill
+	skillsList    listCursor
+	// insights are the themes and the purpose line of each skill by id; the
+	// Skills screen shows them by theme unless skillsAsList (w). foldedThemes
+	// are the themes the user folded and themeEntries the stops of the themed
+	// list. filterSig is what the filters last kept, to start a new view on its
+	// first skill.
+	insights         map[string]app.SkillInsight
+	skillsAsList     bool
+	foldedThemes     map[string]bool
+	themeEntries     []themeEntry
+	filterSig        string
 	selection        cachedSelection
 	displayItems     []listItem
 	displayGlobalLen int
@@ -271,10 +301,26 @@ type Model struct {
 	unignoreReload bool
 	unignoreFocus  string
 	reloading      bool
+	// aiRequest is what modeAIConfirm asks about, and aiOn whether the AI
+	// summary is configured, read with the data (ai.go).
+	aiRequest aiRequest
+	aiOn      bool
+	// aiCancel stops the summary running, if any (ai.go).
+	aiCancel context.CancelFunc
+	// themeEdit is the correction of themes open in modeEditThemes; themeFocus
+	// is the skill the cursor returns to after it is saved and the data reloads.
+	themeEdit  themeEdit
+	themeFocus string
+	// copying is the copy of skills into the project (copy.go).
+	copying copyState
+	// insightsNotified tells the problem of insights.json was already told.
+	insightsNotified bool
+	insightsProblem  error
 
 	// Catalog reads have their own lifetime, separate from install and plan requests.
 	catalogInput   textinput.Model
 	catalogQuery   string
+	catalogTheme   string // theme of the popular view; empty is every theme
 	catalogResult  app.CatalogResult
 	catalogErr     error
 	catalogSeq     int
@@ -292,11 +338,11 @@ type viewModeScreen = Screen
 // NewModel constructs the TUI model over the application facade.
 func NewModel(a *app.App) *Model {
 	fi := textinput.New()
-	fi.Prompt = msgFilterPrompt
+	fi.Prompt = text.TUIMsgFilterPrompt
 	fi.CharLimit = 100
 
 	ii := textinput.New()
-	ii.Prompt = "Nuevo intervalo: "
+	ii.Prompt = text.TUIIntervalPrompt
 	ii.Placeholder = "1h"
 	ii.CharLimit = 20
 
@@ -321,6 +367,7 @@ func NewModel(a *app.App) *Model {
 		detailViewport: viewport.New(),
 		v2:             newManage(),
 		health:         -1,
+		copying:        copyState{input: newCopyInput(), marked: map[string]bool{}},
 	}
 	m.resizeComponents()
 	m.refreshTables()
@@ -391,6 +438,12 @@ func (m *Model) requestQuit() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.cancelAllInFlight()
+	if m.mode == modePlan && m.v2.plan.Request.Action == app.ActionCopy {
+		// The staged files of a copy plan nobody approved go with the program;
+		// there is no later moment to remove them, and a failure here is only
+		// left for recover.
+		_ = m.v2.plan.Discard()
+	}
 	return m, tea.Quit
 }
 
@@ -414,6 +467,10 @@ func (m *Model) cancelAllInFlight() {
 }
 
 func (m *Model) cancelInFlightOnEsc() bool {
+	if m.cancelAI() {
+		// Its end says how far it got (handleAISummary).
+		return true
+	}
 	cancelled := false
 	if m.checkCancel != nil {
 		m.cancelCheck()
@@ -546,6 +603,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case actionsLoadedMsg:
 		if msg.seq == m.actionsSeq {
 			m.actions = msg.actions
+			m.unreadActions = msg.unread
 			m.health = msg.health
 			m.overviewFindings = msg.findings
 			m.actionsPending = false
@@ -584,7 +642,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.setStatus(statusError, ExplainError(msg.err))
 		} else {
-			m.setStatus(statusSuccess, "Actualización omitida.")
+			m.setStatus(statusSuccess, text.TUIStatusUpdateSkipped)
 		}
 		return m, m.loadData()
 
@@ -606,6 +664,12 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.setStatus(statusSuccess, recovered)
 		}
 		return m, m.loadData()
+
+	case themesSavedMsg:
+		return m.handleThemesSaved(msg)
+
+	case aiSummaryMsg:
+		return m.handleAISummary(msg)
 
 	case settingsSavedMsg:
 		m.busy = false
@@ -649,6 +713,8 @@ func (m *Model) activeTextInput() *textinput.Model {
 		return &m.catalogInput
 	case modeInstallSource:
 		return &m.v2.source
+	case modeCopyOrigin:
+		return &m.copying.input
 	default:
 		return nil
 	}
@@ -680,9 +746,13 @@ func (m *Model) handleDataLoaded(msg dataLoadedMsg) *Model {
 		m.mode = modeNormal
 	}
 	m.skills = msg.skills
+	m.insights = msg.insights
+	m.insightsProblem = msg.insightsProblem
+	m.unreadData = msg.unread
 	m.ignored = msg.ignored
 	m.parked = msg.parked
 	m.projectSkills = msg.projectSkills
+	m.missingSkills = msg.missingSkills
 	m.visibility = msg.visibility
 	m.sightings = msg.sightings
 	m.detectedAgents = msg.detectedAgents
@@ -693,6 +763,7 @@ func (m *Model) handleDataLoaded(msg dataLoadedMsg) *Model {
 	m.operations = msg.operations
 	m.settings = msg.settings
 	m.bgStatus = msg.bgStatus
+	m.aiOn = msg.aiOn
 	m.refreshTables()
 	if m.unignoreReload {
 		focus := m.unignoreFocus
@@ -709,15 +780,28 @@ func (m *Model) handleDataLoaded(msg dataLoadedMsg) *Model {
 					cursor = idx
 				}
 			}
-			m.skillsList.SetCursor(cursor)
+			m.cursorOnRow(cursor)
 			m.syncSkillsScroll()
 			m.refreshSelectionCache()
 		}
 	}
+	if m.themeFocus != "" {
+		focus := m.themeFocus
+		m.themeFocus = ""
+		if idx := slices.IndexFunc(m.skillRows, func(r SkillRow) bool { return r.ID == focus }); idx >= 0 {
+			m.cursorOnRow(idx)
+			m.syncSkillsScroll()
+			m.refreshSelectionCache()
+		}
+	}
+	if msg.insightsProblem != nil && !m.insightsNotified {
+		m.insightsNotified = true
+		m.setStatus(statusWarn, text.TUIInsightsProblem(msg.insightsProblem))
+	}
 	if m.reloading {
 		m.reloading = false
 		m.busy = false
-		m.setStatus(statusSuccess, msgReloaded)
+		m.setStatus(statusSuccess, text.TUIMsgReloaded)
 	}
 	return m
 }
@@ -740,7 +824,7 @@ func (m *Model) handleCheckFinished(msg checkFinishedMsg) (tea.Model, tea.Cmd) {
 			return c.ID == m.activeCandidate.ID && c.ToSHA == m.activeCandidate.ToSHA && c.State == domain.CandidatePending
 		})
 		if !foundSame {
-			m.setStatus(statusWarn, msgErrCandidateReplaced)
+			m.setStatus(statusWarn, text.TUIMsgErrCandidateReplaced)
 			var newer *domain.UpdateCandidate
 			for i := range msg.candidates {
 				if msg.candidates[i].Target == m.activeCandidate.Target && msg.candidates[i].State == domain.CandidatePending {
@@ -758,11 +842,11 @@ func (m *Model) handleCheckFinished(msg checkFinishedMsg) (tea.Model, tea.Cmd) {
 			m.mode = modeNormal
 			return m, m.loadData()
 		}
-		m.setStatus(statusSuccess, "Revisión completada.")
+		m.setStatus(statusSuccess, text.TUIStatusCheckDone)
 	} else if msg.res.Failed {
-		m.setStatus(statusWarn, "Revisión completada con errores en algún destino.")
+		m.setStatus(statusWarn, text.TUIStatusCheckDoneWithErrors)
 	} else {
-		m.setStatus(statusSuccess, "Revisión completada.")
+		m.setStatus(statusSuccess, text.TUIStatusCheckDone)
 	}
 	return m, m.loadData()
 }
@@ -784,7 +868,9 @@ func (m *Model) handleDiffLoaded(msg diffLoadedMsg) *Model {
 		m.setStatus(statusError, ExplainError(msg.err))
 		return m
 	}
-	m.clearStatus()
+	if m.status == text.TUIMsgLoadingDiff {
+		m.clearStatus()
+	}
 	m.activeCandidate = msg.candidate
 	m.activeReview = msg.review
 	m.diffView = DiffViewUser
@@ -826,7 +912,7 @@ func (m *Model) handleApplyFinished(msg applyFinishedMsg) (tea.Model, tea.Cmd) {
 	case msg.err != nil:
 		m.setStatus(statusError, ExplainError(msg.err))
 	case msg.result.Outcome == updates.OutcomeRejected:
-		m.setStatus(statusError, msgErrRejected)
+		m.setStatus(statusError, text.TUIMsgErrRejected)
 	default:
 		m.setStatus(statusSuccess, text.TUIWithUndo(text.TUIUpdated(targetName(msg.result.Target))))
 		m.last = lastOp{update: updates.UndoRequest{Target: msg.result.Target, SnapshotID: msg.result.SnapshotID}}
@@ -873,7 +959,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		if (k == "r" || k == "enter") && !m.busy {
 			m.beginWrite()
-			m.setStatus(statusInfo, msgRecovering)
+			m.setStatus(statusInfo, text.TUIMsgRecovering)
 			return m, recoverCmd(m.app)
 		}
 		return m, nil
@@ -951,6 +1037,14 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.handleChecksKey(k)
 	case modeUnignore:
 		return m.handleUnignoreKey(k)
+	case modeEditThemes:
+		return m.handleThemeEditKey(k)
+	case modeAIConfirm:
+		return m.handleAIConfirmKey(k)
+	case modeCopyOrigin:
+		return m.handleCopyOriginKey(msg)
+	case modeCopy:
+		return m.handleCopyKey(msg)
 	}
 
 	switch k {
@@ -975,7 +1069,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "r":
 		if m.loaded && !m.busy {
 			m.busy = true
-			m.setStatus(statusInfo, msgChecking)
+			m.setStatus(statusInfo, text.TUIMsgChecking)
 			return m, m.checkNow()
 		}
 		return m, nil
@@ -983,7 +1077,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.loaded && !m.busy {
 			m.busy = true
 			m.reloading = true
-			m.setStatus(statusInfo, msgReloading)
+			m.setStatus(statusInfo, text.TUIMsgReloading)
 			return m, m.loadData()
 		}
 		return m, nil
@@ -1037,7 +1131,7 @@ func (m *Model) handleEditIntervalKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 		}
 		val := strings.TrimSpace(m.intervalInput.Value())
 		m.busy = true
-		return m, saveSettingCmd(m.app, app.KeyCheckInterval, val, msgSettingsSaved)
+		return m, saveSettingCmd(m.app, app.KeyCheckInterval, val, text.TUIMsgSettingsSaved)
 	case "esc":
 		m.intervalInput.Blur()
 		m.mode = modeNormal
@@ -1066,7 +1160,7 @@ func (m *Model) handleDiffKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 			return m, nil
 		}
 		if m.activeCandidate.State != domain.CandidatePending {
-			m.status = fmt.Sprintf(msgBlockedNoApply, text.SafeLine(m.activeCandidate.ID), text.BlockReason(m.activeCandidate.BlockReason))
+			m.status = fmt.Sprintf(text.TUIMsgBlockedNoApply, text.SafeLine(m.activeCandidate.ID), text.BlockReason(m.activeCandidate.BlockReason))
 			return m, nil
 		}
 		m.details = false
@@ -1075,7 +1169,7 @@ func (m *Model) handleDiffKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 	case "o":
 		if !m.busy && !m.diffLoading && m.diffReady && m.activeCandidate.State == domain.CandidatePending {
 			m.beginWrite()
-			m.status = msgSkipping
+			m.status = text.TUIMsgSkipping
 			return m, skipCmd(m.app, updates.Approval{
 				CandidateID: m.activeCandidate.ID,
 				ToSHA:       m.activeCandidate.ToSHA,
@@ -1102,7 +1196,7 @@ func (m *Model) handleConfirmApplyKey(k string) (tea.Model, tea.Cmd) {
 		}
 		m.beginWrite()
 		m.mode = modeNormal
-		m.status = msgApplying
+		m.status = text.TUIMsgApplying
 		return m, applyOneCmd(m.app, updates.Approval{
 			CandidateID: m.activeCandidate.ID,
 			ToSHA:       m.activeCandidate.ToSHA,
@@ -1126,7 +1220,7 @@ func (m *Model) handleConfirmApplyAllKey(k string) (tea.Model, tea.Cmd) {
 		aps := m.applyAllPlan.Approvals()
 		m.beginWrite()
 		m.mode = modeNormal
-		m.status = msgApplyingAll
+		m.status = text.TUIMsgApplyingAll
 		return m, applyAllCmd(m.app, aps)
 	case "n", "esc":
 		m.mode = modeNormal
@@ -1146,7 +1240,7 @@ func (m *Model) handleConfirmUndoKey(k string) (tea.Model, tea.Cmd) {
 		}
 		m.beginWrite()
 		m.mode = modeNormal
-		m.status = msgUndoing
+		m.status = text.TUIMsgUndoing
 		return m, undoCmd(m.app, m.pendingUndoReq, m.ask())
 	case "n", "esc":
 		m.mode = modeNormal
@@ -1171,6 +1265,12 @@ func (m *Model) handleSkillsKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.C
 		m.openAgentFilter()
 		return m, nil
 	case "enter":
+		if m.handleThemeKey(k) {
+			return m, nil
+		}
+		if row, ok := m.selectedRow(); ok && row.Missing != nil {
+			return m, nil
+		}
 		if row, ok := m.selectedRow(); ok && row.Project != nil {
 			cp := *row.Project
 			m.selectedProj = &cp
@@ -1184,6 +1284,15 @@ func (m *Model) handleSkillsKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.C
 			m.openSkillDetail()
 		}
 		return m, nil
+	case keyToggleView:
+		m.toggleSkillsView()
+		return m, nil
+	case keyEditThemes:
+		return m.openThemeEdit()
+	case keyAISummary:
+		return m.startAISummary(false)
+	case keyAISummaryAll:
+		return m.startAISummary(true)
 	case keySkillDocument:
 		if row, ok := m.selectedRow(); ok && row.Project != nil {
 			return m, nil
@@ -1202,12 +1311,15 @@ func (m *Model) handleSkillsKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.C
 		}
 		if sk, ok := m.selectedSkill(); ok && !m.busy {
 			if strings.Contains(sk.Name, ",") {
-				m.status = msgIgnoreComma
+				m.status = text.TUIMsgIgnoreComma
 				return m, nil
 			}
 			m.busy = true
 			return m, ignoreSkillCmd(m.app, m.settings.Ignore, sk.Name)
 		}
+		return m, nil
+	}
+	if m.handleThemeKey(k) {
 		return m, nil
 	}
 	if m.skillsList.HandleKey(k) {
@@ -1222,7 +1334,7 @@ func (m *Model) handleUpdatesKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cm
 	case "enter":
 		if c, ok := m.selectedCandidate(); ok && !m.busy {
 			m.busy = true
-			m.status = msgLoadingDiff
+			m.status = text.TUIMsgLoadingDiff
 			return m, m.loadDiff(c)
 		}
 		return m, nil
@@ -1232,7 +1344,7 @@ func (m *Model) handleUpdatesKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cm
 		}
 		if c, ok := m.selectedCandidate(); ok {
 			if c.State != domain.CandidatePending {
-				m.status = fmt.Sprintf(msgBlockedNoApply, text.SafeLine(c.ID), text.BlockReason(c.BlockReason))
+				m.status = fmt.Sprintf(text.TUIMsgBlockedNoApply, text.SafeLine(c.ID), text.BlockReason(c.BlockReason))
 				return m, nil
 			}
 			m.clearActiveDiff()
@@ -1245,7 +1357,7 @@ func (m *Model) handleUpdatesKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cm
 	case "o":
 		if c, ok := m.selectedCandidate(); ok && c.State == domain.CandidatePending && !m.busy {
 			m.beginWrite()
-			m.status = msgSkipping
+			m.status = text.TUIMsgSkipping
 			return m, skipCmd(m.app, updates.Approval{CandidateID: c.ID, ToSHA: c.ToSHA})
 		}
 		return m, nil
@@ -1255,7 +1367,7 @@ func (m *Model) handleUpdatesKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cm
 		}
 		plan := BuildApplyAllPlan(m.candidates)
 		if len(plan.Included) == 0 {
-			m.status = "No hay actualizaciones elegibles para aplicar todas."
+			m.status = text.TUINoEligibleForAll
 			return m, nil
 		}
 		m.applyAllPlan = plan
@@ -1279,7 +1391,7 @@ func (m *Model) handleHistoryKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cm
 			}
 			if row.CanUndo {
 				m.beginWrite()
-				m.status = msgUndoing
+				m.status = text.TUIMsgUndoing
 				return m, undoCmd(m.app, updates.UndoRequest{
 					Target:     row.Target,
 					SnapshotID: row.SnapshotID,
@@ -1320,7 +1432,7 @@ func (m *Model) handleSettingsKey(k string) (tea.Model, tea.Cmd) {
 		if !m.busy {
 			m.busy = true
 			nextVal := strconv.FormatBool(!m.settings.Notifications)
-			return m, saveSettingCmd(m.app, app.KeyNotifications, nextVal, msgSettingsSaved)
+			return m, saveSettingCmd(m.app, app.KeyNotifications, nextVal, text.TUIMsgSettingsSaved)
 		}
 		return m, nil
 	}
@@ -1376,6 +1488,14 @@ func (m *Model) View() tea.View {
 		body = m.renderChecks(boxW)
 	case modeUnignore:
 		body = m.renderUnignore(boxW)
+	case modeEditThemes:
+		body = m.renderEditThemes(boxW)
+	case modeAIConfirm:
+		body = m.renderAIConfirm(boxW)
+	case modeCopyOrigin:
+		body = m.renderCopyOrigin(boxW)
+	case modeCopy:
+		body = m.renderCopy(boxW)
 	default:
 		body = m.renderActiveScreen()
 	}
@@ -1389,9 +1509,9 @@ func (m *Model) View() tea.View {
 func (m *Model) renderActiveScreen() string {
 	if !m.loaded && m.screen != ScreenSettings {
 		if m.loadFailed {
-			return msgLoadFailed
+			return text.TUIMsgLoadFailed
 		}
-		return msgLoadingData
+		return text.TUIMsgLoadingData
 	}
 	switch m.screen {
 	case ScreenSkills:
@@ -1418,7 +1538,7 @@ func (m *Model) renderDiffView(boxW int) string {
 	}
 	content := m.diffViewport.View()
 	if m.diffLoading {
-		content = msgLoadingDiff
+		content = text.TUIMsgLoadingDiff
 	}
 	return m.styles.box.Width(boxW).Render(content) + "\n" + m.styles.muted.Width(boxW).Render(help)
 }
@@ -1430,13 +1550,13 @@ func (m *Model) renderConfirmApply(boxW int) string {
 		return m.renderSummary(boxW, sum)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Destino:   %s\n", text.SafeLine(c.Target))
-	fmt.Fprintf(&b, "Candidato: %s\n", text.SafeLine(c.ID))
-	fmt.Fprintf(&b, "Árbol:     %s (commit %s)\n", ShortSHA(c.ToSHA), ShortSHA(c.ToCommit))
-	fmt.Fprintf(&b, "Archivos:  %d\n", len(c.FileChanges))
-	fmt.Fprintf(&b, "Etiquetas: %s\n", formatLabels(c.Labels))
+	fmt.Fprintf(&b, text.TUICandDetailTarget, text.SafeLine(c.Target))
+	fmt.Fprintf(&b, text.TUICandDetailID, text.SafeLine(c.ID))
+	fmt.Fprintf(&b, text.TUICandDetailTree, ShortSHA(c.ToSHA), ShortSHA(c.ToCommit))
+	fmt.Fprintf(&b, text.TUICandDetailFiles, len(c.FileChanges))
+	fmt.Fprintf(&b, text.TUICandDetailLabels, formatLabels(c.Labels))
 	if isLocallyModified(c) {
-		b.WriteString("\n" + msgLocallyModified + "\n")
+		b.WriteString("\n" + text.TUIMsgLocallyModified + "\n")
 	}
 	return m.renderSummary(boxW, sum) + "\n" + m.styles.frame.Width(boxW).Render(strings.TrimRight(b.String(), "\n"))
 }
@@ -1452,8 +1572,8 @@ func (m *Model) renderConfirmUndo(boxW int) string {
 	if !m.details {
 		return m.renderSummary(boxW, sum)
 	}
-	detail := fmt.Sprintf(msgConfirmUndoPrompt, text.SafeLine(m.pendingUndoSaved)) + "\n" +
-		fmt.Sprintf("Destino: %s\nSnapshot: %s", text.SafeLine(m.pendingUndoReq.Target), text.SafeLine(m.pendingUndoReq.SnapshotID))
+	detail := fmt.Sprintf(text.TUIMsgConfirmUndoPrompt, text.SafeLine(m.pendingUndoSaved)) + "\n" +
+		fmt.Sprintf(text.TUIUndoPromptTargetSnapshot, text.SafeLine(m.pendingUndoReq.Target), text.SafeLine(m.pendingUndoReq.SnapshotID))
 	return m.renderSummary(boxW, sum) + "\n" + m.styles.frame.Width(boxW).Render(detail)
 }
 
@@ -1491,8 +1611,11 @@ func (m *Model) helpLines() []string {
 	if m.app.HasCatalog() {
 		install = text.TUIHelpInstallCatalog
 	}
-	return []string{
-		msgHelpTitle,
+	if m.inProject() {
+		install += " " + text.TUIHelpCopy
+	}
+	lines := []string{
+		text.TUIMsgHelpTitle,
 		"",
 		text.TUIHelpGlobal,
 		text.TUIHelpLists,
@@ -1506,8 +1629,14 @@ func (m *Model) helpLines() []string {
 		text.TUIHelpHistory,
 		text.TUIHelpSetting,
 		text.TUIHelpPlan,
-		msgHelpClose,
+		text.TUIMsgHelpClose,
 	}
+	if m.aiOn {
+		// The AI summary is listed only while it is configured (ai.go).
+		i := slices.Index(lines, text.TUIHelpSkills2) + 1
+		lines = slices.Insert(lines, i, text.TUIHelpAI)
+	}
+	return lines
 }
 
 // layoutHelp fits the help to the terminal: when it does not fit, it goes
@@ -1544,7 +1673,10 @@ func (m *Model) renderFooter() string {
 		// A confirmation shows its own keys, whatever the screen; a plan's
 		// detail scrolls.
 		keys = text.TUIConfirmFooter
-	case modeConfirmApply, modeConfirmApplyAll, modeConfirmUndo:
+		if m.v2.plan.Missing != nil && m.v2.plan.Missing.NeedsApproval {
+			keys = text.TUIConfirmFooterWarn
+		}
+	case modeConfirmApply, modeConfirmApplyAll, modeConfirmUndo, modeAIConfirm:
 		keys = text.TUIConfirmFooterShort
 	case modeNormal, modeFilter, modeEditInterval:
 		keys = m.screenKeys()
@@ -1558,7 +1690,7 @@ func (m *Model) renderFooter() string {
 			keys = text.TUIKeysSkillDetailCompare
 		}
 		if m.detailScroll {
-			keys += " • ↑/↓ y RePág/AvPág desplazar"
+			keys += text.TUIKeyScrollHint
 		}
 	case modeSkillDocument:
 		keys = text.TUIKeysDocument
@@ -1570,8 +1702,14 @@ func (m *Model) renderFooter() string {
 		keys = text.TUIKeysCompareSkills
 	case modeChecks, modeInstallTargets, modeUnignore:
 		keys = text.TUIKeysChecks
+	case modeEditThemes:
+		keys = text.TUIKeysEditThemes
 	case modeInstallPick:
 		keys = text.TUIKeysInstallPick
+	case modeCopyOrigin:
+		keys = text.TUICopyKeys(true)
+	case modeCopy:
+		keys = text.TUICopyKeys(false)
 	}
 	var parts []string
 	if m.isSpinning() {
@@ -1630,11 +1768,11 @@ func (m *Model) screenKeys() string {
 	case ScreenInstall:
 		if m.app.HasCatalog() {
 			if entry, ok := m.selectedCatalogEntry(); ok && entry.Installable && !entry.Installed {
-				return text.TUICatalogFooterInstall
+				return m.withCopyKey(text.TUICatalogFooterInstall)
 			}
-			return text.TUICatalogFooter
+			return m.withCopyKey(text.TUICatalogFooter)
 		}
-		return text.TUIKeysInstallStart
+		return m.withCopyKey(text.TUIKeysInstallStart)
 	case ScreenDoctor:
 		return m.doctorKeys()
 	}
@@ -1721,6 +1859,7 @@ func (m *Model) refreshTables() {
 		PresentSkills(m.skills, ""),
 		PresentParked(m.parked, ""),
 		PresentProjectSkills(m.projectSkills, ""),
+		PresentMissing(m.missingSkills, m.projectDir(), ""),
 	)
 	m.ignoredRows = m.presentIgnored("")
 	m.refreshSkillsCounts()
@@ -1769,15 +1908,21 @@ func (m *Model) refreshSkillsTable() {
 		filtered = append(filtered, r)
 	}
 	m.skillRows = filtered
-	m.skillsList.SetLen(len(m.skillRows))
+	m.rebuildThemeEntries()
+	m.skillsList.SetLen(m.skillsListLen())
+	if sig := m.skillsFilterSignature(q); m.themed() && len(m.themeEntries) > 0 && sig != m.filterSig {
+		// What the filters keep changed: the list starts on its first skill.
+		m.filterSig = sig
+		m.landOnFirstSkill()
+	}
 	m.refreshSkillsDisplay()
 	m.syncSkillsScroll()
 	m.refreshSelectionCache()
 }
 
 func (m *Model) selectedSkill() (domain.Skill, bool) {
-	idx := m.skillsList.Cursor()
-	if idx < 0 || idx >= len(m.skillRows) {
+	idx, ok := m.cursorRow()
+	if !ok {
 		return domain.Skill{}, false
 	}
 	id := m.skillRows[idx].ID
@@ -1808,21 +1953,26 @@ func loadDataCmd(a *app.App, seq int) tea.Cmd {
 			return dataLoadedMsg{seq: seq, hasOp: true, op: snap.Op}
 		}
 		return dataLoadedMsg{
-			seq:            seq,
-			operations:     snap.Operations,
-			visibility:     snap.Visibility,
-			sightings:      snap.Sightings,
-			detectedAgents: snap.DetectedAgents,
-			parked:         snap.Parked,
-			projectSkills:  snap.ProjectSkills,
-			skills:         snap.Skills,
-			ignored:        snap.Ignored,
-			candidates:     snap.Candidates,
-			lastCheck:      snap.LastCheck,
-			unchecked:      snap.Unchecked,
-			history:        snap.History,
-			settings:       snap.Settings,
-			bgStatus:       snap.BackgroundStatus,
+			seq:             seq,
+			operations:      snap.Operations,
+			visibility:      snap.Visibility,
+			sightings:       snap.Sightings,
+			detectedAgents:  snap.DetectedAgents,
+			parked:          snap.Parked,
+			projectSkills:   snap.ProjectSkills,
+			missingSkills:   snap.MissingSkills,
+			skills:          snap.Skills,
+			unread:          snap.Unread,
+			insights:        snap.Insights,
+			insightsProblem: a.InsightsProblem(),
+			ignored:         snap.Ignored,
+			candidates:      snap.Candidates,
+			lastCheck:       snap.LastCheck,
+			unchecked:       snap.Unchecked,
+			history:         snap.History,
+			settings:        snap.Settings,
+			bgStatus:        snap.BackgroundStatus,
+			aiOn:            aiConfigured(a),
 		}
 	}
 }
@@ -1834,6 +1984,7 @@ type actionsLoadedMsg struct {
 	actions  map[string]app.SkillActions
 	findings []app.Finding
 	health   int
+	unread   []app.ReadWarning
 }
 
 // actionsCmd reads, on one observation, what each skill admits and what
@@ -1852,7 +2003,7 @@ func actionsCmd(a *app.App, seq int) tea.Cmd {
 				n++
 			}
 		}
-		return actionsLoadedMsg{seq: seq, actions: ov.Actions, findings: ov.Findings, health: n}
+		return actionsLoadedMsg{seq: seq, actions: ov.Actions, findings: ov.Findings, health: n, unread: ov.Unread}
 	}
 }
 
@@ -1936,7 +2087,7 @@ func ignoreSkillCmd(a *app.App, existing []string, name string) tea.Cmd {
 	return func() tea.Msg {
 		items := append(slices.Clone(existing), name)
 		_, err := a.SetSetting(app.KeyIgnore, strings.Join(items, ","), false)
-		return settingsSavedMsg{status: fmt.Sprintf(msgIgnoredAdded, name), err: err}
+		return settingsSavedMsg{status: fmt.Sprintf(text.TUIMsgIgnoredAdded, name), err: err}
 	}
 }
 
@@ -1945,4 +2096,12 @@ func saveSettingCmd(a *app.App, key, val, okMsg string) tea.Cmd {
 		_, err := a.SetSetting(key, val, false)
 		return settingsSavedMsg{status: okMsg, err: err}
 	}
+}
+
+// projectDir is the project the app started in, "" without an app or a project.
+func (m *Model) projectDir() string {
+	if m.app == nil {
+		return ""
+	}
+	return m.app.ProjectDir()
 }

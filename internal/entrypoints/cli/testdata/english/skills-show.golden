@@ -1,0 +1,31 @@
+$ skillhub skills show archify
+Skill: archify
+ID: lock:archify
+What it is for: archify
+Theme: Other
+Description: archify
+In skillhub: enabled
+Available in: Claude Code, Codex, Cursor, Droid, Gemini CLI, GitHub Copilot, Kilo Code, OpenCode and Pi
+Why agents can see it:
+  - Claude Code: through a link (~/.claude/skills/archify)
+  - Codex: directly, without a link (~/.agents/skills/archify)
+  - Cursor: undetermined (folder or links not verified) (~/.agents/skills/archify)
+  - Droid: undetermined (folder or links not verified) (~/.agents/skills/archify)
+  - Gemini CLI: directly, without a link (~/.agents/skills/archify)
+  - GitHub Copilot: undetermined (folder or links not verified) (~/.agents/skills/archify)
+  - Kilo Code: undetermined (folder or links not verified) (~/.agents/skills/archify)
+  - OpenCode: directly, without a link (~/.agents/skills/archify)
+  - OpenCode: undetermined (folder or links not verified) (~/.claude/skills/archify)
+  - Pi: directly, without a link (~/.agents/skills/archify)
+Activity in skillhub: no activity recorded
+Source: skills lock
+  Repository: owner/archify
+  Path in repo: skills/archify/SKILL.md
+  Lock hash: 4ab4962
+State: not reviewed
+Problems: none
+Locations (2):
+  - [store] folder (~/.agents/skills/archify, sha 4ab4962)
+  - [claude-code] link (~/.claude/skills/archify, sha 4ab4962)
+--- stderr ---
+--- exit 0 ---

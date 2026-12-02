@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Deca2242/skillhub/internal/inventory"
-	"github.com/Deca2242/skillhub/internal/packs"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/projectcopy"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
@@ -50,11 +50,14 @@ func (e *AmbiguousError) Error() string {
 type Deps struct {
 	Paths paths.Paths
 	// Agents is the agents table: the embedded one plus the user's overlay.
-	Agents     []domain.AgentProfile
-	Files      ports.FileOps
-	Dirs       ports.SkillDirScanner
-	Lock       ports.SkillsLockStore
-	State      ports.StateStore
+	Agents []domain.AgentProfile
+	Files  ports.FileOps
+	Dirs   ports.SkillDirScanner
+	Lock   ports.SkillsLockStore
+	State  ports.StateStore
+	// Insights keeps the user's corrections of the themes of skills
+	// (insights.go). It is optional: without it the view is the rules'.
+	Insights   ports.InsightStore
 	Settings   ports.SettingsStore
 	GitHub     ports.GitHubPort
 	Git        ports.GitPort
@@ -92,9 +95,23 @@ type Deps struct {
 	ProjectDir string
 	Project    ProjectPort
 
-	// Packs persists draft packs (packs.go, T6). It is optional: without it
-	// pack commands fail with ErrMissingDependency and SkillPacks returns empty.
-	Packs packs.Store
+	// Copying skills into the project (copy.go). ProjectLock is the lock of
+	// ProjectDir; OpenProjectLock opens, read only, the lock of another
+	// project; StageSkill copies a skill folder, which may belong to another
+	// project or be a link, into a staging folder. Without them the copy fails
+	// with ErrMissingDependency and everything else is unchanged.
+	ProjectLock     engine.ProjectLock
+	OpenProjectLock func(projectDir string) projectcopy.Lock
+	StageSkill      func(srcDir, dstDir string) (projectcopy.Staged, error)
+
+	// The optional AI summary (ai.go, docs/design-v3.md section 8). AI builds
+	// its client; AINotice remembers the accepted notices; Language is the
+	// interface's language, the one the AI is asked to write in ("es" when
+	// empty). Without AI, asking for a summary fails with
+	// ErrMissingDependency and everything else is unchanged.
+	AI       AI
+	AINotice AINoticeStore
+	Language string
 }
 
 func (d Deps) validate() error {
@@ -121,7 +138,6 @@ func (d Deps) validate() error {
 type App struct {
 	d          Deps
 	upd        *updates.Service
-	packs      *packs.Service
 	projectDir string
 	v2Config   harnessCache
 }
@@ -132,9 +148,6 @@ func New(d Deps) (*App, error) {
 		return nil, err
 	}
 	a := &App{d: d, projectDir: normalizeProjectDir(d.Paths, d.ProjectDir)}
-	if d.Packs != nil {
-		a.packs = packs.New(d.Packs, d.Clock.Now)
-	}
 	upd, err := updates.New(updates.Deps{
 		Paths: d.Paths, Files: d.Files, Dirs: d.Dirs, Lock: d.Lock, State: d.State,
 		GitHub: d.GitHub, Clock: d.Clock, HashDir: d.HashDir,
@@ -150,18 +163,11 @@ func New(d Deps) (*App, error) {
 // scan lists the skills as inventory.Scan does, without what the update flow
 // knows.
 func (a *App) scan(ctx context.Context) ([]domain.Skill, error) {
-	settings, err := a.d.Settings.Load()
+	res, err := a.scanPartial(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("load settings: %w", err)
+		return nil, err
 	}
-	skills, err := inventory.Scan(ctx, inventory.Deps{
-		Paths: a.d.Paths, Agents: a.d.Agents, Dirs: a.d.Dirs, Files: a.d.Files,
-		Lock: a.d.Lock, Git: a.d.Git, HashDir: a.d.HashDir,
-	}, settings.Ignore)
-	if err != nil {
-		return nil, fmt.Errorf("scan the skills: %w", err)
-	}
-	return skills, nil
+	return res.Skills, nil
 }
 
 // clones lists the git clones the inventory finds, with the ids of their
@@ -212,10 +218,15 @@ func (a *App) cloneTarget(s domain.Skill) string {
 // target of an interrupted operation carries interrupted_update, and so do
 // all the skills of an interrupted clone.
 func (a *App) Skills(ctx context.Context) ([]domain.Skill, error) {
-	skills, err := a.scan(ctx)
+	inv, err := a.Inventory(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return inv.Skills, nil
+}
+
+// withUpdateState puts on the scanned skills what the update flow knows.
+func (a *App) withUpdateState(skills []domain.Skill) ([]domain.Skill, error) {
 	open, err := a.upd.Candidates()
 	if err != nil {
 		return nil, err

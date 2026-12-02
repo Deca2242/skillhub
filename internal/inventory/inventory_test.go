@@ -489,11 +489,13 @@ func TestScanReportsFailures(t *testing.T) {
 			want: injected,
 		},
 		{
+			// A clone git cannot describe is reported, not fatal (P0.3): Scan
+			// fails closed with the incomplete error; ScanPartial keeps the rest.
 			name: "describing a clone fails",
 			breakDeps: func(d *inventory.Deps, f *fixture) {
 				f.git.Fail = func(c fakes.Call) error { return injected }
 			},
-			want: injected,
+			want: ports.ErrScanIncomplete,
 		},
 		{
 			name:      "missing dependency",

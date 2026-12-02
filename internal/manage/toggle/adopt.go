@@ -24,6 +24,9 @@ import (
 // the removed links whose target is <store>/<key>: the ones that lead to the
 // skill once it is back in the store. The rest pointed into OFF/.
 func (p *Planner) AdoptOff(g graph.Graph) (Proposal, error) {
+	if err := g.Complete(); err != nil {
+		return Proposal{}, err
+	}
 	st, err := p.loadState()
 	if err != nil {
 		return Proposal{}, err

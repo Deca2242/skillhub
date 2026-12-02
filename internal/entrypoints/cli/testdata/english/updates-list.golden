@@ -1,0 +1,6 @@
+$ skillhub updates list
+SKILL       CANDIDATE         VERSION  STATE    LABELS
+lock:alpha  6cd3ba644d114da5  512425b  pending  text only
+lock:beta   431eba2bccc31606  512425b  pending  text only
+--- stderr ---
+--- exit 0 ---

@@ -116,6 +116,18 @@ func (p Paths) CacheDir() string { return filepath.Join(p.cacheRoot, "skillhub")
 // StagingDir holds one directory per staged candidate.
 func (p Paths) StagingDir() string { return filepath.Join(p.CacheDir(), "staging") }
 
+// ProjectLockFile is the skills-lock.json of npx skills at the root of a
+// project.
+func (p Paths) ProjectLockFile(projectDir string) string {
+	return filepath.Join(projectDir, "skills-lock.json")
+}
+
+// ProjectLockMutexFile is the mutex npx skills takes around a write of the
+// project lock.
+func (p Paths) ProjectLockMutexFile(projectDir string) string {
+	return p.ProjectLockFile(projectDir) + ".lock"
+}
+
 // ETagsFile caches GitHub ETags for conditional requests.
 func (p Paths) ETagsFile() string { return filepath.Join(p.CacheDir(), "etags.json") }
 
@@ -127,6 +139,14 @@ func (p Paths) StateDir() string { return filepath.Join(p.stateRoot, "skillhub")
 
 // StateFile is state.json.
 func (p Paths) StateFile() string { return filepath.Join(p.StateDir(), "state.json") }
+
+// InsightsFile is the user's own corrections of the themes of skills
+// (docs/design-v3.md 5.7).
+func (p Paths) InsightsFile() string { return filepath.Join(p.StateDir(), "insights.json") }
+
+// AINoticeFile records the addresses whose first-time AI notice the user
+// accepted (docs/design-v3.md section 8).
+func (p Paths) AINoticeFile() string { return filepath.Join(p.StateDir(), "ai-notice.json") }
 
 // StateLockFile is the advisory file lock shared by every skillhub process.
 // It is not the npx skills lock; see SkillsLockFile.

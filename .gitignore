@@ -21,3 +21,7 @@ bin/
 /.agents/
 /.claude/
 /skills-lock.json
+
+# Build output
+dist/
+/skillhub

@@ -44,6 +44,8 @@ type fixture struct {
 	// interactive is what Env.Interactive reports.
 	interactive bool
 	tuiCalls    int
+	// deps, when set, changes the dependencies the App gets (the AI summary).
+	deps func(*app.Deps)
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -62,14 +64,18 @@ func (f *fixture) newApp() (*app.App, error) {
 	p := f.home.Paths()
 	files := fsadapter.NewFileOps(p.Guard())
 	lock := skillslock.New(p, files)
-	return app.New(app.Deps{
+	d := app.Deps{
 		Paths:  p,
 		Agents: []domain.AgentProfile{{ID: "claude-code", GlobalDir: ".claude/skills"}},
 		Files:  files, Dirs: fsadapter.NewScanner(p.Guard()), Lock: lock,
 		ManagedLock: lock, Links: fsadapter.NewLinkOps(p.Guard()),
-		State: statefile.New(p), Settings: settings.New(p), GitHub: f.gh, Git: f.git,
+		State: statefile.New(p), Insights: statefile.New(p), Settings: settings.New(p), GitHub: f.gh, Git: f.git,
 		Notifier: f.notifier, Background: f.bg, Clock: f.clock,
-	})
+	}
+	if f.deps != nil {
+		f.deps(&d)
+	}
+	return app.New(d)
 }
 
 // result is what one run of the command line produced.

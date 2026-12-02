@@ -1,0 +1,12 @@
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                                                                              ┃
+┃  Interrupted operation detected                                              ┃
+┃                                                                              ┃
+┃  A skill management operation is unfinished.                                 ┃
+┃  Recovering it reverts it if it never completed,                             ┃
+┃  or finishes closing it if it had already completed.                         ┃
+┃  The TUI never resolves it on its own.                                       ┃
+┃                                                                              ┃
+┃  Press r or enter to recover it, or q to quit.                               ┃
+┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

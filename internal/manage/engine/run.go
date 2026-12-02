@@ -233,7 +233,7 @@ const halfway Progress = "halfway"
 // observe tells where step s stands on disk, using clones so clone-root
 // observation stays consistent across forward execution and rollback/recovery.
 func (e *Engine) observe(p Plan, s Step, clones map[string]bool) (Progress, []Image, error) {
-	v := e.newPlanView(p.Project)
+	v := e.newPlanViewOf(p)
 	allowStep := stepAllowsClone(s)
 	seen := make([]Image, len(s.Pre))
 	for i := range s.Pre {
@@ -247,12 +247,25 @@ func (e *Engine) observe(p Plan, s Step, clones map[string]bool) (Progress, []Im
 	return classify(s, seen), seen, nil
 }
 
+// sameAsImage is seen.same(want), except that for a step on the project lock
+// "no lock file" and "a lock without the entry" are the same absence: another
+// process may create or empty the file meanwhile, and what the step cares
+// about is only its own entries.
+func sameAsImage(s Step, seen, want Image) bool {
+	if (s.Kind == StepProjectLockAdd || s.Kind == StepProjectLockRemove) && seen.ProjectLock && want.ProjectLock &&
+		(seen.State == StateAbsent || seen.State == StateNoLock) && (want.State == StateAbsent || want.State == StateNoLock) &&
+		!(seen.emptyLock && want.State == StateNoLock) { // an empty lock file still has to go: halfway
+		return seen.Entry == want.Entry
+	}
+	return seen.same(want)
+}
+
 // classify compares what was seen with the step's images.
 func classify(s Step, seen []Image) Progress {
 	pre, post := true, true
 	for i := range seen {
-		pre = pre && seen[i].same(s.Pre[i])
-		post = post && seen[i].same(s.Post[i])
+		pre = pre && sameAsImage(s, seen[i], s.Pre[i])
+		post = post && sameAsImage(s, seen[i], s.Post[i])
 	}
 	switch {
 	case pre:
@@ -261,8 +274,8 @@ func classify(s Step, seen []Image) Progress {
 		return Done
 	}
 	emptied := seen[0].Entry != "" && seen[0].State == StateAbsent && seen[0].emptyLock
-	if emptied && ((s.Kind == StepLockAdd && s.Pre[0].State == StateNoLock) ||
-		(s.Kind == StepLockRemove && s.Post[0].State == StateNoLock)) {
+	if emptied && (((s.Kind == StepLockAdd || s.Kind == StepProjectLockAdd) && s.Pre[0].State == StateNoLock) ||
+		((s.Kind == StepLockRemove || s.Kind == StepProjectLockRemove) && s.Post[0].State == StateNoLock)) {
 		return halfway
 	}
 	return Foreign
@@ -275,6 +288,9 @@ func (e *Engine) do(rec Record, i int) (*domain.ParkedEntry, error) {
 		return nil, err
 	}
 	s := rec.Plan.Steps[i]
+	if rec.Plan.HasProjectBatch() {
+		return nil, e.doBatch(rec, i)
+	}
 	if rec.Plan.HasProjectScope() {
 		proj := *rec.Plan.Project
 		switch s.Kind {
@@ -691,7 +707,7 @@ func (e *Engine) verify(p Plan) error {
 	if err := e.requireProjectGate(p, "verify"); err != nil {
 		return err
 	}
-	v := e.newPlanView(p.Project)
+	v := e.newPlanViewOf(p)
 	clones := cloneObjects(p)
 	for _, want := range finalImages(p) {
 		got, err := v.observe(want, clones[want.object()])
@@ -717,6 +733,13 @@ func journalDetail(rec Record) string {
 	d := detailPlan + rec.Plan.ID + " " + detailSnapshotSHA + rec.SnapshotSHA
 	if rec.Plan.Undoes != "" {
 		d += " " + detailUndoes + rec.Plan.Undoes
+	}
+	if b := rec.Plan.Batch; b != nil && len(b.Kept) > 0 {
+		kept := make([]string, len(b.Kept))
+		for i, k := range b.Kept {
+			kept[i] = k.Folder
+		}
+		d += " kept=" + strings.Join(kept, ",")
 	}
 	return d
 }

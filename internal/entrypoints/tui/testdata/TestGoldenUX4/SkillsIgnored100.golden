@@ -1,30 +1,30 @@
 skillhub   1 Skills (15)  2 Actualizar  3 Instalar  4 Salud (26)   h historial • c ajustes
 15 skills · 12 activas · 3 desactivadas · 0 con actualización · 10 con problemas · 2 ignoradas
 Visibles: 13 · sin agente: 2 (3 desactivadas visibles, 2 activas sin agente)
-╭──────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│ Skills · ignoradas (2)               ││ domain-driven-design
-│ ── Globales (2) ──                   ││ Ignorada: skillhub no la muestra ni la revisa.
-│ - domain-driven-design      ignorada ││
-│ - grill-with-docs           ignorada ││ domain-driven-design
-│                                      ││
-│                                      ││ En skillhub: ignorada
-│                                      ││ Disponible en: Codex, OpenCode y Pi
-│                                      ││   Codex, OpenCode y Pi: directamente, sin enlace
-│                                      ││ Origen: owner/domain-driven-design
-│                                      ││ Actividad en skillhub: sin actividad registrada
-│                                      ││
-│                                      ││ [e] Eliminar   [x] Dejar de ignorar
-│                                      ││ [enter] Ver todo
-│                                      ││
-│                                      ││
-│                                      ││
-│                                      ││
-│                                      ││
-│                                      ││
-│                                      ││
-│                                      ││
-│                                      ││
-│                                      ││
-╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
+│ Skills · ignoradas (2)                    ││ grill-with-docs
+│ ▾ Documentación y escritura (1)           ││ Para qué sirve: grill-with-docs
+│   - grill-with-docs       grill-with-docs ││ Tema: Documentación y escritura
+│ ▾ Otra (1)                                ││
+│   - domain-driven-design  domain-driven-… ││ Ignorada: skillhub no la muestra ni la revisa.
+│                                           ││
+│                                           ││ En skillhub: ignorada
+│                                           ││ Disponible en: Claude Code, Codex, Cursor, Droid,
+│                                           ││ Gemini CLI, GitHub Copilot, Kilo Code, OpenCode y
+│                                           ││ Pi
+│                                           ││   Codex, Gemini CLI, OpenCode y Pi: directamente,
+│                                           ││ sin enlace
+│                                           ││   Claude Code: por un enlace
+│                                           ││   Cursor, Droid, GitHub Copilot, Kilo Code y
+│                                           ││ OpenCode: indeterminado (carpeta o enlaces sin
+│                                           ││ verificar)
+│                                           ││ Origen: owner/grill-with-docs
+│                                           ││ Actividad en skillhub: sin actividad registrada
+│                                           ││
+│                                           ││ [e] Eliminar   [x] Dejar de ignorar
+│                                           ││ [enter] Ver todo
+│                                           ││
+│                                           ││ Descripción original: grill-with-docs
+╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
 e eliminar • enter ver todo • v ver SKILL.md • x dejar de ignorar • / buscar • f filtrar • g ver por
-agente • ? ayuda • q salir
+agente • w ver como lista • ? ayuda • q salir

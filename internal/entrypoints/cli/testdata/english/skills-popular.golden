@@ -1,0 +1,8 @@
+$ skillhub skills popular --theme design
+NAME        SOURCE                    INSTALLS  STATUS
+web-design  vercel-labs/agent-skills  12,345    
+ui-taste    acme/tools                4,389     
+
+To install: skillhub skills install <source>, with owner/repo@skill for GitHub or https://site@skill for a website
+--- stderr ---
+--- exit 0 ---

@@ -1,0 +1,39 @@
+$ skillhub --help
+skillhub manages the agent skills you installed: it lists them in a single
+inventory, detects upstream updates and applies them only when you
+approve. With no arguments, in a terminal, it opens the terminal interface.
+
+Usage:
+  skillhub
+  skillhub <command>
+
+Inspection:
+  doctor      List broken links, duplicates and divergent copies
+  history     Show what was applied, undone, skipped or recovered
+  scan        List the installed skills
+
+Updates:
+  check       Check for updates; it never applies anything
+  recover     Restore the previous version after an interrupted operation
+  undo        Undo an applied update
+  updates     List, show, apply or skip updates
+
+Management:
+  project     Manage the skills of the current project
+  skills      Install, remove, enable, disable and link managed skills
+  tui         Open the terminal interface
+
+Settings:
+  background  Status, enabling or disabling of the background review
+  settings    Show or change the settings
+
+Commands:
+  completion  Generate the autocompletion script for the shell
+  help        Show the help of a command
+
+Flags:
+  -h, --help   show this help
+
+Use “skillhub <command> --help” for help on a command.
+--- stderr ---
+--- exit 0 ---

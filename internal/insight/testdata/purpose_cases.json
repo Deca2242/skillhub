@@ -1,0 +1,296 @@
+[
+  {
+    "id": "design-example",
+    "description": "Trigger: Go tests, go test coverage, Bubbletea teatest, golden files. Apply focused Go testing patterns.",
+    "expect": "Go tests, go test coverage, Bubbletea teatest, golden files.",
+    "synthetic": false,
+    "why": "Ejemplo literal de docs/design-v3.md 5.3 (es la descripción real de go-testing)."
+  },
+  {
+    "id": "real-chained-pr",
+    "description": "Trigger: PRs over 400 lines, stacked PRs, review slices. Split oversized changes into chained PRs that protect review focus.",
+    "expect": "PRs over 400 lines, stacked PRs, review slices.",
+    "synthetic": false,
+    "why": "Prefijo Trigger: y primera oración."
+  },
+  {
+    "id": "real-skill-registry",
+    "description": "Trigger: update skills, skill registry, actualizar skills, after skill changes. Index available skills by trigger and path.",
+    "expect": "update skills, skill registry, actualizar skills, after skill changes.",
+    "synthetic": false,
+    "why": "Prefijo Trigger: con una lista que termina en punto."
+  },
+  {
+    "id": "real-test-driven-development",
+    "description": "Use when implementing any feature or bugfix, before writing implementation code",
+    "expect": "implementing any feature or bugfix, before writing implementation code",
+    "synthetic": false,
+    "why": "Use when sin punto final: queda la línea completa."
+  },
+  {
+    "id": "real-dispatching-parallel-agents",
+    "description": "Use when facing 2+ independent tasks that can be worked on without shared state or sequential dependencies",
+    "expect": "facing 2+ independent tasks that can be worked on without shared state or sequential dependencies",
+    "synthetic": false,
+    "why": "Use when con una cifra como 2+ que no corta la oración."
+  },
+  {
+    "id": "real-verification-before-completion",
+    "description": "Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always",
+    "expect": "about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification…",
+    "synthetic": false,
+    "why": "Use when con una oración larga que se recorta."
+  },
+  {
+    "id": "real-tui-design",
+    "description": "Use this skill when designing terminal user interfaces, creating TUI layouts, choosing TUI color schemes, implementing keyboard navigation, building terminal dashboards, or working with any TUI framework. Activates on mentions of TUI design, terminal UI, Ratatui layout, Ink components, Textual widgets, Bubbletea views, terminal color palette, keybinding design, panel layout, split panes, terminal dashboard, box-drawing characters, sparklines, progress bars, modal dialogs, focus management, or terminal accessibility.",
+    "expect": "designing terminal user interfaces, creating TUI layouts, choosing TUI color schemes, implementing keyboard navigation,…",
+    "synthetic": false,
+    "why": "Use this skill when con una lista larga: se recorta a 120 runas incluido el …, sin quitar la coma anterior."
+  },
+  {
+    "id": "real-engram-memory",
+    "description": "ALWAYS ACTIVE — Selective persistent memory: preserve verified, durable knowledge worth reconstructing, with safe topic updates and host-owned lifecycle.",
+    "expect": "Selective persistent memory: preserve verified, durable knowledge worth reconstructing, with safe topic updates and…",
+    "synthetic": false,
+    "why": "ALWAYS ACTIVE — con raya larga."
+  },
+  {
+    "id": "real-find-skills",
+    "description": "Helps users discover and install agent skills when they ask questions like \"how do I do X\", \"find a skill for X\", \"is there a skill that can...\", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.",
+    "expect": "Helps users discover and install agent skills when they ask questions like \"how do I do X\", \"find a skill for X\", \"is…",
+    "synthetic": false,
+    "why": "Descripción larga sin prefijo: la primera oración no cabe y se recorta."
+  },
+  {
+    "id": "real-cognitive-doc-design",
+    "description": "Design docs that reduce cognitive load. Trigger: writing guides, READMEs, RFCs, onboarding, architecture, or review-facing docs.",
+    "expect": "Design docs that reduce cognitive load.",
+    "synthetic": false,
+    "why": "Sin prefijo al inicio: la primera oración es lo que queda; el Trigger: del medio no se toca."
+  },
+  {
+    "id": "trigger-upper",
+    "description": "TRIGGER: Reviewing PRs. Extra text follows.",
+    "expect": "Reviewing PRs.",
+    "synthetic": true,
+    "why": "Sin distinguir mayúsculas."
+  },
+  {
+    "id": "triggers-plural",
+    "description": "Triggers: commit splitting, chained PRs. Plan commits.",
+    "expect": "commit splitting, chained PRs.",
+    "synthetic": true
+  },
+  {
+    "id": "use-when-lower",
+    "description": "use when the user asks for help. More text.",
+    "expect": "the user asks for help.",
+    "synthetic": true
+  },
+  {
+    "id": "use-this-when",
+    "description": "Use this when you need to split a large change. More text.",
+    "expect": "you need to split a large change.",
+    "synthetic": true
+  },
+  {
+    "id": "use-this-skill-when",
+    "description": "Use this skill when reviewing diffs. More text.",
+    "expect": "reviewing diffs.",
+    "synthetic": true
+  },
+  {
+    "id": "always-active-dash",
+    "description": "ALWAYS ACTIVE - Keeps notes between sessions. More.",
+    "expect": "Keeps notes between sessions.",
+    "synthetic": true
+  },
+  {
+    "id": "always-active-colon",
+    "description": "always active: Keeps notes between sessions. More.",
+    "expect": "Keeps notes between sessions.",
+    "synthetic": true
+  },
+  {
+    "id": "always-active-emdash",
+    "description": "ALWAYS ACTIVE — Keeps notes between sessions. More.",
+    "expect": "Keeps notes between sessions.",
+    "synthetic": true
+  },
+  {
+    "id": "use-whenever-not-prefix",
+    "description": "Use whenever the user asks for X. Done.",
+    "expect": "Use whenever the user asks for X.",
+    "synthetic": true,
+    "why": "Use whenever no es el prefijo Use when: no se quita (el prefijo es una palabra completa)."
+  },
+  {
+    "id": "prefix-not-at-start",
+    "description": "Helps users pick a theme. Trigger: pick theme. Done.",
+    "expect": "Helps users pick a theme.",
+    "synthetic": true,
+    "why": "El prefijo solo se quita al comienzo."
+  },
+  {
+    "id": "no-prefix-two-sentences",
+    "description": "Keeps your notes tidy. Also syncs them to the cloud.",
+    "expect": "Keeps your notes tidy.",
+    "synthetic": true
+  },
+  {
+    "id": "single-sentence-no-period",
+    "description": "Keeps your notes tidy",
+    "expect": "Keeps your notes tidy",
+    "synthetic": true
+  },
+  {
+    "id": "single-sentence-final-period",
+    "description": "Keeps your notes tidy.",
+    "expect": "Keeps your notes tidy.",
+    "synthetic": true
+  },
+  {
+    "id": "first-line-only",
+    "description": "First line without period\nSecond line. Third.",
+    "expect": "First line without period",
+    "synthetic": true,
+    "why": "Hasta el fin de línea cuando no hay punto antes."
+  },
+  {
+    "id": "period-before-newline",
+    "description": "Line one. Rest\nnext line",
+    "expect": "Line one.",
+    "synthetic": true
+  },
+  {
+    "id": "period-without-space-kept",
+    "description": "Supports file.txt and v1.2 formats. Done.",
+    "expect": "Supports file.txt and v1.2 formats.",
+    "synthetic": true,
+    "why": "Un punto sin espacio detrás (file.txt, v1.2) no corta la oración."
+  },
+  {
+    "id": "exactly-120-runes",
+    "description": "aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaab",
+    "expect": "aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaab",
+    "synthetic": true,
+    "why": "120 runas exactas: no se recorta ni lleva …"
+  },
+  {
+    "id": "121-runes-trim",
+    "description": "aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaabc",
+    "expect": "aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa…",
+    "synthetic": true,
+    "why": "121 runas: el corte cae dentro de una palabra, así que se retrocede al espacio anterior y se agrega …."
+  },
+  {
+    "id": "long-ascii-word-boundary",
+    "description": "Reviews every pull request carefully and reports findings with severity levels so that maintainers can decide quickly what to fix first. Extra.",
+    "expect": "Reviews every pull request carefully and reports findings with severity levels so that maintainers can decide quickly…",
+    "synthetic": true,
+    "why": "Más de 120 runas: se corta en el último espacio y termina en …"
+  },
+  {
+    "id": "cut-lands-on-word-end",
+    "description": "aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa tail words after",
+    "expect": "aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaaaaaa…",
+    "synthetic": true,
+    "why": "Las primeras 119 runas son palabras completas: se conservan y se agrega …, para un total de 120."
+  },
+  {
+    "id": "multibyte-short-in-runes",
+    "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "expect": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "synthetic": true,
+    "why": "100 runas pero 200 bytes: no se recorta (se cuentan runas, no bytes)."
+  },
+  {
+    "id": "multibyte-trim-spanish",
+    "description": "Ayuda a diseñar módulos pequeños y fáciles de probar, explicando cómo separar responsabilidades sin perder claridad ni añadir capas innecesarias al código.",
+    "expect": "Ayuda a diseñar módulos pequeños y fáciles de probar, explicando cómo separar responsabilidades sin perder claridad ni…",
+    "synthetic": true,
+    "why": "Texto en español con tildes y eñes: se recorta por runas en el límite de palabra."
+  },
+  {
+    "id": "multibyte-no-bytes-cut",
+    "description": "Œuvres complètes — résumé détaillé de très longues descriptions écrites avec beaucoup d’accents pour vérifier la coupe par runes, pas par octets. Fin.",
+    "expect": "Œuvres complètes — résumé détaillé de très longues descriptions écrites avec beaucoup d’accents pour vérifier la coupe…",
+    "synthetic": true,
+    "why": "Acentos, raya larga y comilla tipográfica: no se corta una runa por la mitad."
+  },
+  {
+    "id": "eg-cuts-sentence",
+    "description": "Use when checking files, e.g. config files. Other.",
+    "expect": "checking files, e.g.",
+    "synthetic": true,
+    "why": "Regla literal: el punto de e.g. seguido de espacio corta la oración."
+  },
+  {
+    "id": "single-long-word",
+    "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "expect": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé…",
+    "synthetic": true,
+    "why": "Una palabra sola de más de 120 runas se corta a 119 runas más …"
+  },
+  {
+    "id": "empty-no-body",
+    "description": "",
+    "expect": "Sin descripción.",
+    "synthetic": true,
+    "why": "Sin descripción y sin cuerpo."
+  },
+  {
+    "id": "whitespace-description-empty-body",
+    "description": "   \n  ",
+    "body": "",
+    "expect": "Sin descripción.",
+    "synthetic": true
+  },
+  {
+    "id": "fallback-paragraph",
+    "description": "",
+    "body": "---\nname: sample\ndescription: \n---\n\n# Title\n\n```bash\n# not a heading\nrun thing\n```\n\nThis skill formats notes. It also lints them.\n\nSecond paragraph.\n",
+    "expect": "This skill formats notes.",
+    "synthetic": true,
+    "why": "Respaldo: se saltan el frontmatter, el título y el bloque de código; se toma el primer párrafo y su primera oración."
+  },
+  {
+    "id": "fallback-heading-directly-after-frontmatter",
+    "description": "",
+    "body": "---\nname: sample\ndescription: \n---\n# Title\n## Subtitle\nShort paragraph here. More.\n",
+    "expect": "Short paragraph here.",
+    "synthetic": true
+  },
+  {
+    "id": "fallback-multiline-paragraph",
+    "description": "",
+    "body": "---\nname: sample\ndescription: \n---\n\nLine one of the\nparagraph continues here. Next.\n\nOther.\n",
+    "expect": "Line one of the paragraph continues here.",
+    "synthetic": true,
+    "why": "Un párrafo de varias líneas se une con espacios."
+  },
+  {
+    "id": "fallback-no-frontmatter",
+    "description": "",
+    "body": "# Title\n\nPlain paragraph without frontmatter. Rest.\n",
+    "expect": "Plain paragraph without frontmatter.",
+    "synthetic": true
+  },
+  {
+    "id": "fallback-only-headings-and-code",
+    "description": "",
+    "body": "---\nname: sample\ndescription: \n---\n# Title\n\n```\ncode only\n```\n\n## Another\n",
+    "expect": "Sin descripción.",
+    "synthetic": true,
+    "why": "No queda ningún párrafo legible."
+  },
+  {
+    "id": "fallback-ignored-when-description",
+    "description": "Real description wins. Rest.",
+    "body": "# T\n\nBody paragraph. Ignored.\n",
+    "expect": "Real description wins.",
+    "synthetic": true,
+    "why": "Con descripción, el cuerpo no se usa."
+  }
+]

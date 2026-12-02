@@ -3,6 +3,8 @@
 // over the app.App facade using Bubble Tea v2, Bubbles v2 and Lip Gloss v2.
 package tui
 
+import "github.com/Deca2242/skillhub/internal/entrypoints/text"
+
 import (
 	"fmt"
 	"io"
@@ -18,7 +20,7 @@ const exitError = 2
 // Run runs the terminal UI and returns the exit code.
 func Run(a *app.App, stdin io.Reader, stdout, stderr io.Writer) int {
 	if a == nil {
-		fmt.Fprint(stderr, msgTUINilApp)
+		fmt.Fprint(stderr, text.TUIMsgTUINilApp)
 		return exitError
 	}
 	opts := []tea.ProgramOption{tea.WithOutput(stdout)}

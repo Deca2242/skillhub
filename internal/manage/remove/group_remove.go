@@ -53,13 +53,16 @@ func (r *Remover) RemoveGroupWithOptions(skillID string, opts Options) (Plan, er
 	if err != nil {
 		return Plan{}, fmt.Errorf("observe the skills: %w", err)
 	}
-	profiles := r.profileRoots()
+	if err := g.Complete(); err != nil {
+		return Plan{}, err
+	}
+	profiles, harnesses := r.roots()
 	o := &observation{
 		r:             r,
 		g:             g,
 		st:            st,
 		profiles:      profiles,
-		harnesses:     r.harnessRoots(profiles),
+		harnesses:     harnesses,
 		allowProvider: opts.AllowProvider,
 	}
 	return o.removeGroup(skillID)

@@ -1,0 +1,6 @@
+$ skillhub updates apply alpha --dry-run
+This will be applied:
+  lock:alpha  candidate 6cd3ba644d114da5  version 512425b (tree 2495943)  labels: text only
+Simulation: nothing was changed.
+--- stderr ---
+--- exit 0 ---

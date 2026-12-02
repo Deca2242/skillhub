@@ -15,7 +15,6 @@ Populares en skills.sh (4)
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ agent-browser                                                                │
@@ -23,8 +22,9 @@ Populares en skills.sh (4)
 │ Origen: acme/tools                                                           │
 │ Instalaciones: 12 345                                                        │
 │ Para instalar: acme/tools@agent-browser                                      │
-│ [/] Buscar   [o] Escribir origen                                             │
-│ [u] Recargar catálogo   [enter] Instalar                                     │
+│ [/] Buscar   [t] Tema                                                        │
+│ [o] Escribir origen   [u] Recargar catálogo                                  │
+│ [enter] Instalar                                                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-/ buscar • o escribir origen • u recargar catálogo • enter instalar • esc       
-cancelar • ? ayuda • q salir • h hist • c ajus                                  
+/ buscar • t tema • o escribir origen • u recargar catálogo • enter instalar •  
+esc cancelar • ? ayuda • q salir • h hist • c ajus                              

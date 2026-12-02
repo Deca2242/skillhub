@@ -46,12 +46,17 @@ const (
 	Homonyms Kind = "homonyms"
 	// ManagedByGentleAI is a folder gentle-ai manages; it is only reported.
 	ManagedByGentleAI Kind = "managed_by_gentle_ai"
+	// MissingInProject is a skill the lock of the startup project records
+	// and the project does not have (docs/design-v3.md 6.4). It is the only
+	// finding about a project, and it does not come from the graph: see
+	// DetectProject.
+	MissingInProject Kind = "missing_in_project"
 )
 
 // order is the order findings are listed in.
 var order = []Kind{
 	BrokenLink, LinkCycle, LinkOutsideRoots, IdenticalCopies, NoCanonical, UnmanagedSkill,
-	LockEntryWithoutFolder, LockNameMismatch, ParkedButVisible, Homonyms, ManagedByGentleAI,
+	LockEntryWithoutFolder, LockNameMismatch, ParkedButVisible, Homonyms, ManagedByGentleAI, MissingInProject,
 }
 
 // Finding is one problem with its evidence. ID is stable: the kind, a colon
@@ -117,15 +122,19 @@ func Detect(g graph.Graph) []Finding {
 			return Finding{ID: string(kind) + ":" + s.ID, Kind: kind, Skill: s.ID, Name: s.Name, LockKey: s.LockKey, Paths: paths}
 		}
 		manageable := s.Zone == graph.ZoneNone
+		// Findings that say "there is no store folder" are decided only when
+		// the store was read (docs/design-v3.md, rule R6).
+		storeRead := !storeUnverified(g)
 		switch {
 		case manageable && s.Canonical != "" && len(s.Folders) > 1:
 			out = append(out, about(IdenticalCopies, slices.Clone(s.Folders)))
-		case manageable && s.Canonical == "" && s.Origin == domain.OriginNone && len(s.Folders) > 1:
+		case manageable && storeRead && s.Canonical == "" && s.Origin == domain.OriginNone && len(s.Folders) > 1:
 			out = append(out, about(NoCanonical, slices.Clone(s.Folders)))
-		case manageable && s.Canonical == "" && s.Origin == domain.OriginNone && len(s.Folders) == 1:
+		case manageable && storeRead && s.Canonical == "" && s.Origin == domain.OriginNone && len(s.Folders) == 1:
 			out = append(out, about(UnmanagedSkill, slices.Clone(s.Folders)))
 		}
-		if s.LockKey != "" && s.Canonical == "" {
+		if s.LockKey != "" && s.Canonical == "" && !g.Unverified(filepath.Join(g.Store, s.LockKey)) &&
+			!g.Unverified(filepath.Join(g.Store, "OFF", s.LockKey)) {
 			out = append(out, about(LockEntryWithoutFolder, nil))
 		}
 		if s.LockKey != "" && s.Name != "" && s.Name != s.LockKey {
@@ -161,5 +170,32 @@ func Detect(g graph.Graph) []Finding {
 	slices.SortFunc(out, func(a, b Finding) int {
 		return cmp.Or(cmp.Compare(slices.Index(order, a.Kind), slices.Index(order, b.Kind)), cmp.Compare(a.ID, b.ID))
 	})
+	return out
+}
+
+// storeUnverified reports whether anything in the store, or the store itself,
+// could not be read.
+func storeUnverified(g graph.Graph) bool {
+	if g.Unverified(g.Store) {
+		return true
+	}
+	prefix := g.Store + string(filepath.Separator)
+	for _, u := range g.Unread {
+		if strings.HasPrefix(u.Path, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// DetectProject lists the findings about the startup project: one for each
+// lock entry whose skill is not there, by name. The caller reads the project
+// and passes the names it proved missing; nothing is decided here over what
+// was not read.
+func DetectProject(missing []string) []Finding {
+	out := make([]Finding, 0, len(missing))
+	for _, name := range slices.Sorted(slices.Values(missing)) {
+		out = append(out, Finding{ID: string(MissingInProject) + ":" + name, Kind: MissingInProject, Name: name, LockKey: name})
+	}
 	return out
 }

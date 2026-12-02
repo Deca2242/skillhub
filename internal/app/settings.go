@@ -18,7 +18,17 @@ const (
 	KeyCheckInterval = "check_interval"
 	KeyNotifications = "notifications"
 	KeyIgnore        = "ignore"
+	// KeyLanguage is the interface language: "es", "en" or "auto" to follow
+	// the locale. It is stored by the settings store beside the others but is
+	// not part of domain.Settings.
+	KeyLanguage = "language"
 )
+
+// languageStore is what a settings store offers when it can keep the interface
+// language; settings.toml's store does.
+type languageStore interface {
+	SetLanguage(lang string) error
+}
 
 var (
 	// ErrUnknownSetting reports a key that is not a setting.
@@ -42,6 +52,12 @@ func (a *App) SetSetting(key, value string, dryRun bool) (domain.Settings, error
 	s, err := a.Settings()
 	if err != nil {
 		return domain.Settings{}, err
+	}
+	switch key {
+	case KeyLanguage:
+		return s, a.setLanguage(value, dryRun)
+	case KeyAIBaseURL, KeyAIModel, KeyAIKeyEnv:
+		return s, a.setAI(key, value, dryRun)
 	}
 	switch key {
 	case KeyCheckInterval:
@@ -76,6 +92,30 @@ func (a *App) SetSetting(key, value string, dryRun bool) (domain.Settings, error
 		return domain.Settings{}, fmt.Errorf("save settings: %w", err)
 	}
 	return s, nil
+}
+
+// setLanguage saves the interface language, unless dryRun. "auto" and an empty
+// value clear it, so the locale decides.
+func (a *App) setLanguage(value string, dryRun bool) error {
+	lang := strings.ToLower(strings.TrimSpace(value))
+	switch lang {
+	case "auto":
+		lang = ""
+	case "", "es", "en":
+	default:
+		return fmt.Errorf("%s %q: %w", KeyLanguage, value, ErrInvalidSettingValue)
+	}
+	store, ok := a.d.Settings.(languageStore)
+	if !ok {
+		return fmt.Errorf("%q: %w", KeyLanguage, ErrUnknownSetting)
+	}
+	if dryRun {
+		return nil
+	}
+	if err := store.SetLanguage(lang); err != nil {
+		return fmt.Errorf("save the language: %w", err)
+	}
+	return nil
 }
 
 // BackgroundStatus reports the state of the background check's timer.

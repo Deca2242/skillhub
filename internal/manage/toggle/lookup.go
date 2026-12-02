@@ -128,6 +128,14 @@ func (p *Planner) linksTo(g graph.Graph, folder string) (remove []graph.Link, ke
 func (p *Planner) harnessesAt(path string) []string {
 	dir := filepath.Dir(path)
 	var out []string
+	if p.roots != nil {
+		for _, h := range p.roots {
+			if slices.ContainsFunc(h.dirs, func(abs string) bool { return within(dir, abs) }) {
+				out = append(out, h.id)
+			}
+		}
+		return sortedUnique(out)
+	}
 	for _, h := range p.d.Harnesses {
 		dirs := []string{h.LinkDir}
 		for _, r := range h.ReadRoots {

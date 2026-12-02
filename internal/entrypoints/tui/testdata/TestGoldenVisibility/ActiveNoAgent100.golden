@@ -2,29 +2,29 @@ skillhub   1 Skills (3)  2 Actualizar (2)  3 Instalar  4 Salud   h historial •
 3 skills · 3 activas · 0 desactivadas · 2 con actualización · 1 con problemas
 Visibles: 0 · sin agente: 3 (3 activas sin agente)
 Búsqueda: alpha
-╭──────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│ Skills (1)                           ││ alpha                                                    │
-│ ── Globales (1) ──                   ││ Hay una versión nueva de su autor.                       │
-│ ↑ alpha                   actualizar ││ Recomendado: [2] Ver la actualización                    │
-│                                      ││                                                          │
-│                                      ││ Sin descripción.                                         │
-│                                      ││                                                          │
-│                                      ││ En skillhub: activa                                      │
-│                                      ││ Disponible en: ningún agente                             │
-│                                      ││ Origen: acme/skills                                      │
-│                                      ││ Hay una actualización: mírala en Actualizar (2).         │
-│                                      ││ Actividad en skillhub:                                   │
-│                                      ││   • Actualización aplicada — hace un momento             │
-│                                      ││                                                          │
-│                                      ││ [x] Ignorar   [enter] Ver todo                           │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-│                                      ││                                                          │
-╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
-enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por agente • ? ayuda • q 
-salir                                                                                               
+╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
+│ Skills (1)                                ││ alpha                                               │
+│ ▾ Otra (1)                                ││ Para qué sirve: Sin descripción.                    │
+│   ↑ alpha  Sin descripción.               ││ Tema: Otra                                          │
+│                                           ││                                                     │
+│                                           ││ Hay una versión nueva de su autor.                  │
+│                                           ││ Recomendado: [2] Ver la actualización               │
+│                                           ││                                                     │
+│                                           ││ En skillhub: activa                                 │
+│                                           ││ Disponible en: ningún agente                        │
+│                                           ││ Origen: acme/skills                                 │
+│                                           ││ Hay una actualización: mírala en Actualizar (2).    │
+│                                           ││ Actividad en skillhub:                              │
+│                                           ││   • Actualización aplicada — hace un momento        │
+│                                           ││                                                     │
+│                                           ││ [x] Ignorar   [enter] Ver todo                      │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+│                                           ││                                                     │
+╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
+enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por agente • w ver como  
+lista • ? ayuda • q salir                                                                           

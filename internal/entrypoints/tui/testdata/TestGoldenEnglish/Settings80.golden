@@ -1,0 +1,21 @@
+skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)  Settings
+╭──────────────────────────────────────────────────────────────────────────────╮
+│
+│  > Review interval:        1h0m0s
+│      How often to look for new versions of your skills (minimum 15
+│      minutes).
+│    Notifications:          yes
+│      Notifies on the desktop when there are new versions; it never installs
+│      anything.
+│    Ignored:                none
+│      Ignoring a skill (x in Skills) hides the skill from skillhub; your
+│      agents keep using it. With enter you choose which ones to stop
+│      ignoring.
+│
+│    Background review: disabled (installed: no, active: no)
+│      Checks even when skillhub is closed; it never applies anything. It is
+│      enabled with the command below.
+│    Command: skillhub background enable
+│
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ choose • enter/space change • r check now • ? help • q quit

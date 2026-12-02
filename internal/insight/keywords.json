@@ -1,0 +1,436 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "id": "design",
+      "keywords": [
+        "ui",
+        "ux",
+        "frontend",
+        "css",
+        "tui",
+        "gui",
+        "visual",
+        "visuals",
+        "layout",
+        "layouts",
+        "typography",
+        "color",
+        "colors",
+        "colour",
+        "theme",
+        "themes",
+        "theming",
+        "accessibility",
+        "accessible",
+        "responsive",
+        "aesthetic",
+        "aesthetics",
+        "styling",
+        "figma",
+        "wireframe",
+        "mockup",
+        "usability",
+        "designer"
+      ]
+    },
+    {
+      "id": "architecture",
+      "keywords": [
+        "architecture",
+        "architectural",
+        "hexagonal",
+        "ddd",
+        "module",
+        "modules",
+        "layers",
+        "layered",
+        "coupling",
+        "cohesion",
+        "seam",
+        "seams",
+        "abstraction",
+        "abstractions",
+        "boundaries",
+        "microservices",
+        "monolith",
+        "adr"
+      ]
+    },
+    {
+      "id": "code-quality",
+      "keywords": [
+        "refactor",
+        "refactoring",
+        "lint",
+        "linter",
+        "linters",
+        "linting",
+        "review",
+        "reviews",
+        "reviewing",
+        "quality",
+        "idiomatic",
+        "style",
+        "conventions",
+        "smell",
+        "smells",
+        "maintainability",
+        "readability",
+        "modernize",
+        "modernization",
+        "defensive",
+        "mistakes",
+        "error",
+        "safety",
+        "bugs",
+        "correctness"
+      ]
+    },
+    {
+      "id": "testing",
+      "keywords": [
+        "test",
+        "tests",
+        "testing",
+        "tdd",
+        "coverage",
+        "mock",
+        "mocks",
+        "mocking",
+        "fixture",
+        "fixtures",
+        "assertion",
+        "assertions",
+        "golden",
+        "e2e",
+        "regression",
+        "flaky"
+      ]
+    },
+    {
+      "id": "security",
+      "keywords": [
+        "security",
+        "secure",
+        "vulnerability",
+        "vulnerabilities",
+        "secrets",
+        "secret",
+        "auth",
+        "authentication",
+        "authorization",
+        "audit",
+        "threat",
+        "attack",
+        "injection",
+        "crypto",
+        "cryptography",
+        "xss",
+        "csrf",
+        "sast",
+        "owasp",
+        "pentest",
+        "exploit",
+        "exploitable"
+      ]
+    },
+    {
+      "id": "docs-writing",
+      "keywords": [
+        "docs",
+        "doc",
+        "documentation",
+        "readme",
+        "rfc",
+        "writing",
+        "prose",
+        "article",
+        "articles",
+        "copywriting",
+        "markdown",
+        "document",
+        "documents",
+        "glossary"
+      ]
+    },
+    {
+      "id": "git-workflow",
+      "keywords": [
+        "git",
+        "commit",
+        "commits",
+        "branch",
+        "branches",
+        "pr",
+        "prs",
+        "pull",
+        "merge",
+        "release",
+        "releases",
+        "semver",
+        "worktree",
+        "worktrees",
+        "rebase",
+        "changelog"
+      ]
+    },
+    {
+      "id": "devops",
+      "keywords": [
+        "ci",
+        "cd",
+        "cicd",
+        "docker",
+        "container",
+        "containers",
+        "containerization",
+        "kubernetes",
+        "k8s",
+        "deploy",
+        "deployment",
+        "deploying",
+        "infrastructure",
+        "terraform",
+        "helm",
+        "oidc",
+        "azure",
+        "aws",
+        "gcp",
+        "cloud",
+        "observability",
+        "opentelemetry",
+        "telemetry",
+        "monitoring",
+        "publish",
+        "publishing",
+        "workflows",
+        "yaml"
+      ]
+    },
+    {
+      "id": "data-ai",
+      "keywords": [
+        "data",
+        "dataset",
+        "datasets",
+        "sql",
+        "database",
+        "databases",
+        "query",
+        "queries",
+        "ml",
+        "llm",
+        "llms",
+        "embedding",
+        "embeddings",
+        "rag",
+        "analytics",
+        "etl",
+        "csv"
+      ]
+    },
+    {
+      "id": "media",
+      "keywords": [
+        "video",
+        "videos",
+        "image",
+        "images",
+        "audio",
+        "presentation",
+        "presentations",
+        "slides",
+        "slide",
+        "deck",
+        "pptx",
+        "pdf",
+        "photo",
+        "podcast",
+        "animation",
+        "svg",
+        "png",
+        "ffmpeg",
+        "media",
+        "multimedia"
+      ]
+    },
+    {
+      "id": "agent-tools",
+      "keywords": [
+        "subagent",
+        "subagents",
+        "skills",
+        "mcp",
+        "orchestration",
+        "orchestrate",
+        "memory",
+        "browser",
+        "browsers",
+        "hook",
+        "hooks",
+        "registry",
+        "prompt",
+        "prompts",
+        "slash",
+        "frontmatter",
+        "harness"
+      ]
+    },
+    {
+      "id": "research",
+      "keywords": [
+        "research",
+        "literature",
+        "systematic",
+        "survey",
+        "sources",
+        "citation",
+        "citations",
+        "academic",
+        "synthesis",
+        "scholar",
+        "evidence",
+        "hypothesis",
+        "screening"
+      ]
+    }
+  ],
+  "technologies": [
+    {
+      "id": "bubbletea",
+      "keywords": [
+        "bubbletea",
+        "lipgloss"
+      ]
+    },
+    {
+      "id": "cobra",
+      "keywords": [
+        "cobra"
+      ]
+    },
+    {
+      "id": "css",
+      "keywords": [
+        "css",
+        "tailwind"
+      ]
+    },
+    {
+      "id": "docker",
+      "keywords": [
+        "docker",
+        "dockerfile"
+      ]
+    },
+    {
+      "id": "dotnet",
+      "keywords": [
+        "dotnet",
+        "csharp",
+        "msbuild",
+        "net",
+        "nuget",
+        "blazor",
+        "maui",
+        "aspnet",
+        "xaml"
+      ]
+    },
+    {
+      "id": "git",
+      "keywords": [
+        "git"
+      ]
+    },
+    {
+      "id": "github",
+      "keywords": [
+        "github",
+        "gh"
+      ]
+    },
+    {
+      "id": "go",
+      "keywords": [
+        "go",
+        "golang",
+        "gofmt",
+        "goroutine",
+        "goroutines"
+      ]
+    },
+    {
+      "id": "html",
+      "keywords": [
+        "html",
+        "htmx"
+      ]
+    },
+    {
+      "id": "javascript",
+      "keywords": [
+        "javascript",
+        "js",
+        "node",
+        "nodejs",
+        "npm"
+      ]
+    },
+    {
+      "id": "kubernetes",
+      "keywords": [
+        "kubernetes",
+        "k8s",
+        "helm"
+      ]
+    },
+    {
+      "id": "mcp",
+      "keywords": [
+        "mcp"
+      ]
+    },
+    {
+      "id": "python",
+      "keywords": [
+        "python",
+        "django",
+        "flask"
+      ]
+    },
+    {
+      "id": "react",
+      "keywords": [
+        "react",
+        "jsx"
+      ]
+    },
+    {
+      "id": "rust",
+      "keywords": [
+        "rust",
+        "cargo"
+      ]
+    },
+    {
+      "id": "sql",
+      "keywords": [
+        "sql",
+        "postgres",
+        "postgresql",
+        "sqlite",
+        "mysql"
+      ]
+    },
+    {
+      "id": "typescript",
+      "keywords": [
+        "typescript",
+        "ts",
+        "tsx"
+      ]
+    }
+  ]
+}

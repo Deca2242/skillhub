@@ -1,0 +1,10 @@
+skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h history • c settings
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Disable archify?
+│ It will no longer be available in Claude Code, Codex, Cursor, Droid, Gemini CLI, GitHub Copilot,
+│ Kilo Code, OpenCode and Pi.
+│ Nothing is deleted: you can enable it again with [a].
+│ Afterwards, reload the skills in those agents.
+│                                                                [y] Yes  [n] No  [v] Show details
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+esc no • ↑/↓ scroll the detail

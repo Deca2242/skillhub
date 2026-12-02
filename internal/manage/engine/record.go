@@ -80,7 +80,7 @@ func (e *Engine) PendingRecord() (Record, bool, error) {
 	if err != nil {
 		return Record{}, false, fmt.Errorf("operation record %s: %w", e.recordPath(), err)
 	}
-	if rec.Plan.HasProjectScope() && e.d.ProjectFS == nil {
+	if (rec.Plan.HasProjectScope() || rec.Plan.HasProjectBatch()) && e.d.ProjectFS == nil {
 		return Record{}, false, fmt.Errorf("operation record %s: %w: %w", e.recordPath(), ErrUnsupportedRecord, ErrProjectScopeUnsupported)
 	}
 	return rec, true, nil

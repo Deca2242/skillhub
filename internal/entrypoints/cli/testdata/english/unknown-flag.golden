@@ -1,0 +1,4 @@
+$ skillhub scan --nope
+--- stderr ---
+skillhub: unknown flag: --nope; use “skillhub scan --help”
+--- exit 2 ---

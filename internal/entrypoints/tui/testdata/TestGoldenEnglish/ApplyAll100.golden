@@ -1,0 +1,10 @@
+skillhub   1 Skills (3)  2 Updates (2)  3 Install  4 Health   h history • c settings
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Apply all updates?                                                                               │
+│ They are applied one at a time: alpha.                                                           │
+│ Left out: myclone (blocked: the clone has modified or untracked files) and gamma (it has changes │
+│ of yours: apply it alone).                                                                       │
+│ Before each one the current version is saved; undo each one from History (h).                    │
+│                                                                [y] Yes  [n] No  [v] Show details │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+esc no                                                                                              

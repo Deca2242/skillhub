@@ -9,7 +9,7 @@ import (
 )
 
 // Activity block headings in the Skills panel and full skill detail view.
-const (
+var (
 	TUIActivityHeader = "Actividad en skillhub:"
 	TUIActivityNone   = "Actividad en skillhub: sin actividad registrada"
 )
@@ -30,6 +30,7 @@ var v2ActivityDid = map[string]string{
 	string(app.ActionRemove):    "Eliminada",
 	string(app.ActionInstall):   "Instalada",
 	string(app.ActionReinstall): "Reinstalada",
+	string(app.ActionCopy):      "Copiada a un proyecto",
 	string(app.ActionAdoptOff):  "Desactivada desde OFF/",
 	"adopt_off":                 "Desactivada desde OFF/",
 }
@@ -49,25 +50,25 @@ func activityWhat(e app.ActivityEntry) string {
 	switch e.Action {
 	case domain.ActionFailed:
 		if label := activityActionLabel(e.Operation.Action); label != "" {
-			return fmt.Sprintf("Falló «%s»", label)
+			return fmt.Sprintf(tr("Falló «%s»", "Failed «%s»"), label)
 		}
-		return "Falló la operación"
+		return tr("Falló la operación", "Operation failed")
 	case domain.ActionRecovered:
-		return "Operación recuperada"
+		return tr("Operación recuperada", "Operation recovered")
 	}
 	if e.Operation.Undo {
 		if label := activityActionLabel(e.Operation.Action); label != "" {
-			return fmt.Sprintf("Deshiciste «%s»", label)
+			return fmt.Sprintf(tr("Deshiciste «%s»", "You undid «%s»"), label)
 		}
-		return "Operación deshecha"
+		return tr("Operación deshecha", "Operation undone")
 	}
 	if s, ok := v2ActivityDid[e.Operation.Action]; ok {
 		return s
 	}
 	if r, ok := plainRepairs[e.Operation.Action]; ok {
-		return "Reparada: " + lowerFirst(r)
+		return tr("Reparada: ", "Repaired: ") + lowerFirst(r)
 	}
-	return "Operación aplicada"
+	return tr("Operación aplicada", "Operation applied")
 }
 
 func activityActionLabel(action string) string {

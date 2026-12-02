@@ -2,29 +2,29 @@ skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)   h historial �
 17 skills · 13 activas · 4 desactivadas · 0 con actualización · 11 con problemas
 Visibles: 15 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 Búsqueda: git-guardrails-claude-code
-╭──────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│ Skills (1)                           ││ git-guardrails-claude-code
-│ ── Globales (1) ──                   ││ La desactivaste a mano moviéndola a OFF/, pero Codex,
-│ ⚠ git-guardrails-claude… enlace roto ││ OpenCode y Pi la siguen viendo porque buscan en
-│                                      ││ subcarpetas.
-│                                      ││ Recomendado: [o] Desactivarla de verdad
-│                                      ││
-│                                      ││ git-guardrails-claude-code
-│                                      ││
-│                                      ││ En skillhub: desactivada (a mano en OFF/)
-│                                      ││ Disponible en: Codex, OpenCode y Pi
-│                                      ││   Codex, OpenCode y Pi: directamente, sin enlace
-│                                      ││ Origen: owner/git-guardrails-claude-code
-│                                      ││ Tiene un enlace que no lleva a ninguna parte.
-│                                      ││ Desactivarla de verdad la guarda aparte, donde ningún
-│                                      ││ agente la ve, junto con las otras 3 skills de OFF/
-│                                      ││ (accessibility, domain-driven-design y web-quality-
-│                                      ││ audit).
-│                                      ││ También borra sus 3 enlaces rotos.
-│                                      ││ Actividad en skillhub: sin actividad registrada
-│                                      ││
-│                                      ││ [e] Eliminar   [x] Ignorar
-│                                      ││ [enter] Ver todo
-╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
+│ Skills (1)                                ││ git-guardrails-claude-code
+│ ▾ Git y flujo de trabajo (1)              ││ Para qué sirve: git-guardrails-claude-code
+│   ⚠ git-guardrails-claude-c…  git-guardr… ││ Tema: Git y flujo de trabajo · Tecnologías: git
+│                                           ││
+│                                           ││ La desactivaste a mano moviéndola a OFF/, pero
+│                                           ││ Codex, OpenCode y Pi la siguen viendo porque buscan
+│                                           ││ en subcarpetas.
+│                                           ││ Recomendado: [o] Desactivarla de verdad
+│                                           ││
+│                                           ││ En skillhub: desactivada (a mano en OFF/)
+│                                           ││ Disponible en: Codex, OpenCode y Pi
+│                                           ││   Codex, OpenCode y Pi: directamente, sin enlace
+│                                           ││ Origen: owner/git-guardrails-claude-code
+│                                           ││ Tiene un enlace que no lleva a ninguna parte.
+│                                           ││ Desactivarla de verdad la guarda aparte, donde
+│                                           ││ ningún agente la ve, junto con las otras 3 skills
+│                                           ││ de OFF/ (accessibility, domain-driven-design y web-
+│                                           ││ quality-audit).
+│                                           ││ También borra sus 3 enlaces rotos.
+│                                           ││ Actividad en skillhub: sin actividad registrada
+│                                           ││
+│                                           ││ [e] Eliminar   [x] Ignorar
+╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
 o desactivarla de verdad • e eliminar • enter ver todo • v ver SKILL.md • x ignorar • / buscar • f
-filtrar • g ver por agente • ? ayuda • q salir
+filtrar • g ver por agente • w ver como lista • ? ayuda • q salir

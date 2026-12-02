@@ -1,0 +1,19 @@
+$ skillhub updates --help
+List, show, apply or skip updates
+
+Usage:
+  skillhub updates
+  skillhub updates <command>
+
+Commands:
+  apply       Apply updates after your confirmation
+  list        List the pending and blocked updates
+  show        Show an update: its labels, its files and its diff
+  skip        Skip the pending version until the author publishes another
+
+Global flags:
+  -h, --help   show this help
+
+Use “skillhub updates <command> --help” for help on a command.
+--- stderr ---
+--- exit 0 ---

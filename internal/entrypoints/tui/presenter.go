@@ -44,6 +44,10 @@ type SkillRow struct {
 	// Project is set for a direct skill entry under .agents/skills or
 	// .claude/skills of the current startup project.
 	Project *app.ProjectSkillView
+	// Missing is set, with Project, for a skill the lock of the project
+	// records and the project lacks (docs/design-v3.md 6.4): the row shows
+	// «Falta en el proyecto» under its theme.
+	Missing *app.MissingSkill
 	// Kind picks the row's icon and Short is its short state, as the
 	// Skills list shows them (S13).
 	Kind  RowKind
@@ -110,7 +114,7 @@ func PresentParked(parked []app.ParkedSkill, query string) []SkillRow {
 	q := strings.ToLower(strings.TrimSpace(query))
 	out := make([]SkillRow, 0, len(parked))
 	for _, p := range parked {
-		issues := msgEmpty
+		issues := text.TUIMsgEmpty
 		if p.LockEntry {
 			issues = text.TUIParkedEntry
 		}
@@ -142,28 +146,28 @@ func PresentProjectSkills(ps []app.ProjectSkillView, query string) []SkillRow {
 	for _, p := range ps {
 		cp := p
 		kind := RowOK
-		short := "proyecto · " + text.SafeLine(p.Root)
+		short := text.TUIProjectOrigin + text.SafeLine(p.Root)
 		if p.Root == "" {
 			short = "proyecto"
 		}
 		switch {
 		case p.Linked:
 			kind = RowWarn
-			short = "proyecto · enlace"
+			short = text.TUIProjectOriginLink
 		case p.HasGit:
 			kind = RowWarn
-			short = "proyecto · git"
+			short = text.TUIProjectOriginGit
 		case !p.Removable:
 			kind = RowWarn
-			short = "proyecto · no elegible"
+			short = text.TUIProjectNotEligible
 		case len(p.Links) == 1:
-			short = "proyecto · 1 enlace"
+			short = text.TUIProjectOneLink
 		case len(p.Links) > 1:
-			short = fmt.Sprintf("proyecto · %d enlaces", len(p.Links))
+			short = fmt.Sprintf(text.TUIProjectLinks, len(p.Links))
 		}
 		harns := text.SafeLine(p.Root)
 		if harns == "" {
-			harns = msgEmpty
+			harns = text.TUIMsgEmpty
 		}
 		row := SkillRow{
 			ID:        p.ID,
@@ -172,7 +176,7 @@ func PresentProjectSkills(ps []app.ProjectSkillView, query string) []SkillRow {
 			Origin:    "proyecto",
 			Harnesses: harns,
 			State:     short,
-			Issues:    msgEmpty,
+			Issues:    text.TUIMsgEmpty,
 			Project:   &cp,
 			Kind:      kind,
 			Short:     short,
@@ -185,14 +189,44 @@ func PresentProjectSkills(ps []app.ProjectSkillView, query string) []SkillRow {
 	return out
 }
 
+// PresentMissing formats the skills the project lock records and the project
+// lacks as rows of the list, filtered by query. A row is a project row that
+// offers no removal: its folder is not there.
+func PresentMissing(ms []app.MissingSkill, projectDir, query string) []SkillRow {
+	q := strings.ToLower(strings.TrimSpace(query))
+	out := make([]SkillRow, 0, len(ms))
+	for _, ms := range ms {
+		cp := ms
+		view := app.ProjectSkillView{ID: "missing:" + ms.Name, Name: ms.Name, ProjectDir: projectDir, Reason: "missing"}
+		row := SkillRow{
+			ID:        view.ID,
+			RawName:   ms.Name,
+			Name:      text.SafeLine(ms.Name),
+			Origin:    "proyecto",
+			Harnesses: text.TUIMsgEmpty,
+			State:     text.TUIMissingShort,
+			Issues:    text.TUIMsgEmpty,
+			Project:   &view,
+			Missing:   &cp,
+			Kind:      RowWarn,
+			Short:     text.TUIMissingShort,
+		}
+		if q != "" && !matchesSkillQuery(row, q) {
+			continue
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
 func projectNonRemovableReason(p app.ProjectSkillView) string {
 	switch {
 	case p.Linked:
-		return "Es un enlace simbólico o está bajo una raíz enlazada: skillhub solo elimina carpetas reales del proyecto actual y conserva su destino intacto."
+		return text.TUIProjectWhySymlink
 	case p.HasGit:
-		return "Contiene metadatos .git: skillhub no elimina repositorios ni clones desde el proyecto."
+		return text.TUIProjectWhyGit
 	default:
-		return "No es una carpeta real independiente con SKILL.md en .agents/skills o .claude/skills de este proyecto."
+		return text.TUIProjectWhyNotFolder
 	}
 }
 
@@ -200,28 +234,28 @@ func projectNonRemovableReason(p app.ProjectSkillView) string {
 // current-project skill entry.
 func PresentProjectSkillDetail(p app.ProjectSkillView) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Skill: %s\n", text.SafeLine(p.Name))
+	fmt.Fprintf(&b, text.TUILineSkill, text.SafeLine(p.Name))
 	fmt.Fprintf(&b, "ID: %s\n", text.SafeLine(p.ID))
-	fmt.Fprintf(&b, "Ámbito: proyecto actual\n")
-	fmt.Fprintf(&b, "Proyecto: %s\n", text.SafeLine(p.ProjectDir))
+	b.WriteString(text.TUIProjectLineScope)
+	fmt.Fprintf(&b, text.TUIProjectLineProject, text.SafeLine(p.ProjectDir))
 	if p.Root != "" {
-		fmt.Fprintf(&b, "Raíz: %s\n", text.SafeLine(p.Root))
+		fmt.Fprintf(&b, text.TUIProjectLineRoot, text.SafeLine(p.Root))
 	}
-	fmt.Fprintf(&b, "Carpeta: %s\n", text.SafeLine(p.Path))
+	fmt.Fprintf(&b, text.TUIProjectLineFolder, text.SafeLine(p.Path))
 	if p.TreeSHA != "" {
-		fmt.Fprintf(&b, "Árbol: %s\n", ShortSHA(p.TreeSHA))
+		fmt.Fprintf(&b, text.TUIProjectLineTree, ShortSHA(p.TreeSHA))
 	}
 	if len(p.Links) > 0 {
 		safeLinks := make([]string, len(p.Links))
 		for i, l := range p.Links {
 			safeLinks[i] = text.SafeLine(l)
 		}
-		fmt.Fprintf(&b, "Enlaces en este proyecto: %s\n", strings.Join(safeLinks, ", "))
+		fmt.Fprintf(&b, text.TUIProjectLineLinks, strings.Join(safeLinks, ", "))
 	}
 	if p.Removable {
-		b.WriteString("Estado: carpeta real elegible para eliminar ([e] Eliminar)\n")
+		b.WriteString(text.TUIProjectLineEligible)
 	} else {
-		fmt.Fprintf(&b, "Motivo: %s\n", projectNonRemovableReason(p))
+		fmt.Fprintf(&b, text.TUILineReason, projectNonRemovableReason(p))
 	}
 	return b.String()
 }
@@ -291,13 +325,13 @@ func PresentSkillDetailWithActivity(
 	now time.Time,
 ) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Skill: %s\n", text.SafeLine(s.Name))
+	fmt.Fprintf(&b, text.TUILineSkill, text.SafeLine(s.Name))
 	fmt.Fprintf(&b, "ID: %s\n", text.SafeLine(s.ID))
 	if len(s.Aliases) > 0 {
-		fmt.Fprintf(&b, "Alias: %s\n", joinSafeComma(s.Aliases))
+		fmt.Fprintf(&b, text.TUILineAlias, joinSafeComma(s.Aliases))
 	}
 	if s.Description != "" {
-		fmt.Fprintf(&b, "Descripción: %s\n", text.SafeLine(s.Description))
+		fmt.Fprintf(&b, text.TUIDetailDescriptionFormat, text.SafeLine(s.Description))
 	}
 	fmt.Fprintf(&b, "%s\n", text.TUIPanelSkillhubState(skillhubState(s)))
 	fmt.Fprintf(&b, "%s\n", text.TUIPanelAvailable(detailAvailableIn(s)))
@@ -319,26 +353,26 @@ func PresentSkillDetailWithActivity(
 			fmt.Fprintf(&b, "  - %s: %s (%s)\n", text.SafeLine(name), text.SafeLine(text.TUISightingReason(string(sg.Kind))), text.SafeLine(sg.Entry))
 		}
 	}
-	fmt.Fprintf(&b, "Origen: %s\n", text.OriginKind(s.Origin.Kind))
+	fmt.Fprintf(&b, text.TUILineOrigin, text.OriginKind(s.Origin.Kind))
 	if s.Origin.Lock != nil {
-		fmt.Fprintf(&b, "  Repositorio: %s\n", text.SafeLine(s.Origin.Lock.Source))
-		fmt.Fprintf(&b, "  Ruta en repo: %s\n", text.SafeLine(s.Origin.Lock.SkillPath))
-		fmt.Fprintf(&b, "  Hash del lock: %s\n", ShortSHA(s.Origin.Lock.FolderHash))
+		fmt.Fprintf(&b, text.TUILineRepository, text.SafeLine(s.Origin.Lock.Source))
+		fmt.Fprintf(&b, text.TUILineRepoPath, text.SafeLine(s.Origin.Lock.SkillPath))
+		fmt.Fprintf(&b, text.TUILineLockHash, ShortSHA(s.Origin.Lock.FolderHash))
 		if s.Origin.Lock.Ref != "" {
-			fmt.Fprintf(&b, "  Ref: %s\n", text.SafeLine(s.Origin.Lock.Ref))
+			fmt.Fprintf(&b, text.TUILineRef, text.SafeLine(s.Origin.Lock.Ref))
 		}
 	}
 	if s.Origin.GitClone != nil {
-		fmt.Fprintf(&b, "  Remoto: %s\n", text.SafeLine(s.Origin.GitClone.Remote))
-		fmt.Fprintf(&b, "  Rama: %s\n", orEmpty(text.SafeLine(s.Origin.GitClone.Branch)))
-		fmt.Fprintf(&b, "  Seguimiento: %s\n", orEmpty(text.SafeLine(s.Origin.GitClone.Upstream)))
-		fmt.Fprintf(&b, "  HEAD: %s\n", ShortSHA(s.Origin.GitClone.Head))
+		fmt.Fprintf(&b, text.TUILineRemote, text.SafeLine(s.Origin.GitClone.Remote))
+		fmt.Fprintf(&b, text.TUILineBranch, orEmpty(text.SafeLine(s.Origin.GitClone.Branch)))
+		fmt.Fprintf(&b, text.TUILineTracking, orEmpty(text.SafeLine(s.Origin.GitClone.Upstream)))
+		fmt.Fprintf(&b, text.TUILineHead, ShortSHA(s.Origin.GitClone.Head))
 	}
-	fmt.Fprintf(&b, "Estado: %s\n", text.State(s.State))
-	fmt.Fprintf(&b, "Problemas: %s\n", formatIssues(s.Issues))
-	fmt.Fprintf(&b, "Ubicaciones (%d):\n", len(s.Locations))
+	fmt.Fprintf(&b, text.TUILineState, text.State(s.State))
+	fmt.Fprintf(&b, text.TUILineIssues, formatIssues(s.Issues))
+	fmt.Fprintf(&b, text.TUILineLocations, len(s.Locations))
 	for _, loc := range s.Locations {
-		fmt.Fprintf(&b, "  - [%s] %s (%s, sha %s)\n",
+		fmt.Fprintf(&b, text.TUILineLocationRow,
 			text.SafeLine(loc.AgentID), text.LocationKind(loc.Kind), text.SafeLine(loc.Path), ShortSHA(loc.ContentTreeSHA))
 	}
 	return b.String()
@@ -442,7 +476,7 @@ func BuildApplyAllPlan(cands []domain.UpdateCandidate) ApplyAllPlan {
 		case row.LocallyModified:
 			plan.Excluded = append(plan.Excluded, ExcludedCandidate{
 				Target: row.Target,
-				Reason: msgExcludedLocal,
+				Reason: text.TUIMsgExcludedLocal,
 			})
 		default:
 			plan.Included = append(plan.Included, row)
@@ -454,11 +488,11 @@ func BuildApplyAllPlan(cands []domain.UpdateCandidate) ApplyAllPlan {
 // PresentApplyAllPlan formats the confirmation modal content for ApplyAll.
 func PresentApplyAllPlan(plan ApplyAllPlan) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Actualizar todas (%d incluidas, %d excluidas):\n\n", len(plan.Included), len(plan.Excluded))
+	fmt.Fprintf(&b, text.TUIApplyAllHeader, len(plan.Included), len(plan.Excluded))
 	if len(plan.Included) > 0 {
-		b.WriteString("Se aplicarán:\n")
+		b.WriteString(text.TUIApplyAllIncluded)
 		for _, r := range plan.Included {
-			fmt.Fprintf(&b, "  - %s (%s) — %d archivo(s) — etiquetas: %s\n",
+			fmt.Fprintf(&b, text.TUIApplyAllRow,
 				text.SafeLine(r.Target), text.SafeLine(r.CandidateID), r.FileCount, text.SafeLine(r.Labels))
 		}
 	}
@@ -466,12 +500,12 @@ func PresentApplyAllPlan(plan ApplyAllPlan) string {
 		if len(plan.Included) > 0 {
 			b.WriteString("\n")
 		}
-		b.WriteString("Quedan fuera:\n")
+		b.WriteString(text.TUIApplyAllExcluded)
 		for _, ex := range plan.Excluded {
 			fmt.Fprintf(&b, "  - %s: %s\n", text.SafeLine(ex.Target), text.SafeLine(ex.Reason))
 		}
 	}
-	b.WriteString("\n" + msgConfirmApplyAllPrompt)
+	b.WriteString("\n" + text.TUIMsgConfirmApplyAllPrompt)
 	return b.String()
 }
 
@@ -487,13 +521,13 @@ func PresentApplyAllResults(results []updates.ApplyResult) string {
 func outcomeName(o updates.Outcome) string {
 	switch o {
 	case updates.OutcomeApplied:
-		return msgOutcomeApplied
+		return text.TUIMsgOutcomeApplied
 	case updates.OutcomeRejected:
-		return msgOutcomeRejected
+		return text.TUIMsgOutcomeRejected
 	case updates.OutcomeFailed:
-		return msgOutcomeFailed
+		return text.TUIMsgOutcomeFailed
 	case updates.OutcomeExcluded:
-		return msgOutcomeExcluded
+		return text.TUIMsgOutcomeExcluded
 	default:
 		return string(o)
 	}
@@ -522,28 +556,28 @@ func (v DiffView) Toggle() DiffView {
 // its single installed → upstream diff.
 func PresentDiff(c domain.UpdateCandidate, r app.ReviewDiff, view DiffView) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Destino: %s\n", text.SafeLine(c.Target))
-	fmt.Fprintf(&b, "Candidato: %s\n", text.SafeLine(c.ID))
-	fmt.Fprintf(&b, "De %s a commit %s (árbol %s)\n", ShortSHA(c.FromSHA), ShortSHA(c.ToCommit), ShortSHA(c.ToSHA))
-	fmt.Fprintf(&b, "Etiquetas: %s\n", formatLabels(c.Labels))
+	fmt.Fprintf(&b, text.TUICandLineTarget, text.SafeLine(c.Target))
+	fmt.Fprintf(&b, text.TUICandDetailID, text.SafeLine(c.ID))
+	fmt.Fprintf(&b, text.TUICandLineFromTo, ShortSHA(c.FromSHA), ShortSHA(c.ToCommit), ShortSHA(c.ToSHA))
+	fmt.Fprintf(&b, text.TUICandDetailLabels, formatLabels(c.Labels))
 
 	diffs := r.Installed
 	switch {
 	case r.Split() && view == DiffViewAuthor:
 		diffs = r.Author
-		fmt.Fprintf(&b, "Vista: %s\nv: %s\n", msgDiffAuthorLabel, msgDiffUserLabel)
+		fmt.Fprintf(&b, text.TUICandLineView, text.TUIMsgDiffAuthorLabel, text.TUIMsgDiffUserLabel)
 	case r.Split():
 		diffs = r.User
-		fmt.Fprintf(&b, "Vista: %s\nv: %s\n", msgDiffUserLabel, msgDiffAuthorLabel)
+		fmt.Fprintf(&b, text.TUICandLineView, text.TUIMsgDiffUserLabel, text.TUIMsgDiffAuthorLabel)
 	default:
-		fmt.Fprintf(&b, "%s\n", msgDiffLabel)
+		fmt.Fprintf(&b, "%s\n", text.TUIMsgDiffLabel)
 	}
 
 	if r.LocallyModified && !r.RegisteredAvailable {
-		b.WriteString("\n" + msgDiffRegisteredGone + "\n")
+		b.WriteString("\n" + text.TUIMsgDiffRegisteredGone + "\n")
 	}
 	if r.LocallyModified || isLocallyModified(c) {
-		b.WriteString("\n" + msgDiffLocalNotice + "\n")
+		b.WriteString("\n" + text.TUIMsgDiffLocalNotice + "\n")
 	}
 	writeFileDiffs(&b, diffs)
 	return b.String()
@@ -553,21 +587,21 @@ func PresentDiff(c domain.UpdateCandidate, r app.ReviewDiff, view DiffView) stri
 // names and diff lines come from upstream or from the installed folder:
 // they print escaped (A28).
 func writeFileDiffs(b *strings.Builder, diffs []app.FileDiff) {
-	b.WriteString("\nArchivos:\n")
+	b.WriteString(text.TUICandFilesHeader)
 	for _, d := range diffs {
 		fmt.Fprintf(b, "  %s  %s\n", text.FileChangeKind(d.Change), text.SafeLine(d.Path))
 	}
 	if len(diffs) == 0 {
-		b.WriteString("  " + msgDiffEmpty + "\n")
+		b.WriteString("  " + text.TUIMsgDiffEmpty + "\n")
 	}
 	for _, d := range diffs {
 		b.WriteString("\n")
 		if d.Binary {
-			fmt.Fprintf(b, "%s: %s\n", text.SafeLine(d.Path), msgDiffBinary)
+			fmt.Fprintf(b, "%s: %s\n", text.SafeLine(d.Path), text.TUIMsgDiffBinary)
 			continue
 		}
 		if d.Unified == "" {
-			fmt.Fprintf(b, "%s: %s\n", text.SafeLine(d.Path), msgDiffEmpty)
+			fmt.Fprintf(b, "%s: %s\n", text.SafeLine(d.Path), text.TUIMsgDiffEmpty)
 			continue
 		}
 		unified := text.SafeDiff(d.Path, d.Unified)
@@ -656,11 +690,11 @@ type SettingsView struct {
 
 // PresentSettings formats settings and background status for the Ajustes screen.
 func PresentSettings(s domain.Settings, bg ports.BackgroundStatus) SettingsView {
-	bgState := msgBgOff
-	bgCmd := msgCmdEnable
+	bgState := text.TUIMsgBgOff
+	bgCmd := text.TUIMsgCmdEnable
 	if bg.Enabled {
-		bgState = msgBgOn
-		bgCmd = msgCmdDisable
+		bgState = text.TUIMsgBgOn
+		bgCmd = text.TUIMsgCmdDisable
 	}
 	ignore := text.TUIIgnoredNone
 	if len(s.Ignore) > 0 {
@@ -680,26 +714,26 @@ func PresentSettings(s domain.Settings, bg ports.BackgroundStatus) SettingsView 
 // PresentInterrupted formats the interrupted operation screen content.
 func PresentInterrupted(op domain.Operation) string {
 	var b strings.Builder
-	b.WriteString(msgInterruptedTitle + "\n\n")
-	fmt.Fprintf(&b, "Operación: %s\n", text.OperationKind(op.Kind))
-	fmt.Fprintf(&b, "Destino:   %s\n", text.SafeLine(op.Target))
-	fmt.Fprintf(&b, "Snapshot:  %s\n", orEmpty(text.SafeLine(op.RestoreSnapshotID)))
-	fmt.Fprintf(&b, "Iniciada:  %s\n\n", FormatTime(op.StartedAt))
-	b.WriteString(msgInterruptedNote + "\n\n")
-	b.WriteString(msgRecoverPrompt)
+	b.WriteString(text.TUIMsgInterruptedTitle + "\n\n")
+	fmt.Fprintf(&b, text.TUIOpLineOperation, text.OperationKind(op.Kind))
+	fmt.Fprintf(&b, text.TUICandDetailTarget, text.SafeLine(op.Target))
+	fmt.Fprintf(&b, text.TUIOpLineSnapshot, orEmpty(text.SafeLine(op.RestoreSnapshotID)))
+	fmt.Fprintf(&b, text.TUIOpLineStarted, FormatTime(op.StartedAt))
+	b.WriteString(text.TUIMsgInterruptedNote + "\n\n")
+	b.WriteString(text.TUIMsgRecoverPrompt)
 	return b.String()
 }
 
 // PresentManagedPending formats the recover screen of a pending version 2
 // operation.
 func PresentManagedPending() string {
-	return msgInterruptedTitle + "\n\n" + text.TUIManagedPending + "\n\n" + text.TUIManagedRecoverPrompt
+	return text.TUIMsgInterruptedTitle + "\n\n" + text.TUIManagedPending + "\n\n" + text.TUIManagedRecoverPrompt
 }
 
 // ShortSHA returns up to the first 10 characters of a SHA, escaped with SafeLine, or msgEmpty.
 func ShortSHA(sha string) string {
 	if sha == "" {
-		return msgEmpty
+		return text.TUIMsgEmpty
 	}
 	if len(sha) > 10 {
 		sha = sha[:10]
@@ -710,7 +744,7 @@ func ShortSHA(sha string) string {
 // FormatTime formats a timestamp deterministically in UTC.
 func FormatTime(t time.Time) string {
 	if t.IsZero() {
-		return msgEmpty
+		return text.TUIMsgEmpty
 	}
 	return t.UTC().Format("2006-01-02 15:04")
 }
@@ -718,7 +752,7 @@ func FormatTime(t time.Time) string {
 // FormatDuration formats a duration cleanly.
 func FormatDuration(d time.Duration) string {
 	if d <= 0 {
-		return msgEmpty
+		return text.TUIMsgEmpty
 	}
 	return d.String()
 }
@@ -731,7 +765,7 @@ func formatHarnesses(locs []domain.Location) string {
 		}
 	}
 	if len(out) == 0 {
-		return msgEmpty
+		return text.TUIMsgEmpty
 	}
 	return joinSafeComma(out)
 }
@@ -746,7 +780,7 @@ func joinSafeComma(items []string) string {
 
 func formatIssues(issues []domain.Issue) string {
 	if len(issues) == 0 {
-		return msgEmpty
+		return text.TUIMsgEmpty
 	}
 	out := make([]string, 0, len(issues))
 	for _, is := range issues {
@@ -757,7 +791,7 @@ func formatIssues(issues []domain.Issue) string {
 
 func formatLabels(labels []domain.Label) string {
 	if len(labels) == 0 {
-		return msgEmpty
+		return text.TUIMsgEmpty
 	}
 	out := make([]string, 0, len(labels))
 	for _, l := range labels {
@@ -772,14 +806,14 @@ func isLocallyModified(c domain.UpdateCandidate) bool {
 
 func yesNo(v bool) string {
 	if v {
-		return msgYes
+		return text.TUIMsgYes
 	}
-	return msgNo
+	return text.TUIMsgNo
 }
 
 func orEmpty(s string) string {
 	if s == "" {
-		return msgEmpty
+		return text.TUIMsgEmpty
 	}
 	return s
 }
@@ -800,34 +834,34 @@ func ExplainError(err error) string {
 	var amb *app.AmbiguousError
 	switch {
 	case errors.As(err, &amb):
-		return fmt.Sprintf(msgErrAmbiguous, text.SafeLine(amb.Ref), joinSafeComma(amb.IDs))
+		return fmt.Sprintf(text.TUIMsgErrAmbiguous, text.SafeLine(amb.Ref), joinSafeComma(amb.IDs))
 	case errors.Is(err, ports.ErrStateLocked):
-		return msgErrStateLocked
+		return text.TUIMsgErrStateLocked
 	case errors.Is(err, updates.ErrInterrupted):
-		return msgErrInterrupted
+		return text.TUIMsgErrInterrupted
 	case errors.Is(err, updates.ErrV2OperationPending):
 		return sentence(text.V2OperationPending)
 	case errors.Is(err, updates.ErrInstalledChanged):
-		return msgErrInstalledChanged
+		return text.TUIMsgErrInstalledChanged
 	case errors.Is(err, updates.ErrStagedChanged):
-		return msgErrStagedChanged
+		return text.TUIMsgErrStagedChanged
 	case errors.Is(err, updates.ErrCandidateNotFound),
 		errors.Is(err, updates.ErrNotPending),
 		errors.Is(err, updates.ErrApprovalMismatch):
-		return msgErrCandidateReplaced
+		return text.TUIMsgErrCandidateReplaced
 	case errors.Is(err, updates.ErrRejected):
-		return msgErrRejected
+		return text.TUIMsgErrRejected
 	case errors.Is(err, updates.ErrNothingToUndo):
-		return msgErrNothingToUndo
+		return text.TUIMsgErrNothingToUndo
 	case errors.Is(err, updates.ErrSnapshotNotFound):
-		return msgErrSnapshotNotFound
+		return text.TUIMsgErrSnapshotNotFound
 	case errors.Is(err, domain.ErrIntervalTooShort):
-		return msgIntervalTooShort
+		return text.TUIMsgIntervalTooShort
 	case errors.Is(err, app.ErrInvalidSettingValue):
-		return msgInvalidInterval
+		return text.TUIMsgInvalidInterval
 	case errors.Is(err, app.ErrUnknownSetting):
-		return msgErrUnknownSetting
+		return text.TUIMsgErrUnknownSetting
 	default:
-		return msgErrGeneric
+		return text.TUIMsgErrGeneric
 	}
 }

@@ -313,7 +313,7 @@ type LinkFix struct {
 // SkillActions returns, for each skill of the graph by its inventory ID,
 // what the app can plan for it now. It only reads.
 func (a *App) SkillActions(ctx context.Context) (map[string]SkillActions, error) {
-	m, err := a.v2(ctx)
+	m, err := a.v2Over(ctx, newScanMemo(a.d.Dirs), true)
 	if err != nil {
 		return nil, err
 	}
@@ -332,12 +332,16 @@ type Overview struct {
 	Findings []Finding
 	// Repairable holds, by finding ID, the findings with a repair offered.
 	Repairable map[string]bool
+	// Unread are the directories and entries that could not be read. While
+	// there are any, Actions offers nothing that changes something and
+	// Repairable is empty: nothing is decided on what was not seen.
+	Unread []ReadWarning `json:",omitempty"`
 }
 
 // Overview returns SkillActions, Doctor and the repairable findings on one
 // observation, so that a load observes the machine once. It only reads.
 func (a *App) Overview(ctx context.Context) (Overview, error) {
-	m, err := a.v2(ctx)
+	m, err := a.v2Over(ctx, newScanMemo(a.d.Dirs), true)
 	if err != nil {
 		return Overview{}, err
 	}
@@ -350,9 +354,12 @@ func (a *App) Overview(ctx context.Context) (Overview, error) {
 	if err != nil {
 		return Overview{}, err
 	}
-	ov := Overview{Actions: acts, Repairable: map[string]bool{}}
+	ov := Overview{Actions: acts, Repairable: map[string]bool{}, Unread: readWarnings(g.Unread)}
 	for _, f := range found {
 		ov.Findings = append(ov.Findings, findingView(f))
+		if g.Complete() != nil {
+			continue
+		}
 		o, err := m.repair.Repairs(g, f)
 		if err != nil {
 			return Overview{}, refusal(err)
@@ -361,13 +368,61 @@ func (a *App) Overview(ctx context.Context) (Overview, error) {
 			ov.Repairable[f.ID] = true
 		}
 	}
+	project, repairable, warned, err := a.projectFindings(ctx)
+	if err != nil {
+		return Overview{}, err
+	}
+	ov.Unread = append(ov.Unread, warned...)
+	for _, f := range project {
+		ov.Findings = append(ov.Findings, findingView(f))
+		if repairable[f.ID] {
+			ov.Repairable[f.ID] = true
+		}
+	}
 	return ov, nil
+}
+
+// scanMemo answers repeated listings of one directory from the first one. It
+// lives for a single read-only call: every planner of that call sees the
+// machine as that call observed it, and the next call lists it again. It is
+// not a cache of path resolution: only the first listing of each directory
+// goes through the scanner it wraps, and so through its Guard; the following
+// ones come from the memo.
+type scanMemo struct {
+	ports.SkillDirScanner
+	seen map[string]scanResult
+}
+
+type scanResult struct {
+	entries []ports.DirEntry
+	err     error
+}
+
+// newScanMemo wraps s; a missing scanner stays missing.
+func newScanMemo(s ports.SkillDirScanner) ports.SkillDirScanner {
+	if s == nil {
+		return nil
+	}
+	return &scanMemo{SkillDirScanner: s, seen: map[string]scanResult{}}
+}
+
+// Scan lists dir once per scanMemo; callers get their own copy of the list.
+func (m *scanMemo) Scan(dir string) ([]ports.DirEntry, error) {
+	r, ok := m.seen[dir]
+	if !ok {
+		r.entries, r.err = m.SkillDirScanner.Scan(dir)
+		m.seen[dir] = r
+	}
+	return slices.Clone(r.entries), r.err
 }
 
 // skillActions decides what each skill of g admits; found are Doctor's
 // findings on g.
 func (m *manager) skillActions(g graph.Graph, found []doctor.Finding) (map[string]SkillActions, error) {
 	a := m.a
+	if g.Complete() != nil {
+		return m.readOnlyActions(g), nil
+	}
 	// Every removal plan observes the same graph as the other planners.
 	removal := skillRemovalActions{
 		remover: m.newRemover(func() (graph.Graph, error) { return g, nil }),
@@ -410,6 +465,22 @@ func (m *manager) skillActions(g graph.Graph, found []doctor.Finding) (map[strin
 	}
 	a.addBoundaryActions(out, g.Boundary, removal)
 	return out, nil
+}
+
+// readOnlyActions is what skillActions answers when part of the machine could
+// not be read: every skill keeps its row and what is known about its owner, and
+// none offers an action, since every planner refuses an incomplete graph.
+func (m *manager) readOnlyActions(g graph.Graph) map[string]SkillActions {
+	folders := make(map[string]graph.Folder, len(g.Folders))
+	for _, f := range g.Folders {
+		folders[f.Path] = f
+	}
+	out := make(map[string]SkillActions, len(g.Skills))
+	for _, s := range g.Skills {
+		entry := folders[s.Canonical].Entry
+		out[s.ID] = SkillActions{Manual: isManualSkill(s, folders), Provider: m.a.providerOf(s, entry)}
+	}
+	return out
 }
 
 type skillRemovalActions struct {
@@ -896,7 +967,7 @@ func (a *App) Ignored(ctx context.Context) ([]IgnoredSkill, error) {
 	if len(settings.Ignore) == 0 {
 		return nil, nil
 	}
-	all, err := inventory.Scan(ctx, inventory.Deps{
+	res, err := inventory.ScanPartial(ctx, inventory.Deps{
 		Paths: a.d.Paths, Agents: a.d.Agents, Dirs: a.d.Dirs, Files: a.d.Files,
 		Lock: a.d.Lock, Git: a.d.Git, HashDir: a.d.HashDir,
 	}, nil)
@@ -904,7 +975,7 @@ func (a *App) Ignored(ctx context.Context) ([]IgnoredSkill, error) {
 		return nil, fmt.Errorf("scan the skills: %w", err)
 	}
 	var out []IgnoredSkill
-	for _, s := range all {
+	for _, s := range res.Skills {
 		// The same names inventory.Scan matches: the id, the name or an alias.
 		var entries []string
 		for _, e := range settings.Ignore {
@@ -926,13 +997,16 @@ func (a *App) Ignored(ctx context.Context) ([]IgnoredSkill, error) {
 // must always perform a fresh observation and never authorize writes from a
 // cached snapshot.
 type DashboardSnapshot struct {
-	ManagedPending   bool
-	HasOp            bool
-	Op               domain.Operation
-	Skills           []domain.Skill
-	Ignored          []IgnoredSkill
-	Parked           []ParkedSkill
-	ProjectSkills    []ProjectSkillView
+	ManagedPending bool
+	HasOp          bool
+	Op             domain.Operation
+	Skills         []domain.Skill
+	Ignored        []IgnoredSkill
+	Parked         []ParkedSkill
+	ProjectSkills  []ProjectSkillView
+	// MissingSkills are the lock entries of the project whose skill is not
+	// there (missing.go); the themed list shows them under their theme.
+	MissingSkills    []MissingSkill
 	Visibility       map[string][]string
 	Sightings        map[string][]Sighting
 	DetectedAgents   AgentPresence
@@ -943,6 +1017,12 @@ type DashboardSnapshot struct {
 	Operations       map[string]OperationView
 	Settings         domain.Settings
 	BackgroundStatus ports.BackgroundStatus
+	// Unread are the directories and entries that could not be read; the
+	// skills above leave out what was under them.
+	Unread []ReadWarning
+	// Insights are the themes, technologies and purpose line of every skill
+	// above, the ignored ones included, by skill id.
+	Insights map[string]SkillInsight
 }
 
 // LoadDashboard gathers all read-only data for the TUI dashboard using at most
@@ -968,13 +1048,14 @@ func (a *App) LoadDashboard(ctx context.Context) (DashboardSnapshot, error) {
 	if err != nil {
 		return DashboardSnapshot{}, fmt.Errorf("load settings: %w", err)
 	}
-	allSkills, err := inventory.Scan(ctx, inventory.Deps{
+	scanned, err := inventory.ScanPartial(ctx, inventory.Deps{
 		Paths: a.d.Paths, Agents: a.d.Agents, Dirs: a.d.Dirs, Files: a.d.Files,
 		Lock: a.d.Lock, Git: a.d.Git, HashDir: a.d.HashDir,
 	}, nil)
 	if err != nil {
 		return DashboardSnapshot{}, fmt.Errorf("scan the skills: %w", err)
 	}
+	allSkills := scanned.Skills
 	st, err := a.d.State.Load()
 	if err != nil {
 		return DashboardSnapshot{}, fmt.Errorf("load state: %w", err)
@@ -992,6 +1073,10 @@ func (a *App) LoadDashboard(ctx context.Context) (DashboardSnapshot, error) {
 		return DashboardSnapshot{}, err
 	}
 	projSkills, err := a.ProjectSkills()
+	if err != nil {
+		return DashboardSnapshot{}, err
+	}
+	missing, err := a.MissingSkills(ctx)
 	if err != nil {
 		return DashboardSnapshot{}, err
 	}
@@ -1046,6 +1131,7 @@ func (a *App) LoadDashboard(ctx context.Context) (DashboardSnapshot, error) {
 		Skills:           skills,
 		Ignored:          ignored,
 		ProjectSkills:    projSkills,
+		MissingSkills:    missing.Skills,
 		Candidates:       cands,
 		LastCheck:        st.Checks.LastSuccess,
 		Unchecked:        a.uncheckedFrom(skills, lock, st),
@@ -1053,12 +1139,15 @@ func (a *App) LoadDashboard(ctx context.Context) (DashboardSnapshot, error) {
 		Settings:         settings,
 		BackgroundStatus: bg,
 		Operations:       map[string]OperationView{},
+		Unread:           readWarnings(scanned.Unread),
+		Insights:         a.insightsOf(skills, ignoredSkills(ignored)),
 	}
 
 	var harnesses []data.Harness
 	if m, v2Err := a.v2(ctx); v2Err == nil {
 		harnesses = m.harnesses
-		if g, err := m.observeInventory(allSkills); err == nil {
+		if g, err := m.observeInventory(allSkills, scanned.Unread); err == nil {
+			snap.Unread = readWarnings(g.Unread)
 			sightings := sightingsFromGraph(g)
 			snap.Sightings = sightings
 			snap.Visibility = visibilityFromSightings(sightings)
@@ -1066,6 +1155,8 @@ func (a *App) LoadDashboard(ctx context.Context) (DashboardSnapshot, error) {
 		}
 		snap.Operations = m.operations(hist)
 	}
+	// What the project could not read is said with what the global reading could not.
+	snap.Unread = append(snap.Unread, missing.Warnings...)
 
 	parked, err := a.parkedFromState(st, harnesses)
 	if err != nil {
@@ -1100,4 +1191,13 @@ func (a *App) parkedFromState(st domain.PersistedState, harnesses []data.Harness
 	}
 	slices.SortFunc(out, func(x, y ParkedSkill) int { return cmp.Compare(x.Key, y.Key) })
 	return out, nil
+}
+
+// ignoredSkills are the skills of the ignored entries.
+func ignoredSkills(ignored []IgnoredSkill) []domain.Skill {
+	out := make([]domain.Skill, len(ignored))
+	for i, ig := range ignored {
+		out[i] = ig.Skill
+	}
+	return out
 }

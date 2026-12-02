@@ -1,0 +1,21 @@
+skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h history • c settings
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Keyboard shortcuts
+│
+│ All screens: 1-4 tabs • tab next • shift+tab previous • h history • c settings • z undo last • r
+│ check now • ? help • q quit
+│ Lists: ↑/↓ move • PgUp/PgDn one page • home/end start and end
+│ 1 Skills: / search • f filter • g view by agent • w themes or list • v view SKILL.md • l choose
+│ agents • d disable • a enable • e remove
+│ 1 Skills: o disable for real (OFF/) • p fix the broken link • x ignore or stop ignoring (ignored
+│ filter) • t themes • enter see all
+│ Left out: provider skills, Claude Code plugins, gentle-ai and project skills.
+│ 2 Updates: enter see changes • a apply this one • o skip this version • t apply all
+│ Changes: ↑/↓ scroll • v switch view (if you modified it) • esc back
+│ 3 Install: enter start or continue • space mark an agent • esc cancel
+│ 4 Health: ↑/↓ choose • enter see how to repair it
+│ History (h): u undo the chosen operation • esc back
+│ Settings (c): ↑/↓ choose • enter change • esc back
+│ Confirmation: y yes • n no • v show or hide details • esc no
+│ Press ? or esc to close the help.
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

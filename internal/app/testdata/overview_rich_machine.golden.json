@@ -1,0 +1,1953 @@
+{
+  "Actions": {
+    "dir:.agents/skills/go-testing": {
+      "Key": "",
+      "RemoveKey": "dir:.agents/skills/go-testing",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.agents/skills/i-have-adhd": {
+      "Key": "i-have-adhd",
+      "RemoveKey": "i-have-adhd",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": true,
+      "Remove": true,
+      "Manual": true,
+      "Provider": "",
+      "Unlink": [
+        "claude-code"
+      ],
+      "LinkIn": "antigravity",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.agents/skills/work-unit-commits": {
+      "Key": "",
+      "RemoveKey": "dir:.agents/skills/work-unit-commits",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude-omni/skills/accessibility": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude-omni/skills/computer-use": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude-omni/skills/domain-driven-design": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude-omni/skills/find-skills": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude-omni/skills/git-guardrails-claude-code": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude-omni/skills/grill-with-docs": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude-omni/skills/orca-cli": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude-omni/skills/orchestration": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude-omni/skills/web-quality-audit": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude/skills/andrej-karpathy-skills": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "claude-plugin",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude/skills/go-testing": {
+      "Key": "",
+      "RemoveKey": "dir:.claude/skills/go-testing",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude/skills/humanizer": {
+      "Key": "",
+      "RemoveKey": "dir:.claude/skills/humanizer",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": true,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude/skills/synced": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "claude-synced",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.claude/skills/work-unit-commits": {
+      "Key": "",
+      "RemoveKey": "dir:.claude/skills/work-unit-commits",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.codex/skills/.system": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": false,
+      "Manual": false,
+      "Provider": "codex",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.codex/skills/brainstorming": {
+      "Key": "",
+      "RemoveKey": "dir:.codex/skills/brainstorming",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": true,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.codex/skills/go-testing": {
+      "Key": "",
+      "RemoveKey": "dir:.codex/skills/go-testing",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.codex/skills/work-unit-commits": {
+      "Key": "",
+      "RemoveKey": "dir:.codex/skills/work-unit-commits",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.config/opencode/skills/go-testing": {
+      "Key": "",
+      "RemoveKey": "dir:.config/opencode/skills/go-testing",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.config/opencode/skills/work-unit-commits": {
+      "Key": "",
+      "RemoveKey": "dir:.config/opencode/skills/work-unit-commits",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.copilot/skills/requirements-elicitation": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": true,
+      "RemoveGroupID": "dir:.copilot/skills/requirements-elicitation",
+      "Disable": false,
+      "Remove": false,
+      "Manual": true,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.cursor/skills/requirements-elicitation": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": true,
+      "RemoveGroupID": "dir:.copilot/skills/requirements-elicitation",
+      "Disable": false,
+      "Remove": false,
+      "Manual": true,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.gemini/config/skills/go-testing": {
+      "Key": "",
+      "RemoveKey": "dir:.gemini/config/skills/go-testing",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.gemini/config/skills/work-unit-commits": {
+      "Key": "",
+      "RemoveKey": "dir:.gemini/config/skills/work-unit-commits",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.gemini/skills/go-testing": {
+      "Key": "",
+      "RemoveKey": "dir:.gemini/skills/go-testing",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.gemini/skills/requirements-elicitation": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": true,
+      "RemoveGroupID": "dir:.copilot/skills/requirements-elicitation",
+      "Disable": false,
+      "Remove": false,
+      "Manual": true,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.gemini/skills/work-unit-commits": {
+      "Key": "",
+      "RemoveKey": "dir:.gemini/skills/work-unit-commits",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "gentle-ai",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.kilocode/skills/requirements-elicitation": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": true,
+      "RemoveGroupID": "dir:.copilot/skills/requirements-elicitation",
+      "Disable": false,
+      "Remove": false,
+      "Manual": true,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "dir:.kiro/skills/requirements-elicitation": {
+      "Key": "",
+      "RemoveKey": "",
+      "RemoveGroup": true,
+      "RemoveGroupID": "dir:.copilot/skills/requirements-elicitation",
+      "Disable": false,
+      "Remove": false,
+      "Manual": true,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "git:.claude/skills/andrej-karpathy-skills/skills/karpathy-guidelines": {
+      "Key": "",
+      "RemoveKey": "git:.claude/skills/andrej-karpathy-skills/skills/karpathy-guidelines",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "claude-plugin",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "lock:accessibility": {
+      "Key": "",
+      "RemoveKey": "dir:.agents/skills/OFF/accessibility",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": true,
+      "OffKey": "accessibility",
+      "OffKeys": [
+        "accessibility",
+        "domain-driven-design",
+        "git-guardrails-claude-code",
+        "web-quality-audit"
+      ],
+      "BrokenLinks": [
+        {
+          "Finding": {
+            "ID": "broken_link:.factory/skills/accessibility",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.factory/skills/accessibility"
+            ],
+            "Target": "<home>/.agents/skills/accessibility",
+            "Related": [
+              "<home>/.agents/skills/OFF/accessibility"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "droid"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.junie/skills/accessibility",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.junie/skills/accessibility"
+            ],
+            "Target": "<home>/.agents/skills/accessibility",
+            "Related": [
+              "<home>/.agents/skills/OFF/accessibility"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "junie"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.kilocode/skills/accessibility",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.kilocode/skills/accessibility"
+            ],
+            "Target": "<home>/.agents/skills/accessibility",
+            "Related": [
+              "<home>/.agents/skills/OFF/accessibility"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "kilo"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.kiro/skills/accessibility",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.kiro/skills/accessibility"
+            ],
+            "Target": "<home>/.agents/skills/accessibility",
+            "Related": [
+              "<home>/.agents/skills/OFF/accessibility"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "kiro-cli"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.pi/agent/skills/accessibility",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.pi/agent/skills/accessibility"
+            ],
+            "Target": "<home>/.agents/skills/accessibility",
+            "Related": [
+              "<home>/.agents/skills/OFF/accessibility"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "pi"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.qwen/skills/accessibility",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.qwen/skills/accessibility"
+            ],
+            "Target": "<home>/.agents/skills/accessibility",
+            "Related": [
+              "<home>/.agents/skills/OFF/accessibility"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "qwen-code"
+          ]
+        }
+      ]
+    },
+    "lock:agent-browser": {
+      "Key": "agent-browser",
+      "RemoveKey": "agent-browser",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": true,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": [
+        "claude-code"
+      ],
+      "LinkIn": "antigravity",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "lock:archify": {
+      "Key": "archify",
+      "RemoveKey": "archify",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": true,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": [
+        "claude-code"
+      ],
+      "LinkIn": "antigravity",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "lock:computer-use": {
+      "Key": "orca-computer-use",
+      "RemoveKey": "orca-computer-use",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "lock:domain-driven-design": {
+      "Key": "",
+      "RemoveKey": "dir:.agents/skills/OFF/domain-driven-design",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": true,
+      "OffKey": "domain-driven-design",
+      "OffKeys": [
+        "accessibility",
+        "domain-driven-design",
+        "git-guardrails-claude-code",
+        "web-quality-audit"
+      ],
+      "BrokenLinks": [
+        {
+          "Finding": {
+            "ID": "broken_link:.config/devin/skills/domain-driven-design",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.config/devin/skills/domain-driven-design"
+            ],
+            "Target": "<home>/.agents/skills/domain-driven-design",
+            "Related": [
+              "<home>/.agents/skills/OFF/domain-driven-design"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "devin"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.factory/skills/domain-driven-design",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.factory/skills/domain-driven-design"
+            ],
+            "Target": "<home>/.agents/skills/domain-driven-design",
+            "Related": [
+              "<home>/.agents/skills/OFF/domain-driven-design"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "droid"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.junie/skills/domain-driven-design",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.junie/skills/domain-driven-design"
+            ],
+            "Target": "<home>/.agents/skills/domain-driven-design",
+            "Related": [
+              "<home>/.agents/skills/OFF/domain-driven-design"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "junie"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.kilocode/skills/domain-driven-design",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.kilocode/skills/domain-driven-design"
+            ],
+            "Target": "<home>/.agents/skills/domain-driven-design",
+            "Related": [
+              "<home>/.agents/skills/OFF/domain-driven-design"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "kilo"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.kiro/skills/domain-driven-design",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.kiro/skills/domain-driven-design"
+            ],
+            "Target": "<home>/.agents/skills/domain-driven-design",
+            "Related": [
+              "<home>/.agents/skills/OFF/domain-driven-design"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "kiro-cli"
+          ]
+        }
+      ]
+    },
+    "lock:find-skills": {
+      "Key": "find-skills",
+      "RemoveKey": "find-skills",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": true,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": [
+        "claude-code"
+      ],
+      "LinkIn": "antigravity",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "lock:git-guardrails-claude-code": {
+      "Key": "",
+      "RemoveKey": "dir:.agents/skills/OFF/git-guardrails-claude-code",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": true,
+      "OffKey": "git-guardrails-claude-code",
+      "OffKeys": [
+        "accessibility",
+        "domain-driven-design",
+        "git-guardrails-claude-code",
+        "web-quality-audit"
+      ],
+      "BrokenLinks": [
+        {
+          "Finding": {
+            "ID": "broken_link:.junie/skills/git-guardrails-claude-code",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.junie/skills/git-guardrails-claude-code"
+            ],
+            "Target": "<home>/.agents/skills/git-guardrails-claude-code",
+            "Related": [
+              "<home>/.agents/skills/OFF/git-guardrails-claude-code"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "junie"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.kilocode/skills/git-guardrails-claude-code",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.kilocode/skills/git-guardrails-claude-code"
+            ],
+            "Target": "<home>/.agents/skills/git-guardrails-claude-code",
+            "Related": [
+              "<home>/.agents/skills/OFF/git-guardrails-claude-code"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "kilo"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.kiro/skills/git-guardrails-claude-code",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.kiro/skills/git-guardrails-claude-code"
+            ],
+            "Target": "<home>/.agents/skills/git-guardrails-claude-code",
+            "Related": [
+              "<home>/.agents/skills/OFF/git-guardrails-claude-code"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "kiro-cli"
+          ]
+        }
+      ]
+    },
+    "lock:grill-me": {
+      "Key": "grill-me",
+      "RemoveKey": "grill-me",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": true,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": [
+        "claude-code"
+      ],
+      "LinkIn": "antigravity",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "lock:grill-with-docs": {
+      "Key": "grill-with-docs",
+      "RemoveKey": "grill-with-docs",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": true,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": [
+        "claude-code"
+      ],
+      "LinkIn": "antigravity",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "lock:orca-cli": {
+      "Key": "orca-cli",
+      "RemoveKey": "orca-cli",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": true,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": [
+        "claude-code"
+      ],
+      "LinkIn": "antigravity",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "lock:orchestration": {
+      "Key": "orchestration",
+      "RemoveKey": "orchestration",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": true,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": [
+        "antigravity",
+        "antigravity-cli",
+        "claude-code"
+      ],
+      "LinkIn": "devin",
+      "Off": false,
+      "OffKey": "",
+      "OffKeys": null,
+      "BrokenLinks": null
+    },
+    "lock:web-quality-audit": {
+      "Key": "",
+      "RemoveKey": "dir:.agents/skills/OFF/web-quality-audit",
+      "RemoveGroup": false,
+      "RemoveGroupID": "",
+      "Disable": false,
+      "Remove": true,
+      "Manual": false,
+      "Provider": "",
+      "Unlink": null,
+      "LinkIn": "",
+      "Off": true,
+      "OffKey": "web-quality-audit",
+      "OffKeys": [
+        "accessibility",
+        "domain-driven-design",
+        "git-guardrails-claude-code",
+        "web-quality-audit"
+      ],
+      "BrokenLinks": [
+        {
+          "Finding": {
+            "ID": "broken_link:.config/devin/skills/web-quality-audit",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.config/devin/skills/web-quality-audit"
+            ],
+            "Target": "<home>/.agents/skills/web-quality-audit",
+            "Related": [
+              "<home>/.agents/skills/OFF/web-quality-audit"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "devin"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.kilocode/skills/web-quality-audit",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.kilocode/skills/web-quality-audit"
+            ],
+            "Target": "<home>/.agents/skills/web-quality-audit",
+            "Related": [
+              "<home>/.agents/skills/OFF/web-quality-audit"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "kilo"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.kiro/skills/web-quality-audit",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.kiro/skills/web-quality-audit"
+            ],
+            "Target": "<home>/.agents/skills/web-quality-audit",
+            "Related": [
+              "<home>/.agents/skills/OFF/web-quality-audit"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "kiro-cli"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.pi/agent/skills/web-quality-audit",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.pi/agent/skills/web-quality-audit"
+            ],
+            "Target": "<home>/.agents/skills/web-quality-audit",
+            "Related": [
+              "<home>/.agents/skills/OFF/web-quality-audit"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "pi"
+          ]
+        },
+        {
+          "Finding": {
+            "ID": "broken_link:.qwen/skills/web-quality-audit",
+            "Kind": "broken_link",
+            "Skill": "",
+            "Name": "",
+            "LockKey": "",
+            "Paths": [
+              "<home>/.qwen/skills/web-quality-audit"
+            ],
+            "Target": "<home>/.agents/skills/web-quality-audit",
+            "Related": [
+              "<home>/.agents/skills/OFF/web-quality-audit"
+            ],
+            "Harnesses": null,
+            "Skills": null
+          },
+          "Repair": "adopt_off",
+          "Harnesses": [
+            "qwen-code"
+          ]
+        }
+      ]
+    }
+  },
+  "Findings": [
+    {
+      "ID": "broken_link:.config/devin/skills/domain-driven-design",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.config/devin/skills/domain-driven-design"
+      ],
+      "Target": "<home>/.agents/skills/domain-driven-design",
+      "Related": [
+        "<home>/.agents/skills/OFF/domain-driven-design"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.config/devin/skills/web-quality-audit",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.config/devin/skills/web-quality-audit"
+      ],
+      "Target": "<home>/.agents/skills/web-quality-audit",
+      "Related": [
+        "<home>/.agents/skills/OFF/web-quality-audit"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.factory/skills/accessibility",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.factory/skills/accessibility"
+      ],
+      "Target": "<home>/.agents/skills/accessibility",
+      "Related": [
+        "<home>/.agents/skills/OFF/accessibility"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.factory/skills/domain-driven-design",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.factory/skills/domain-driven-design"
+      ],
+      "Target": "<home>/.agents/skills/domain-driven-design",
+      "Related": [
+        "<home>/.agents/skills/OFF/domain-driven-design"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.junie/skills/accessibility",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.junie/skills/accessibility"
+      ],
+      "Target": "<home>/.agents/skills/accessibility",
+      "Related": [
+        "<home>/.agents/skills/OFF/accessibility"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.junie/skills/domain-driven-design",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.junie/skills/domain-driven-design"
+      ],
+      "Target": "<home>/.agents/skills/domain-driven-design",
+      "Related": [
+        "<home>/.agents/skills/OFF/domain-driven-design"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.junie/skills/git-guardrails-claude-code",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.junie/skills/git-guardrails-claude-code"
+      ],
+      "Target": "<home>/.agents/skills/git-guardrails-claude-code",
+      "Related": [
+        "<home>/.agents/skills/OFF/git-guardrails-claude-code"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.kilocode/skills/accessibility",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.kilocode/skills/accessibility"
+      ],
+      "Target": "<home>/.agents/skills/accessibility",
+      "Related": [
+        "<home>/.agents/skills/OFF/accessibility"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.kilocode/skills/domain-driven-design",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.kilocode/skills/domain-driven-design"
+      ],
+      "Target": "<home>/.agents/skills/domain-driven-design",
+      "Related": [
+        "<home>/.agents/skills/OFF/domain-driven-design"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.kilocode/skills/git-guardrails-claude-code",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.kilocode/skills/git-guardrails-claude-code"
+      ],
+      "Target": "<home>/.agents/skills/git-guardrails-claude-code",
+      "Related": [
+        "<home>/.agents/skills/OFF/git-guardrails-claude-code"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.kilocode/skills/web-quality-audit",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.kilocode/skills/web-quality-audit"
+      ],
+      "Target": "<home>/.agents/skills/web-quality-audit",
+      "Related": [
+        "<home>/.agents/skills/OFF/web-quality-audit"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.kiro/skills/accessibility",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.kiro/skills/accessibility"
+      ],
+      "Target": "<home>/.agents/skills/accessibility",
+      "Related": [
+        "<home>/.agents/skills/OFF/accessibility"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.kiro/skills/domain-driven-design",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.kiro/skills/domain-driven-design"
+      ],
+      "Target": "<home>/.agents/skills/domain-driven-design",
+      "Related": [
+        "<home>/.agents/skills/OFF/domain-driven-design"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.kiro/skills/git-guardrails-claude-code",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.kiro/skills/git-guardrails-claude-code"
+      ],
+      "Target": "<home>/.agents/skills/git-guardrails-claude-code",
+      "Related": [
+        "<home>/.agents/skills/OFF/git-guardrails-claude-code"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.kiro/skills/web-quality-audit",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.kiro/skills/web-quality-audit"
+      ],
+      "Target": "<home>/.agents/skills/web-quality-audit",
+      "Related": [
+        "<home>/.agents/skills/OFF/web-quality-audit"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.pi/agent/skills/accessibility",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.pi/agent/skills/accessibility"
+      ],
+      "Target": "<home>/.agents/skills/accessibility",
+      "Related": [
+        "<home>/.agents/skills/OFF/accessibility"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.pi/agent/skills/web-quality-audit",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.pi/agent/skills/web-quality-audit"
+      ],
+      "Target": "<home>/.agents/skills/web-quality-audit",
+      "Related": [
+        "<home>/.agents/skills/OFF/web-quality-audit"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.qwen/skills/accessibility",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.qwen/skills/accessibility"
+      ],
+      "Target": "<home>/.agents/skills/accessibility",
+      "Related": [
+        "<home>/.agents/skills/OFF/accessibility"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "broken_link:.qwen/skills/web-quality-audit",
+      "Kind": "broken_link",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.qwen/skills/web-quality-audit"
+      ],
+      "Target": "<home>/.agents/skills/web-quality-audit",
+      "Related": [
+        "<home>/.agents/skills/OFF/web-quality-audit"
+      ],
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "no_canonical:dir:.copilot/skills/requirements-elicitation",
+      "Kind": "no_canonical",
+      "Skill": "dir:.copilot/skills/requirements-elicitation",
+      "Name": "requirements-elicitation",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.copilot/skills/requirements-elicitation",
+        "<home>/.cursor/skills/requirements-elicitation",
+        "<home>/.gemini/skills/requirements-elicitation",
+        "<home>/.kilocode/skills/requirements-elicitation",
+        "<home>/.kiro/skills/requirements-elicitation"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "unmanaged_skill:dir:.claude/skills/humanizer",
+      "Kind": "unmanaged_skill",
+      "Skill": "dir:.claude/skills/humanizer",
+      "Name": "humanizer",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.claude/skills/humanizer"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "unmanaged_skill:dir:.codex/skills/brainstorming",
+      "Kind": "unmanaged_skill",
+      "Skill": "dir:.codex/skills/brainstorming",
+      "Name": "brainstorming",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.codex/skills/brainstorming"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "lock_name_mismatch:lock:computer-use",
+      "Kind": "lock_name_mismatch",
+      "Skill": "lock:computer-use",
+      "Name": "orca-computer-use",
+      "LockKey": "computer-use",
+      "Paths": [
+        "<home>/.agents/skills/orca-computer-use"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "parked_but_visible:lock:accessibility",
+      "Kind": "parked_but_visible",
+      "Skill": "lock:accessibility",
+      "Name": "accessibility",
+      "LockKey": "accessibility",
+      "Paths": [
+        "<home>/.agents/skills/OFF/accessibility"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": [
+        "codex",
+        "opencode",
+        "pi"
+      ],
+      "Skills": null
+    },
+    {
+      "ID": "parked_but_visible:lock:domain-driven-design",
+      "Kind": "parked_but_visible",
+      "Skill": "lock:domain-driven-design",
+      "Name": "domain-driven-design",
+      "LockKey": "domain-driven-design",
+      "Paths": [
+        "<home>/.agents/skills/OFF/domain-driven-design"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": [
+        "codex",
+        "opencode",
+        "pi"
+      ],
+      "Skills": null
+    },
+    {
+      "ID": "parked_but_visible:lock:git-guardrails-claude-code",
+      "Kind": "parked_but_visible",
+      "Skill": "lock:git-guardrails-claude-code",
+      "Name": "git-guardrails-claude-code",
+      "LockKey": "git-guardrails-claude-code",
+      "Paths": [
+        "<home>/.agents/skills/OFF/git-guardrails-claude-code"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": [
+        "codex",
+        "opencode",
+        "pi"
+      ],
+      "Skills": null
+    },
+    {
+      "ID": "parked_but_visible:lock:web-quality-audit",
+      "Kind": "parked_but_visible",
+      "Skill": "lock:web-quality-audit",
+      "Name": "web-quality-audit",
+      "LockKey": "web-quality-audit",
+      "Paths": [
+        "<home>/.agents/skills/OFF/web-quality-audit"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": [
+        "codex",
+        "opencode",
+        "pi"
+      ],
+      "Skills": null
+    },
+    {
+      "ID": "homonyms:accessibility",
+      "Kind": "homonyms",
+      "Skill": "",
+      "Name": "accessibility",
+      "LockKey": "",
+      "Paths": null,
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": [
+        "dir:.claude-omni/skills/accessibility",
+        "lock:accessibility"
+      ]
+    },
+    {
+      "ID": "homonyms:domain-driven-design",
+      "Kind": "homonyms",
+      "Skill": "",
+      "Name": "domain-driven-design",
+      "LockKey": "",
+      "Paths": null,
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": [
+        "dir:.claude-omni/skills/domain-driven-design",
+        "lock:domain-driven-design"
+      ]
+    },
+    {
+      "ID": "homonyms:find-skills",
+      "Kind": "homonyms",
+      "Skill": "",
+      "Name": "find-skills",
+      "LockKey": "",
+      "Paths": null,
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": [
+        "dir:.claude-omni/skills/find-skills",
+        "lock:find-skills"
+      ]
+    },
+    {
+      "ID": "homonyms:git-guardrails-claude-code",
+      "Kind": "homonyms",
+      "Skill": "",
+      "Name": "git-guardrails-claude-code",
+      "LockKey": "",
+      "Paths": null,
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": [
+        "dir:.claude-omni/skills/git-guardrails-claude-code",
+        "lock:git-guardrails-claude-code"
+      ]
+    },
+    {
+      "ID": "homonyms:grill-with-docs",
+      "Kind": "homonyms",
+      "Skill": "",
+      "Name": "grill-with-docs",
+      "LockKey": "",
+      "Paths": null,
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": [
+        "dir:.claude-omni/skills/grill-with-docs",
+        "lock:grill-with-docs"
+      ]
+    },
+    {
+      "ID": "homonyms:orca-cli",
+      "Kind": "homonyms",
+      "Skill": "",
+      "Name": "orca-cli",
+      "LockKey": "",
+      "Paths": null,
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": [
+        "dir:.claude-omni/skills/orca-cli",
+        "lock:orca-cli"
+      ]
+    },
+    {
+      "ID": "homonyms:orca-computer-use",
+      "Kind": "homonyms",
+      "Skill": "",
+      "Name": "orca-computer-use",
+      "LockKey": "",
+      "Paths": null,
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": [
+        "dir:.claude-omni/skills/computer-use",
+        "lock:computer-use"
+      ]
+    },
+    {
+      "ID": "homonyms:orchestration",
+      "Kind": "homonyms",
+      "Skill": "",
+      "Name": "orchestration",
+      "LockKey": "",
+      "Paths": null,
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": [
+        "dir:.claude-omni/skills/orchestration",
+        "lock:orchestration"
+      ]
+    },
+    {
+      "ID": "homonyms:web-quality-audit",
+      "Kind": "homonyms",
+      "Skill": "",
+      "Name": "web-quality-audit",
+      "LockKey": "",
+      "Paths": null,
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": [
+        "dir:.claude-omni/skills/web-quality-audit",
+        "lock:web-quality-audit"
+      ]
+    },
+    {
+      "ID": "managed_by_gentle_ai:.agents/skills/go-testing",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.agents/skills/go-testing"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.agents/skills/work-unit-commits",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.agents/skills/work-unit-commits"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.claude/skills/go-testing",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.claude/skills/go-testing"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.claude/skills/work-unit-commits",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.claude/skills/work-unit-commits"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.codex/skills/go-testing",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.codex/skills/go-testing"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.codex/skills/work-unit-commits",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.codex/skills/work-unit-commits"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.config/opencode/skills/go-testing",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.config/opencode/skills/go-testing"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.config/opencode/skills/work-unit-commits",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.config/opencode/skills/work-unit-commits"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.gemini/config/skills/go-testing",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.gemini/config/skills/go-testing"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.gemini/config/skills/work-unit-commits",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.gemini/config/skills/work-unit-commits"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.gemini/skills/go-testing",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.gemini/skills/go-testing"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    },
+    {
+      "ID": "managed_by_gentle_ai:.gemini/skills/work-unit-commits",
+      "Kind": "managed_by_gentle_ai",
+      "Skill": "",
+      "Name": "",
+      "LockKey": "",
+      "Paths": [
+        "<home>/.gemini/skills/work-unit-commits"
+      ],
+      "Target": "",
+      "Related": null,
+      "Harnesses": null,
+      "Skills": null
+    }
+  ],
+  "Repairable": {
+    "broken_link:.config/devin/skills/domain-driven-design": true,
+    "broken_link:.config/devin/skills/web-quality-audit": true,
+    "broken_link:.factory/skills/accessibility": true,
+    "broken_link:.factory/skills/domain-driven-design": true,
+    "broken_link:.junie/skills/accessibility": true,
+    "broken_link:.junie/skills/domain-driven-design": true,
+    "broken_link:.junie/skills/git-guardrails-claude-code": true,
+    "broken_link:.kilocode/skills/accessibility": true,
+    "broken_link:.kilocode/skills/domain-driven-design": true,
+    "broken_link:.kilocode/skills/git-guardrails-claude-code": true,
+    "broken_link:.kilocode/skills/web-quality-audit": true,
+    "broken_link:.kiro/skills/accessibility": true,
+    "broken_link:.kiro/skills/domain-driven-design": true,
+    "broken_link:.kiro/skills/git-guardrails-claude-code": true,
+    "broken_link:.kiro/skills/web-quality-audit": true,
+    "broken_link:.pi/agent/skills/accessibility": true,
+    "broken_link:.pi/agent/skills/web-quality-audit": true,
+    "broken_link:.qwen/skills/accessibility": true,
+    "broken_link:.qwen/skills/web-quality-audit": true,
+    "no_canonical:dir:.copilot/skills/requirements-elicitation": true,
+    "parked_but_visible:lock:accessibility": true,
+    "parked_but_visible:lock:domain-driven-design": true,
+    "parked_but_visible:lock:git-guardrails-claude-code": true,
+    "parked_but_visible:lock:web-quality-audit": true,
+    "unmanaged_skill:dir:.claude/skills/humanizer": true,
+    "unmanaged_skill:dir:.codex/skills/brainstorming": true
+  }
+}

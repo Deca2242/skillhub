@@ -138,6 +138,24 @@ type Options struct {
 // Remover plans removals.
 type Remover struct {
 	d Deps
+	// batch, set by Batch, holds the roots every plan of a batch shares.
+	batch *batchRoots
+}
+
+type batchRoots struct {
+	profiles  map[string]string
+	harnesses []string
+}
+
+// Batch returns a Remover for planning many removals on one observation: it
+// resolves the profile and harness roots once, and only for the Remover it
+// returns. It is for read-only planning; the Remover that applies an operation
+// does not use it, so each of its plans resolves the roots afresh.
+func (r *Remover) Batch() *Remover {
+	profiles := r.profileRoots()
+	b := *r
+	b.batch = &batchRoots{profiles: profiles, harnesses: r.harnessRoots(profiles)}
+	return &b
 }
 
 // New builds a Remover.
@@ -370,13 +388,16 @@ func (r *Remover) RemoveWithOptions(target string, opts Options) (Plan, error) {
 	if err != nil {
 		return Plan{}, fmt.Errorf("observe the skills: %w", err)
 	}
-	profiles := r.profileRoots()
+	if err := g.Complete(); err != nil {
+		return Plan{}, err
+	}
+	profiles, harnesses := r.roots()
 	o := &observation{
 		r:             r,
 		g:             g,
 		st:            st,
 		profiles:      profiles,
-		harnesses:     r.harnessRoots(profiles),
+		harnesses:     harnesses,
 		allowProvider: opts.AllowProvider,
 	}
 	switch parsed.kind {
@@ -410,6 +431,16 @@ type observation struct {
 	profiles      map[string]string // root -> profile id
 	harnesses     []string          // configured non-store, non-profile, non-provider global harness roots
 	allowProvider bool
+}
+
+// roots are the profile and harness roots a plan works with: the ones Batch
+// resolved, or freshly resolved ones.
+func (r *Remover) roots() (map[string]string, []string) {
+	if r.batch != nil {
+		return r.batch.profiles, r.batch.harnesses
+	}
+	profiles := r.profileRoots()
+	return profiles, r.harnessRoots(profiles)
 }
 
 // profileRoots are the read roots of the diagnostic profiles.

@@ -1,0 +1,83 @@
+{
+  "activity": [],
+  "description": "accessibility",
+  "id": "lock:accessibility",
+  "issues": [
+    "broken_link"
+  ],
+  "locations": [
+    {
+      "agent_id": "store",
+      "content_tree_sha": "a8724a01c5aa5fd4e17b178ce39f481a765c53a5",
+      "kind": "real",
+      "path": "~/.agents/skills/OFF/accessibility"
+    },
+    {
+      "agent_id": "pi",
+      "content_tree_sha": "",
+      "kind": "broken_link",
+      "path": "~/.pi/agent/skills/accessibility"
+    },
+    {
+      "agent_id": "droid",
+      "content_tree_sha": "",
+      "kind": "broken_link",
+      "path": "~/.factory/skills/accessibility"
+    },
+    {
+      "agent_id": "junie",
+      "content_tree_sha": "",
+      "kind": "broken_link",
+      "path": "~/.junie/skills/accessibility"
+    },
+    {
+      "agent_id": "kilo",
+      "content_tree_sha": "",
+      "kind": "broken_link",
+      "path": "~/.kilocode/skills/accessibility"
+    },
+    {
+      "agent_id": "kiro-cli",
+      "content_tree_sha": "",
+      "kind": "broken_link",
+      "path": "~/.kiro/skills/accessibility"
+    },
+    {
+      "agent_id": "qwen-code",
+      "content_tree_sha": "",
+      "kind": "broken_link",
+      "path": "~/.qwen/skills/accessibility"
+    }
+  ],
+  "name": "accessibility",
+  "origin": {
+    "kind": "lock",
+    "lock": {
+      "folder_hash": "a8724a01c5aa5fd4e17b178ce39f481a765c53a5",
+      "skill_path": "skills/accessibility/SKILL.md",
+      "source": "owner/accessibility"
+    }
+  },
+  "sightings": [
+    {
+      "entry": "~/.agents/skills/OFF/accessibility",
+      "harness": "codex",
+      "harness_name": "Codex",
+      "kind": "direct"
+    },
+    {
+      "entry": "~/.agents/skills/OFF/accessibility",
+      "harness": "opencode",
+      "harness_name": "OpenCode",
+      "kind": "direct"
+    },
+    {
+      "entry": "~/.agents/skills/OFF/accessibility",
+      "harness": "pi",
+      "harness_name": "Pi",
+      "kind": "direct"
+    }
+  ],
+  "skillhub_state": "disabled_by_hand",
+  "state": "disabled"
+}

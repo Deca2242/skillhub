@@ -1,0 +1,30 @@
+skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)  History
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ History (1)
+│ You disabled agent-browser — a moment ago — can be undone [u]
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+│
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ You disabled agent-browser
+│ When: 2026-11-22 10:00 (a moment ago)
+│ Operation: v2:disable
+│ Snapshot: <snapshot>
+│ Detail:
+│   plan=<plan>
+│   snapshot_sha=<sha>
+│
+│ [u] Undo
+╰──────────────────────────────────────────────────────────────────────────────╯
+u undo • r check now • ? help • q quit

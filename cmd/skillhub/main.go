@@ -15,7 +15,9 @@ import (
 	"github.com/Deca2242/skillhub/internal/adapters/github"
 	"github.com/Deca2242/skillhub/internal/adapters/httpsget"
 	"github.com/Deca2242/skillhub/internal/adapters/notify"
+	"github.com/Deca2242/skillhub/internal/adapters/openaicompat"
 	"github.com/Deca2242/skillhub/internal/adapters/proc"
+	"github.com/Deca2242/skillhub/internal/adapters/projectlock"
 	"github.com/Deca2242/skillhub/internal/adapters/settings"
 	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
 	"github.com/Deca2242/skillhub/internal/adapters/skillssh"
@@ -24,14 +26,31 @@ import (
 	"github.com/Deca2242/skillhub/internal/app"
 	"github.com/Deca2242/skillhub/internal/data"
 	"github.com/Deca2242/skillhub/internal/entrypoints/cli"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 	"github.com/Deca2242/skillhub/internal/entrypoints/tui"
+	"github.com/Deca2242/skillhub/internal/manage/projectcopy"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 	"github.com/Deca2242/skillhub/internal/version"
 )
 
 func main() {
+	// The language is chosen once, here, before the CLI or the TUI builds any
+	// text. run does not choose it, so it stays the default catalog in tests.
+	text.UseLanguage(chooseLanguage(os.Getenv))
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+}
+
+// chooseLanguage picks the interface language: the setting in settings.toml
+// when there is one, otherwise the locale in getenv (docs/design-v3.md
+// section 9). A settings file that cannot be read is ignored here; the commands
+// that need the settings report it.
+func chooseLanguage(getenv func(string) string) string {
+	setting := ""
+	if p, err := paths.FromOS(); err == nil {
+		setting, _ = settings.New(p).Language() //nolint:errcheck // an unreadable file falls back to the locale.
+	}
+	return text.LanguageFrom(setting, getenv)
 }
 
 // run starts the entry point args ask for. With no command, in a terminal,
@@ -102,27 +121,62 @@ func composeWith(newRunner func(paths.Paths) ports.ProcessRunner) (*app.App, err
 	if err != nil {
 		cwd = ""
 	}
+	// Copying skills into the project (docs/design-v3.md 6.3): the lock of the
+	// project, the lock of any other project (read only) and the confined copy
+	// of a skill folder, which may be a link.
+	sources := fsadapter.NewSourceOps(p.Guard())
 	return app.New(app.Deps{
-		Paths:       p,
-		Agents:      agents,
-		Files:       files,
-		Dirs:        fsadapter.NewScanner(p.Guard()),
-		Lock:        lock,
-		ManagedLock: lock,
-		Links:       fsadapter.NewLinkOps(p.Guard()),
-		State:       st,
-		Packs:       st,
-		Settings:    settings.New(p),
-		GitHub:      gh,
-		Git:         git.New(runner),
-		Notifier:    notify.New(runner),
-		Background:  systemd.New(p, runner, files),
-		Clock:       clock.System{},
-		Catalog:     catalogFor(runner, os.Getenv),
-		Web:         web,
-		ProjectDir:  cwd,
-		Project:     fsadapter.NewProjectOps(p.Guard()),
+		Paths:           p,
+		Agents:          agents,
+		Files:           files,
+		Dirs:            fsadapter.NewScanner(p.Guard()),
+		Lock:            lock,
+		ManagedLock:     lock,
+		Links:           fsadapter.NewLinkOps(p.Guard()),
+		State:           st,
+		Insights:        st,
+		Settings:        settings.New(p),
+		GitHub:          gh,
+		Git:             git.New(runner),
+		Notifier:        notify.New(runner),
+		Background:      systemd.New(p, runner, files),
+		Clock:           clock.System{},
+		Catalog:         catalogFor(runner, os.Getenv),
+		Web:             web,
+		ProjectDir:      cwd,
+		Project:         fsadapter.NewProjectOps(p.Guard()),
+		AI:              aiFor(runner, os.LookupEnv),
+		AINotice:        st,
+		Language:        text.Language(),
+		ProjectLock:     projectlock.New(p, cwd, files, files),
+		OpenProjectLock: func(dir string) projectcopy.Lock { return projectlock.New(p, dir, files, files) },
+		StageSkill: func(from, to string) (projectcopy.Staged, error) {
+			got, err := sources.StageSkill(from, to)
+			return projectcopy.Staged{TreeSHA: got.TreeSHA, ContentHash: got.ContentHash}, err
+		},
 	})
+}
+
+// aiFor wires the optional AI summary (docs/design-v3.md section 8): an
+// OpenAI-compatible API reached by curl through runner, whose output is
+// bounded to the size of an answer. lookup reads the variable ai_key_env
+// names, only when a summary is asked for; the key is never added to curl's
+// environment.
+func aiFor(runner ports.ProcessRunner, lookup func(string) (string, bool)) app.AI {
+	if r, ok := runner.(proc.Runner); ok {
+		runner = r.WithMaxOutputBytes(openaicompat.MaxResponseBytes + 64)
+	}
+	return app.AI{
+		New: func(baseURL, model, keyEnv string) (app.Summarizer, error) {
+			c, err := openaicompat.New(runner, openaicompat.Config{BaseURL: baseURL, Model: model, KeyEnv: keyEnv}, lookup)
+			if err != nil {
+				return nil, err
+			}
+			return c, nil
+		},
+		CheckBaseURL: openaicompat.CheckBaseURL,
+		CheckKeyEnv:  openaicompat.CheckKeyEnv,
+	}
 }
 
 // catalogFor builds the skills.sh catalog over runner. SKILLS_API_URL, the

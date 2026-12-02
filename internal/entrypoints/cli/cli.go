@@ -63,6 +63,10 @@ func fail(format string, args ...any) error {
 	return &codeError{code: exitError, msg: fmt.Sprintf(format, args...)}
 }
 
+// failText is fail for a fixed text, which is not a format: text.X values are
+// variables because the catalog is chosen at start.
+func failText(msg string) error { return &codeError{code: exitError, msg: msg} }
+
 // silent is an exit code whose reason was already printed.
 func silent(code int) error { return &codeError{code: code} }
 
@@ -99,11 +103,11 @@ func Run(args []string, env Env) int {
 	var ce *codeError
 	if errors.As(err, &ce) {
 		if ce.msg != "" {
-			fmt.Fprintln(env.Stderr, msgErrorPrefix+ce.msg)
+			fmt.Fprintln(env.Stderr, text.CLIMsgErrorPrefix+ce.msg)
 		}
 		return ce.code
 	}
-	fmt.Fprintln(env.Stderr, msgErrorPrefix+explainCmd(executedCmd, err))
+	fmt.Fprintln(env.Stderr, text.CLIMsgErrorPrefix+explainCmd(executedCmd, err))
 	return exitError
 }
 
@@ -119,9 +123,9 @@ func explainCmd(cmd *cobra.Command, err error) string {
 			}
 			formatted := strings.Join(parts, ", --")
 			if cmd != nil {
-				return fmt.Sprintf(msgBadFlag, fmt.Sprintf(msgRequiredFlag, formatted), cmd.CommandPath())
+				return fmt.Sprintf(text.CLIMsgBadFlag, fmt.Sprintf(text.CLIMsgRequiredFlag, formatted), cmd.CommandPath())
 			}
-			return fmt.Sprintf(msgRequiredFlag, formatted)
+			return fmt.Sprintf(text.CLIMsgRequiredFlag, formatted)
 		}
 	}
 	if inner, ok := strings.CutPrefix(msg, "if any flags in the group ["); ok {
@@ -134,9 +138,9 @@ func explainCmd(cmd *cobra.Command, err error) string {
 				return text.PlanWithoutYes
 			}
 			if cmd != nil {
-				return fmt.Sprintf(msgBadFlag, fmt.Sprintf(msgFlagGroupMissing, group, missing), cmd.CommandPath())
+				return fmt.Sprintf(text.CLIMsgBadFlag, fmt.Sprintf(text.CLIMsgFlagGroupMissing, group, missing), cmd.CommandPath())
 			}
-			return fmt.Sprintf(msgFlagGroupMissing, group, missing)
+			return fmt.Sprintf(text.CLIMsgFlagGroupMissing, group, missing)
 		}
 	}
 	return explain(err)
@@ -148,24 +152,21 @@ func explain(err error) string {
 	if msg, ok := text.CatalogError(err); ok {
 		return msg
 	}
-	if msg, ok := text.PackError(err); ok {
-		return msg
-	}
 	switch {
 	case errors.As(err, &amb):
 		ids := make([]string, len(amb.IDs))
 		for i, id := range amb.IDs {
 			ids[i] = text.SafeLine(id)
 		}
-		return fmt.Sprintf(msgAmbiguous, text.SafeLine(amb.Ref)) + "\n  " + strings.Join(ids, "\n  ")
+		return fmt.Sprintf(text.CLIMsgAmbiguous, text.SafeLine(amb.Ref)) + "\n  " + strings.Join(ids, "\n  ")
 	case errors.Is(err, updates.ErrInterrupted):
-		return msgInterruptedRefuse
+		return text.CLIMsgInterruptedRefuse
 	case errors.Is(err, updates.ErrV2OperationPending):
 		return text.V2OperationPending
 	case errors.Is(err, ports.ErrStateLocked):
-		return msgStateLocked
+		return text.CLIMsgStateLocked
 	default:
-		return fmt.Sprintf(msgError, text.SafeLine(fmt.Sprint(err)))
+		return fmt.Sprintf(text.CLIMsgError, text.SafeLine(fmt.Sprint(err)))
 	}
 }
 
@@ -175,7 +176,7 @@ func (r *runner) facade(errOut io.Writer, warn bool) (*app.App, error) {
 	if r.app == nil {
 		a, err := r.env.NewApp()
 		if err != nil {
-			return nil, fail(msgCompose, text.SafeLine(fmt.Sprint(err)))
+			return nil, fail(text.CLIMsgCompose, text.SafeLine(fmt.Sprint(err)))
 		}
 		r.app = a
 	}
@@ -190,7 +191,7 @@ func (r *runner) facade(errOut io.Writer, warn bool) (*app.App, error) {
 				errOut = r.env.Stderr
 			}
 			if errOut != nil {
-				fmt.Fprintf(errOut, msgInterruptedWarning,
+				fmt.Fprintf(errOut, text.CLIMsgInterruptedWarning,
 					opKind(op.Kind), text.SafeLine(op.Target), formatTime(op.StartedAt))
 			}
 		}
@@ -198,9 +199,28 @@ func (r *runner) facade(errOut io.Writer, warn bool) (*app.App, error) {
 	return r.app, nil
 }
 
+// warnUnread prints, on errOut, a line for every directory or entry the app
+// could not read and what is shown meanwhile (docs/design-v3.md, rule R6).
+// The output on stdout does not change, so a script reading it still can.
+func (r *runner) warnUnread(errOut io.Writer, unread []app.ReadWarning) {
+	if len(unread) == 0 {
+		return
+	}
+	if errOut == nil {
+		errOut = r.env.Stderr
+	}
+	if errOut == nil {
+		return
+	}
+	for _, w := range unread {
+		fmt.Fprintln(errOut, text.UnreadWarning(w))
+	}
+	fmt.Fprintln(errOut, text.UnreadNote)
+}
+
 // confirm asks a yes/no question on the terminal; anything but yes is no.
 func (r *runner) confirm(out io.Writer, question string) bool {
-	fmt.Fprint(out, question+msgConfirmYN)
+	fmt.Fprint(out, question+text.CLIMsgConfirmYN)
 	line, _ := r.in.ReadString('\n') //nolint:errcheck // EOF is a no, like an empty answer.
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "s", "si", "sí", "y", "yes":
@@ -217,7 +237,7 @@ func (r *runner) refuseInterrupted(a *app.App) error {
 		return err
 	}
 	if ok {
-		return fail(msgInterruptedRefuse)
+		return failText(text.CLIMsgInterruptedRefuse)
 	}
 	return nil
 }
@@ -225,14 +245,14 @@ func (r *runner) refuseInterrupted(a *app.App) error {
 func (r *runner) root() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "skillhub",
-		Short:         rootShort,
-		Long:          rootLong,
+		Short:         text.CLIRootShort,
+		Long:          text.CLIRootLong,
 		Version:       r.env.Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return fail(msgUnknownCommand, args[0])
+				return fail(text.CLIMsgUnknownCommand, args[0])
 			}
 			return nil
 		},
@@ -247,45 +267,45 @@ func (r *runner) root() *cobra.Command {
 	if r.env.Stderr != nil {
 		root.SetErr(r.env.Stderr)
 	}
-	root.PersistentFlags().BoolP("help", "h", false, helpFlagUsage)
+	root.PersistentFlags().BoolP("help", "h", false, text.CLIHelpFlagUsage)
 	if root.Version != "" {
-		root.Flags().BoolP("version", "v", false, "muestra la versión de skillhub")
-		root.SetVersionTemplate("{{.Name}} versión {{.Version}}\n")
+		root.Flags().BoolP("version", "v", false, text.CLIVersionFlagUsage)
+		root.SetVersionTemplate(text.CLIVersionTemplate)
 	}
-	root.SetUsageTemplate(usageTemplate)
+	root.SetUsageTemplate(text.CLIUsageTemplate)
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
-		return fail(msgBadFlag, translateFlagError(err), cmd.CommandPath())
+		return fail(text.CLIMsgBadFlag, translateFlagError(err), cmd.CommandPath())
 	})
 	root.SetHelpCommand(&cobra.Command{
 		Use:   "help [comando]",
-		Short: helpShort,
+		Short: text.CLIHelpShort,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			target, _, err := cmd.Root().Find(args)
 			if err != nil || target == nil {
-				return fail(msgUnknownCommand, strings.Join(args, " "))
+				return fail(text.CLIMsgUnknownCommand, strings.Join(args, " "))
 			}
 			return target.Help()
 		},
 	})
 	root.AddGroup(
-		&cobra.Group{ID: groupInspectionID, Title: groupInspectionTitle},
-		&cobra.Group{ID: groupUpdatesID, Title: groupUpdatesTitle},
-		&cobra.Group{ID: groupManagementID, Title: groupManagementTitle},
-		&cobra.Group{ID: groupConfigID, Title: groupConfigTitle},
+		&cobra.Group{ID: text.CLIGroupInspectionID, Title: text.CLIGroupInspectionTitle},
+		&cobra.Group{ID: text.CLIGroupUpdatesID, Title: text.CLIGroupUpdatesTitle},
+		&cobra.Group{ID: text.CLIGroupManagementID, Title: text.CLIGroupManagementTitle},
+		&cobra.Group{ID: text.CLIGroupConfigID, Title: text.CLIGroupConfigTitle},
 	)
 	root.AddCommand(
-		withGroup(groupInspectionID, r.scanCmd()),
-		withGroup(groupInspectionID, r.historyCmd()),
-		withGroup(groupInspectionID, r.doctorCmd()),
-		withGroup(groupUpdatesID, r.checkCmd()),
-		withGroup(groupUpdatesID, r.updatesCmd()),
-		withGroup(groupUpdatesID, r.undoCmd()),
-		withGroup(groupUpdatesID, r.recoverCmd()),
-		withGroup(groupManagementID, r.skillsCmd()),
-		withGroup(groupManagementID, r.packsCmd()),
-		withGroup(groupManagementID, r.tuiCmd()),
-		withGroup(groupConfigID, r.settingsCmd()),
-		withGroup(groupConfigID, r.backgroundCmd()),
+		withGroup(text.CLIGroupInspectionID, r.scanCmd()),
+		withGroup(text.CLIGroupInspectionID, r.historyCmd()),
+		withGroup(text.CLIGroupInspectionID, r.doctorCmd()),
+		withGroup(text.CLIGroupUpdatesID, r.checkCmd()),
+		withGroup(text.CLIGroupUpdatesID, r.updatesCmd()),
+		withGroup(text.CLIGroupUpdatesID, r.undoCmd()),
+		withGroup(text.CLIGroupUpdatesID, r.recoverCmd()),
+		withGroup(text.CLIGroupManagementID, r.skillsCmd()),
+		withGroup(text.CLIGroupManagementID, r.projectCmd()),
+		withGroup(text.CLIGroupManagementID, r.tuiCmd()),
+		withGroup(text.CLIGroupConfigID, r.settingsCmd()),
+		withGroup(text.CLIGroupConfigID, r.backgroundCmd()),
 	)
 	root.InitDefaultCompletionCmd()
 	localizeCompletionCmd(root)
@@ -303,13 +323,13 @@ func localizeCompletionCmd(root *cobra.Command) {
 	if err != nil || comp == nil || comp.Name() != "completion" {
 		return
 	}
-	comp.Short = completionShort
-	comp.Long = fmt.Sprintf(completionLong, root.Name())
+	comp.Short = text.CLICompletionShort
+	comp.Long = fmt.Sprintf(text.CLICompletionLong, root.Name())
 	for _, sub := range comp.Commands() {
-		sub.Short = fmt.Sprintf(completionShellDesc, sub.Name())
-		sub.Long = fmt.Sprintf(completionShellDesc, sub.Name())
+		sub.Short = fmt.Sprintf(text.CLICompletionShellDesc, sub.Name())
+		sub.Long = fmt.Sprintf(text.CLICompletionShellDesc, sub.Name())
 		if f := sub.Flags().Lookup("no-descriptions"); f != nil {
-			f.Usage = completionNoDesc
+			f.Usage = text.CLICompletionNoDesc
 		}
 	}
 }
@@ -317,7 +337,7 @@ func localizeCompletionCmd(root *cobra.Command) {
 // translateFlagError puts pflag's English error prefixes in Spanish.
 func translateFlagError(err error) string {
 	msg := err.Error()
-	for _, p := range flagErrorPrefixes {
+	for _, p := range text.CLIFlagErrorPrefixes {
 		if rest, ok := strings.CutPrefix(msg, p[0]); ok {
 			return p[1] + rest
 		}
@@ -339,7 +359,7 @@ func group(use, short string, subs ...*cobra.Command) *cobra.Command {
 		Short: short,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return fail(msgUnknownCommand, cmd.Name()+" "+args[0])
+				return fail(text.CLIMsgUnknownCommand, cmd.Name()+" "+args[0])
 			}
 			return nil
 		},
@@ -355,7 +375,7 @@ func group(use, short string, subs ...*cobra.Command) *cobra.Command {
 func exactArgs(n int) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
 		if len(args) != n {
-			return fail(msgArgsExact, cmd.CommandPath(), n, len(args))
+			return fail(text.CLIMsgArgsExact, cmd.CommandPath(), n, len(args))
 		}
 		return nil
 	}
@@ -364,7 +384,7 @@ func exactArgs(n int) cobra.PositionalArgs {
 func (r *runner) tuiCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "tui",
-		Short: tuiShort,
+		Short: text.CLITuiShort,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if code := r.env.TUI(cmd.OutOrStdout(), cmd.ErrOrStderr()); code != exitOK {

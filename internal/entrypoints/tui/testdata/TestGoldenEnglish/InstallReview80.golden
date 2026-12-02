@@ -1,0 +1,29 @@
+skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h hist • c set
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Step 2 of 4: review what it brings
+│ Install tidy?
+│ It comes from acme/tools. Review its files below; then you choose which
+│ agents it is available in.
+│ Nothing is installed until you confirm the plan.
+│ Risk: ● low. Changes the instructions the agent reads.
+│ What it brings: asks for new permissions for the agent.
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│
+│  Review of tidy (acme/tools@tidy, commit e8bd0c158cb3, tree 2688a31c65ff)
+│  Labels: new permissions
+│  Every install carries the label “new permissions”: the whole skill is new
+│  on this machine, so each file counts as a permission it did not have befor
+│  e.
+│  Files:
+│    SKILL.md    added 100644
+│  Frontmatter: description, name
+│
+│  SKILL.md
+│  --- a/SKILL.md
+│  +++ b/SKILL.md
+│  @@ -0,0 +1,6 @@
+│  +---
+│
+╰──────────────────────────────────────────────────────────────────────────────╯
+enter choose the agents • ↑/↓ scroll the review • esc cancel

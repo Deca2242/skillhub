@@ -1,0 +1,30 @@
+skillhub   1 Skills (21)  2 Updates  3 Install  4 Health (26)   h hist • c set
+21 skills · 17 enabled · 4 disabled · 0 with update · 15 with problems
+Visible: 19 · no agent: 2 (4 disabled visible, 2 enabled with no agent)
+Search: go-testing
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Skills (1)
+│ ▾ Testing (1)
+│   ⚠ go-testing  Go tests, go test coverage, Bubbletea teatest, golden files.
+│
+│
+│
+│
+│
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ go-testing
+│ What it is for: Go tests, go test coverage, Bubbletea teatest, golden files.
+│ Theme: Testing · Technologies: go
+│
+│ Manual install: skillhub does not manage or update it.
+│ Recommended: [e] Remove
+│
+│ In skillhub: enabled
+│ Available in: Codex, Cursor, Droid, Gemini CLI, GitHub Copilot, Kilo Code,
+│ OpenCode and Pi
+│   Codex, Gemini CLI, OpenCode and Pi: directly, without a link
+╰──────────────────────────────────────────────────────────────────────────────╯
+d disable • e remove • l choose agents • enter see all • v view SKILL.md • x
+ignore • / search • f filter • g view by agent • w view as list • ? help • q
+quit

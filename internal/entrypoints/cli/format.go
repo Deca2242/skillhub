@@ -32,7 +32,7 @@ func shortSHA(sha string) string {
 		sha = sha[:7]
 	}
 	if sha == "" {
-		return msgNone
+		return text.CLIMsgNone
 	}
 	return text.SafeLine(sha)
 }
@@ -40,7 +40,7 @@ func shortSHA(sha string) string {
 // formatTime shows a moment in the local time zone.
 func formatTime(t time.Time) string {
 	if t.IsZero() {
-		return msgNone
+		return text.CLIMsgNone
 	}
 	return t.Local().Format("2006-01-02 15:04")
 }
@@ -59,14 +59,14 @@ func formatDuration(d time.Duration) string {
 
 func yesNo(b bool) string {
 	if b {
-		return msgYes
+		return text.CLIMsgYes
 	}
-	return msgNo
+	return text.CLIMsgNo
 }
 
 func orNone(s string) string {
 	if s == "" {
-		return msgNone
+		return text.CLIMsgNone
 	}
 	return s
 }
@@ -96,7 +96,7 @@ func harnesses(locs []domain.Location) string {
 	for _, l := range locs {
 		name := l.AgentID
 		if name == domain.StoreAgentID {
-			name = msgStore
+			name = text.CLIMsgStore
 		} else {
 			name = text.SafeLine(name)
 		}

@@ -1,0 +1,1503 @@
+[
+  {
+    "id": "real-tui-design",
+    "name": "tui-design",
+    "description": "Use this skill when designing terminal user interfaces, creating TUI layouts, choosing TUI color schemes, implementing keyboard navigation, building terminal dashboards, or working with any TUI framework. Activates on mentions of TUI design, terminal UI, Ratatui layout, Ink components, Textual widgets, Bubbletea views, terminal color palette, keybinding design, panel layout, split panes, terminal dashboard, box-drawing characters, sparklines, progress bars, modal dialogs, focus management, or terminal accessibility.",
+    "headings": [
+      "TUI Design System",
+      "Choose the Layout from the Work",
+      "Input, Focus, and Editing",
+      "State and Async Work",
+      "Terminal Capability Policy",
+      "Visual Hierarchy and Accessibility",
+      "Rendering and Terminal Lifecycle",
+      "Verification That Changes Confidence",
+      "Anti-Patterns",
+      "Primary Sources",
+      "What This Skill is NOT"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "design"
+    ],
+    "expect_technologies": [],
+    "why": "Enseña a diseñar pantallas de terminal: colores, disposición y teclas; es diseño de interfaz."
+  },
+  {
+    "id": "real-frontend-design",
+    "name": "frontend-design",
+    "description": "Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.",
+    "headings": [
+      "Frontend Design",
+      "Ground it in the subject",
+      "Design principles",
+      "Process: brainstorm, explore, plan, critique, build, critique again",
+      "Restraint and self-critique",
+      "More on writing in design"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "design"
+    ],
+    "expect_technologies": [],
+    "why": "Orienta el aspecto visual de una interfaz nueva o existente."
+  },
+  {
+    "id": "real-engram-visual-language",
+    "name": "engram-visual-language",
+    "description": "Visual language rules for Engram surfaces. Trigger: Any dashboard styling, typography, spacing, or visual identity change.",
+    "headings": [
+      "When to Use",
+      "Visual Rules",
+      "Density Rules"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "design"
+    ],
+    "expect_technologies": [],
+    "why": "Fija reglas de estilo visual: tipografía, espacios e identidad de las pantallas."
+  },
+  {
+    "id": "real-maui-theming",
+    "name": "maui-theming",
+    "description": "- Guide for theming .NET MAUI apps — light/dark mode via AppThemeBinding, ResourceDictionary theme switching, DynamicResource bindings, system theme detection, and user theme preferences. Use when: \"dark mode\", \"light mode\", \"theming\", \"AppThemeBinding\", \"theme switching\", \"ResourceDictionary theme\", \"dynamic resources\", \"system theme detection\", \"color scheme\", \"app theme\", \"DynamicResource\". Do not use for: localization or language switching (see .NET MAUI localization documentation), accessibility visual adjustments (see .NET MAUI accessibility documentation), app icons or splash screens (see .NET MAUI app icons documentation), or Bootstrap-style class theming (see Plugin.Maui.BootstrapTheme NuGet package).",
+    "headings": [
+      ".NET MAUI Theming",
+      "When to Use",
+      "When Not to Use",
+      "Inputs",
+      "Workflow",
+      "Choosing an Approach",
+      "AppThemeBinding (OS Light/Dark)",
+      "ResourceDictionary Theming (Custom Themes)",
+      "System Theme Detection",
+      "Combining Both Approaches",
+      "Saving and Restoring User Preference",
+      "Common Pitfalls",
+      "Platform Support",
+      "Quick Reference"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "design"
+    ],
+    "expect_technologies": [
+      "dotnet"
+    ],
+    "why": "Explica cómo dar temas claro y oscuro a una app: es apariencia, hecha con .NET."
+  },
+  {
+    "id": "real-codebase-design",
+    "name": "codebase-design",
+    "description": "Shared vocabulary for designing deep modules. Use when the user wants to design or improve a module's interface, find deepening opportunities, decide where a seam goes, make code more testable or AI-navigable, or when another skill needs the deep-module vocabulary.",
+    "headings": [
+      "Codebase Design",
+      "Glossary",
+      "Deep vs shallow",
+      "Principles",
+      "Designing for testability",
+      "Relationships",
+      "Rejected framings",
+      "Going deeper"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "architecture"
+    ],
+    "expect_technologies": [],
+    "why": "Ayuda a diseñar módulos con interfaces simples de usar y de probar: es arquitectura."
+  },
+  {
+    "id": "real-engram-architecture-guardrails",
+    "name": "engram-architecture-guardrails",
+    "description": "Architecture guardrails for Engram across local store, cloud sync, dashboard, and plugins. Trigger: Any change that affects system boundaries, ownership, state flow, or cross-package responsibilities.",
+    "headings": [
+      "When to Use",
+      "Core Guardrails",
+      "Decision Rules",
+      "Validation"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "architecture"
+    ],
+    "expect_technologies": [],
+    "why": "Reglas de arquitectura para un proyecto con varias partes que se comunican."
+  },
+  {
+    "id": "real-archify",
+    "name": "archify",
+    "description": "Create validated architecture, workflow, sequence, data-flow, lifecycle/state, ERD, class, tree, timeline, and waterfall diagrams as explorable standalone HTML with dark/light themes, motion and image/SVG/WebM export. Accept requirements or Mermaid; inspect repository evidence for code-backed diagrams. Also investigate local repository architecture health, coupling and refactoring scope with source-backed Code Analysis. Use when visualizing systems, API calls, pipelines, schemas, histories, timings, or everyday steps, parts, relationships and states. Also turn an answer into a one-page explainer, with the conclusion first, structured panels, native diagrams and charts, when the user asks for a page, an explainer or an answer to share (做成一页, 用页面讲), and by default unasked for a complex flow, diagnosis, comparison or test report; an [archify explainer: on-demand] rules line limits pages to requests. Optionally add a guided story and video export to an existing native diagram. Not for dashboards.",
+    "headings": [
+      "Archify",
+      "Choose the artifact",
+      "Existing candidate handoff",
+      "Native diagram authoring",
+      "Update awareness",
+      "Type router",
+      "Mermaid input",
+      "Delivery",
+      "Code Analysis (local repository architecture)",
+      "Optional viewer capabilities",
+      "Setup and fallback",
+      "Output"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "architecture",
+      "media"
+    ],
+    "expect_technologies": [],
+    "why": "Crea diagramas de arquitectura y flujos exportables como imagen o video: sobre todo arquitectura, con algo de multimedia."
+  },
+  {
+    "id": "real-golang-code-style",
+    "name": "golang-code-style",
+    "description": "Golang code style conventions — line length and breaking, variable declarations, control flow clarity, when comments help vs hurt. Use when writing or reviewing Go code, asking about style or clarity, or establishing project coding standards. Not for naming conventions (→ See `samber/cc-skills-golang@golang-naming` skill), linter configuration (→ See `samber/cc-skills-golang@golang-lint` skill), or doc comments (→ See `samber/cc-skills-golang@golang-documentation` skill).",
+    "headings": [
+      "Go Code Style",
+      "Line Length & Breaking",
+      "Variable Declarations",
+      "Control Flow",
+      "Function Design",
+      "Value vs Pointer Arguments",
+      "Code Organization Within Files",
+      "String Handling",
+      "Type Conversions",
+      "Philosophy",
+      "Parallelizing Code Style Reviews",
+      "Enforce with Linters",
+      "Cross-References"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "code-quality"
+    ],
+    "expect_technologies": [
+      "go"
+    ],
+    "why": "Convenciones de estilo para escribir código Go limpio."
+  },
+  {
+    "id": "real-golang-error-handling",
+    "name": "golang-error-handling",
+    "description": "Idiomatic Golang error handling — creation, wrapping with %w, errors.Is/As, errors.Join, custom error types, sentinel errors, panic/recover, the single handling rule, structured logging with slog, HTTP request logging middleware, and samber/oops for production errors. Built to make logs usable at scale with log aggregation 3rd-party tools. Apply when creating, wrapping, inspecting, or logging errors in Go code. For samber/oops specifics → See `samber/cc-skills-golang@golang-samber-oops` skill; for slog handler ecosystem → See `samber/cc-skills-golang@golang-samber-slog` skill.",
+    "headings": [
+      "Go Error Handling Best Practices",
+      "Best Practices Summary",
+      "Detailed Reference",
+      "Parallelizing Error Handling Audits",
+      "Cross-References",
+      "References"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "code-quality"
+    ],
+    "expect_technologies": [
+      "go"
+    ],
+    "why": "Buenas prácticas para crear, envolver y registrar errores en Go."
+  },
+  {
+    "id": "real-golang-modernize",
+    "name": "golang-modernize",
+    "description": "Modernize Golang code to use recent language features, standard library improvements, and idiomatic patterns. Use when reviewing Go code with old-style patterns, when encountering a deprecation warning, or when the user asks for modernization, a Go version upgrade (e.g. to Go 1.27), or a CI/tooling refresh. Not for structural refactors, extracting functions, or moving code between packages (→ See `samber/cc-skills-golang@golang-refactoring` skill).",
+    "headings": [
+      "Go Code Modernization Guide",
+      "Workflow",
+      "Go Version Changelogs",
+      "Using the modernize linter",
+      "Version-specific modernizations",
+      "Tooling modernization",
+      "Deprecated Packages Migration",
+      "Go 1.27+ version-bump risk checklist",
+      "Migration Priority Guide",
+      "Related Skills"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "code-quality"
+    ],
+    "expect_technologies": [
+      "go"
+    ],
+    "why": "Actualiza código Go viejo a formas modernas del lenguaje."
+  },
+  {
+    "id": "real-golang-safety",
+    "name": "golang-safety",
+    "description": "Defensive Golang coding against accidental bugs — nil panics, typed-nil interfaces, `append` backing-array aliasing, silent int64-to-int32 truncation, float `==` comparison, `defer` inside loops, defensive copies of slices and maps, and usable zero values. Use when a Go program panics on a nil map write or nil pointer dereference, when reviewing code for nil-safety, numeric conversion overflow, or resource lifecycle, or when designing a type whose zero value must be safe. Not for designing concurrent access with goroutines, channels, or sync primitives (→ See `samber/cc-skills-golang@golang-concurrency` skill), not for exploitable vulnerabilities such as injection, weak crypto, or leaked secrets (→ See `samber/cc-skills-golang@golang-security` skill), and not for debugging an already-failing program (→ See `samber/cc-skills-golang@golang-troubleshooting` skill).",
+    "headings": [
+      "Go Safety: Correctness & Defensive Coding",
+      "Best Practices Summary",
+      "Nil Safety",
+      "Slice & Map Safety",
+      "Numeric Safety",
+      "Resource Safety",
+      "Immutability & Defensive Copying",
+      "Initialization Safety",
+      "Enforce with Linters",
+      "Common Mistakes",
+      "Cross-References"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "code-quality"
+    ],
+    "expect_technologies": [
+      "go"
+    ],
+    "why": "Programación defensiva en Go contra errores accidentales; la seguridad solo se menciona para decir que es otra skill."
+  },
+  {
+    "id": "real-requesting-code-review",
+    "name": "requesting-code-review",
+    "description": "Use when completing tasks, implementing major features, or before merging to verify work meets requirements",
+    "headings": [
+      "Requesting Code Review",
+      "When to Request Review",
+      "How to Request",
+      "Example",
+      "Common Rationalizations",
+      "Red Flags"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "code-quality"
+    ],
+    "expect_technologies": [],
+    "why": "Cuándo y cómo pedir una revisión de código."
+  },
+  {
+    "id": "real-go-testing",
+    "name": "go-testing",
+    "description": "Trigger: Go tests, go test coverage, Bubbletea teatest, golden files. Apply focused Go testing patterns.",
+    "headings": [
+      "Activation Contract",
+      "Hard Rules",
+      "Decision Gates",
+      "Execution Steps",
+      "Output Contract",
+      "References"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "testing"
+    ],
+    "expect_technologies": [
+      "go"
+    ],
+    "why": "Cómo escribir pruebas en Go, con cobertura y archivos golden."
+  },
+  {
+    "id": "real-test-driven-development",
+    "name": "test-driven-development",
+    "description": "Use when implementing any feature or bugfix, before writing implementation code",
+    "headings": [
+      "Test-Driven Development (TDD)",
+      "Overview",
+      "When to Use",
+      "The Iron Law",
+      "Red-Green-Refactor",
+      "Good Tests",
+      "Common Rationalizations",
+      "Red Flags - STOP and Start Over",
+      "Example: Bug Fix",
+      "Verification Checklist",
+      "When Stuck",
+      "Debugging Integration",
+      "Final Rule"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "testing"
+    ],
+    "expect_technologies": [],
+    "why": "Hacer las pruebas antes que el código (TDD)."
+  },
+  {
+    "id": "real-test-anti-patterns",
+    "name": "test-anti-patterns",
+    "description": "Audits an existing test file or suite in any language for anti-patterns and quality issues — produces a severity-ranked report (Critical/Warning/Info). INVOKE whenever asked to audit or review tests, find what's wrong with a suite, judge whether tests are any good, or check for: tests that pass but verify nothing, missing assertions, swallowed exceptions, self-comparing / tautological assertions, coverage-touching tests, broad exceptions, flaky or order-dependent tests (Thread.Sleep, DateTime.Now, shared state), duplicated tests, or magic values — in .NET, Python/pytest, TS/Jest, Java, Go, Ruby or C++. DO NOT USE FOR: writing new tests (use code-testing-agent, or writing-mstest-tests for MSTest); running tests (use run-tests); migration; assertion-diversity metrics (use assertion-quality); coverage/CRAP metrics (use coverage-analysis); the testsmells.org academic catalog (use test-smell-detection); fixing or modernizing MSTest tests, assertions, attributes, or lifecycle (use writing-mstest-tests).",
+    "headings": [
+      "Test Anti-Pattern Detection",
+      "When to Use",
+      "When Not to Use",
+      "Inputs",
+      "Workflow",
+      "Validation",
+      "Common Pitfalls"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "testing"
+    ],
+    "expect_technologies": [],
+    "why": "Revisa pruebas existentes y marca malas prácticas, en cualquier lenguaje."
+  },
+  {
+    "id": "real-engram-testing-coverage",
+    "name": "engram-testing-coverage",
+    "description": "TDD and coverage standards for Engram. Trigger: When implementing behavior changes in any package.",
+    "headings": [
+      "When to Use",
+      "TDD Loop",
+      "Coverage Rules",
+      "Verification Ownership"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "testing"
+    ],
+    "expect_technologies": [],
+    "why": "Estándares de TDD y cobertura de pruebas."
+  },
+  {
+    "id": "real-golang-security",
+    "name": "golang-security",
+    "description": "Security best practices and vulnerability prevention for Golang — injection (SQL, command, XSS), cryptography, path traversal, SSRF and HTTP security headers, cookies, secrets management, memory safety, PII in logs, STRIDE/DREAD threat modeling, plus `gosec` SAST, race detection, and fuzz testing. Apply when writing, reviewing, or auditing Go code for security, or when touching crypto, file or network I/O, secrets, user input, or authentication. Not for non-exploitable defensive bugs such as nil panics or slice aliasing (→ See `samber/cc-skills-golang@golang-safety` skill), dependency vulnerability scanning with govulncheck (→ See `samber/cc-skills-golang@golang-dependency-management` skill), or wiring security scanners into CI pipelines (→ See `samber/cc-skills-golang@golang-continuous-integration` skill).",
+    "headings": [
+      "Go Security",
+      "Overview",
+      "Security Thinking Model",
+      "Severity Levels",
+      "Research Before Reporting",
+      "Threat Modeling (STRIDE)",
+      "Quick Reference",
+      "Detailed Categories",
+      "Code Review Checklist",
+      "Tooling & Verification",
+      "Common Mistakes",
+      "Security Anti-Patterns",
+      "Cross-References",
+      "Additional Resources"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "security"
+    ],
+    "expect_technologies": [
+      "go"
+    ],
+    "why": "Seguridad en Go: inyecciones, criptografía, secretos y modelado de amenazas."
+  },
+  {
+    "id": "real-attack-surface-analysis",
+    "name": "attack-surface-analysis",
+    "description": "Attack surface analysis: a long audit in three stages (default attack surface reduction, early reachability audit, configuration interaction audit) that ends in reports and patch files, with every finding challenged by an independent agent. Use only when the user asks for such an analysis or audit: an attack surface analysis or reduction, an audit of what is reachable before login (pre-authentication) or 0-click, a protocol state machine audit, or a configuration interaction audit. Use it too when the user asks to apply a patch that such an analysis wrote. Do not use it to answer a question about the code, such as what an attacker can reach. It is not a vulnerability scan: to scan code or find vulnerabilities, use the claude-security:claude-security skill.",
+    "headings": [
+      "Attack Surface Analysis",
+      "Who does what",
+      "Rules that bind every stage",
+      "Report and output layout",
+      "The results",
+      "The handoff",
+      "Adversarial validation: the clean agent"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "security"
+    ],
+    "expect_technologies": [],
+    "why": "Auditoría para reducir la superficie de ataque de un sistema."
+  },
+  {
+    "id": "real-threat-model",
+    "name": "threat-model",
+    "description": "Claude Security plugin: create or update a repository's threat model, or check the findings of a report that this plugin wrote against how the system is deployed.",
+    "headings": [
+      "Claude Security plugin: the threat model"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "security"
+    ],
+    "expect_technologies": [],
+    "why": "Crea el modelo de amenazas de un repositorio."
+  },
+  {
+    "id": "real-cognitive-doc-design",
+    "name": "cognitive-doc-design",
+    "description": "Design docs that reduce cognitive load. Trigger: writing guides, READMEs, RFCs, onboarding, architecture, or review-facing docs.",
+    "headings": [
+      "When to Use",
+      "Critical Patterns",
+      "Documentation Shape",
+      "PR and Review Docs",
+      "Commands"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "docs-writing"
+    ],
+    "expect_technologies": [],
+    "why": "Cómo escribir guías y documentos que cansen menos al lector."
+  },
+  {
+    "id": "real-engram-docs-alignment",
+    "name": "engram-docs-alignment",
+    "description": "Documentation alignment rules for Engram. Trigger: Any code or workflow change that affects user or contributor behavior.",
+    "headings": [
+      "When to Use",
+      "Alignment Rules",
+      "Verification"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "docs-writing"
+    ],
+    "expect_technologies": [],
+    "why": "Mantener la documentación al día con los cambios de código."
+  },
+  {
+    "id": "real-chained-pr",
+    "name": "chained-pr",
+    "description": "Trigger: PRs over 400 lines, stacked PRs, review slices. Split oversized changes into chained PRs that protect review focus.",
+    "headings": [
+      "Activation Contract",
+      "Hard Rules",
+      "Decision Gates",
+      "Execution Steps",
+      "Output Contract",
+      "References"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "git-workflow"
+    ],
+    "expect_technologies": [],
+    "why": "Dividir cambios grandes en varios pull requests encadenados."
+  },
+  {
+    "id": "real-work-unit-commits",
+    "name": "work-unit-commits",
+    "description": "Plan commits as reviewable work units. Trigger: commit splitting, chained PRs, or keeping tests and docs with code.",
+    "headings": [
+      "When to Use",
+      "Critical Rules",
+      "Work Unit Checklist",
+      "Split Examples",
+      "PR Relationship",
+      "ODD Relationship",
+      "Commands"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "git-workflow"
+    ],
+    "expect_technologies": [],
+    "why": "Organizar los commits como unidades de trabajo revisables."
+  },
+  {
+    "id": "real-engram-commit-hygiene",
+    "name": "engram-commit-hygiene",
+    "description": "Commit and branch naming standards for Engram contributors, enforced by GitHub rulesets. Trigger: Any commit creation, review, or branch cleanup.",
+    "headings": [
+      "When to Use",
+      "Critical Rules",
+      "Commit Message Format (enforced by GitHub ruleset)",
+      "Branch Naming Format (enforced by GitHub ruleset)",
+      "Pre-Commit Checklist"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "git-workflow"
+    ],
+    "expect_technologies": [
+      "github"
+    ],
+    "why": "Nombres de commits y de ramas."
+  },
+  {
+    "id": "real-go-release",
+    "name": "go-release",
+    "description": "Use when the user cuts, plans, or reviews a Go release — a version tag, semver, breaking-change detection, a v2 module path, deprecating an API, go.mod hygiene before tagging, a changelog, or shipping binaries with GoReleaser. Also use when an exported API change to a published module needs a patch, minor, or major decision. Not for general Go code (use go), CLI construction (use cobra-viper), or design-doc review (use go-spec-reviewer).",
+    "headings": [
+      "Go Release Engineering: Versions, Compatibility, and Distribution",
+      "Scope",
+      "When to Activate",
+      "When NOT to Use This Skill",
+      "The Compatibility Promise",
+      "Deprecation: The Additive Escape Hatch",
+      "go.mod Hygiene for Releases",
+      "GODEBUG and GOEXPERIMENT: Deadlines, Not Escapes",
+      "The Release Checklist",
+      "Prereleases: Testing a Release Without Promising It",
+      "Application Releases: Shipping Binaries",
+      "Common Mistakes"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "git-workflow"
+    ],
+    "expect_technologies": [
+      "go"
+    ],
+    "why": "Versiones, etiquetas y publicación de versiones de un módulo Go."
+  },
+  {
+    "id": "real-using-git-worktrees",
+    "name": "using-git-worktrees",
+    "description": "Use when starting feature work that needs isolation from current workspace or before executing implementation plans - ensures an isolated workspace exists via native tools or git worktree fallback",
+    "headings": [
+      "Using Git Worktrees",
+      "Overview",
+      "Step 0: Detect Existing Isolation",
+      "Step 1: Create Isolated Workspace",
+      "Step 2: Project Setup",
+      "Step 3: Verify Clean Baseline",
+      "Quick Reference",
+      "Common Rationalizations"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "git-workflow"
+    ],
+    "expect_technologies": [
+      "git"
+    ],
+    "why": "Trabajar en ramas aisladas con worktrees de git."
+  },
+  {
+    "id": "real-authoring-github-workflows",
+    "name": "authoring-github-workflows",
+    "description": "Author and review GitHub Actions workflow YAML safely so syntactically-valid YAML can't ship a workflow that GitHub Actions refuses to run. USE FOR: editing, adding, or reviewing any file under .github/workflows/, writing run-name/name/if/env/run values that contain ${{ }} expressions, diagnosing a run that fails with 'This run likely failed because of a workflow file issue' and no jobs starting, deciding when a workflow scalar must be quoted, validating workflows with actionlint. DO NOT USE FOR: authoring application YAML unrelated to GitHub Actions, Azure Pipelines, GitLab CI, or non-workflow YAML. SCOPE: this skill covers *syntactic/structural* correctness of workflow YAML (quoting, parsing, actionlint); for *semantic and functional* workflow design (what a workflow should do, agentic-workflow behavior), see .github/agents/agentic-workflows.agent.md — the two are complementary. INVOKES: actionlint (downloaded pinned binary) plus git/grep for inspection.",
+    "headings": [
+      "Authoring GitHub Actions Workflows Safely",
+      "When to Use",
+      "When Not to Use",
+      "The #1 Trap: `#` inside an unquoted expression becomes a YAML comment",
+      "Other characters that force quoting in a plain scalar",
+      "Workflow",
+      "Validation",
+      "Common Pitfalls",
+      "References"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [
+      "github"
+    ],
+    "why": "Escribir flujos de GitHub Actions: integración continua."
+  },
+  {
+    "id": "real-mcp-csharp-publish",
+    "name": "mcp-csharp-publish",
+    "description": "Publish and deploy C# MCP servers. Covers NuGet packaging for stdio servers, Docker containerization for HTTP servers, Azure Container Apps and App Service deployment, and publishing to the official MCP Registry. USE FOR: packaging stdio MCP servers as NuGet tools, creating Dockerfiles for HTTP MCP servers, deploying to Azure Container Apps or App Service, publishing to the MCP Registry at registry.modelcontextprotocol.io, configuring server.json for MCP package metadata, setting up CI/CD for MCP server publishing. DO NOT USE FOR: publishing general NuGet libraries (not MCP-specific), general Docker guidance unrelated to MCP, creating new servers (use mcp-csharp-create), debugging (use mcp-csharp-debug), writing tests (use mcp-csharp-test).",
+    "headings": [
+      "C# MCP Server Publishing",
+      "When to Use",
+      "Stop Signals",
+      "Inputs",
+      "Workflow",
+      "Validation",
+      "Common Pitfalls",
+      "Related Skills",
+      "Reference Files",
+      "More Info"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [
+      "dotnet",
+      "mcp"
+    ],
+    "why": "Publicar y desplegar servidores MCP con paquetes, contenedores y la nube."
+  },
+  {
+    "id": "real-configuring-opentelemetry-dotnet",
+    "name": "configuring-opentelemetry-dotnet",
+    "description": "Configure OpenTelemetry distributed tracing, metrics, and logging in ASP.NET Core using the .NET OpenTelemetry SDK. Use when adding observability, setting up OTLP exporters, creating custom metrics/spans, or troubleshooting distributed trace correlation.",
+    "headings": [
+      "Configuring OpenTelemetry in .NET",
+      "When to Use",
+      "When Not to Use",
+      "Inputs",
+      "Workflow",
+      "Validation",
+      "Common Pitfalls"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [
+      "dotnet"
+    ],
+    "why": "Configurar trazas, métricas y registros para observar una app en producción."
+  },
+  {
+    "id": "real-nuget-trusted-publishing",
+    "name": "nuget-trusted-publishing",
+    "description": "Set up NuGet trusted publishing (OIDC) on a GitHub Actions repo — replaces long-lived API keys with short-lived tokens. USE FOR: trusted publishing, NuGet OIDC, keyless NuGet publish, migrate from NuGet API key, NuGet/login, secure NuGet publishing. DO NOT USE FOR: publishing to private feeds or Azure Artifacts (OIDC is nuget.org only). INVOKES: shell (powershell or bash), edit, create, ask_user for guided repo setup.",
+    "headings": [
+      "NuGet Trusted Publishing Setup",
+      "Prerequisites",
+      "When to Use This Skill",
+      "Safety Rules",
+      "Process",
+      "Troubleshooting",
+      "References"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [
+      "dotnet"
+    ],
+    "why": "Publicar paquetes desde la integración continua con credenciales de corta vida."
+  },
+  {
+    "id": "real-technology-selection",
+    "name": "technology-selection",
+    "description": "Guides technology selection and implementation of AI and ML features in .NET 8+ applications using ML.NET, Microsoft.Extensions.AI (MEAI), Microsoft Agent Framework (MAF), GitHub Copilot SDK, ONNX Runtime, and OllamaSharp. Covers the full spectrum from classic ML through modern LLM orchestration to local inference. Use when adding classification, regression, clustering, anomaly detection, recommendation, LLM integration (text generation, summarization, reasoning), RAG pipelines with vector search, agentic workflows with tool calling, Copilot extensions, or custom model inference via ONNX Runtime to a .NET project. DO NOT USE FOR projects targeting .NET Framework (requires .NET 8+), the task is pure data engineering or ETL with no ML/AI component, or the project needs a custom deep learning training loop (use Python with PyTorch/TensorFlow, then export to ONNX for .NET inference).",
+    "headings": [
+      ".NET AI and Machine Learning",
+      "Inputs",
+      "Workflow",
+      "Validation",
+      "Anti-Patterns to Reject",
+      "Common Pitfalls"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "data-ai"
+    ],
+    "expect_technologies": [
+      "dotnet"
+    ],
+    "why": "Elegir tecnologías de IA y aprendizaje automático para una app."
+  },
+  {
+    "id": "real-optimizing-ef-core-queries",
+    "name": "optimizing-ef-core-queries",
+    "description": "Optimize Entity Framework Core queries by fixing N+1 problems, choosing correct tracking modes, using compiled queries, and avoiding common performance traps. Use when EF Core queries are slow, generating excessive SQL, or causing high database load.",
+    "headings": [
+      "Optimizing EF Core Queries",
+      "When to Use",
+      "When Not to Use",
+      "Inputs",
+      "Workflow",
+      "Validation",
+      "Common Pitfalls"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "data-ai"
+    ],
+    "expect_technologies": [],
+    "why": "Hacer más rápidas las consultas a bases de datos."
+  },
+  {
+    "id": "real-data-consolidate",
+    "name": "data-consolidate",
+    "description": "Joins the plant's scheduled exports and connector data into one working dataset — ERP items (NetSuite or Infor M3), sales orders, production work orders, purchase orders, inventory, routings and closed-job operation actuals; CMMS assets and maintenance work orders; and the MES, historian, quality and planning files landing in the Microsoft 365 export folder. Keys on part number, production work order, sales order, lot, asset and supplier, classifies every key that fails to match into one of eight mismatch classes, and proposes the correction rather than reporting a count, applying nothing without a yes. Runs file-only with no connector, or connector-only with no files. Use when someone says \\\"pull the data together,\\\" \\\"consolidate the exports,\\\" \\\"build the dataset,\\\" \\\"join production to the ERP,\\\" or \\\"why don't these numbers match,\\\" and before any reporting or quoting skill runs.",
+    "headings": [
+      "Data Consolidate",
+      "Inputs",
+      "Workflow",
+      "Approval gates",
+      "Output",
+      "Edge cases and failure modes",
+      "Degradation",
+      "Chain position",
+      "Reference files"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "data-ai"
+    ],
+    "expect_technologies": [],
+    "why": "Unir exportaciones y datos de varias fuentes en un solo conjunto."
+  },
+  {
+    "id": "real-pptx",
+    "name": "pptx",
+    "description": "Use this skill any time a .pptx or .potx file is involved in any way — as input, output, or both. This includes: creating slide decks, pitch decks, or presentations as PowerPoint (.pptx) files; reading, parsing, or extracting text from any .pptx or .potx file (even if the extracted content will be used elsewhere, like in an email, summary, or creating a different type of slide deck); editing, modifying, or updating existing presentations; combining or splitting slide files; working with templates (.potx), layouts, speaker notes, or comments. Trigger whenever the user asks for a PowerPoint or .pptx file, or references a .pptx or .potx filename, regardless of what they plan to do with the content afterward. However, when the user asks for a deck, slides, a slide deck, or a presentation without naming a file format, default to using a dedicated slide-deck artifact type or a separate slides skill if this session offers one; otherwise, use this skill.",
+    "headings": [
+      "PPTX creation, editing, and analysis",
+      "Scripts",
+      "Creating with pptxgenjs — gotchas",
+      "Editing existing decks and templates",
+      "Deck content and flow",
+      "Design Ideas",
+      "QA (Required)",
+      "Converting to Images",
+      "Dependencies"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "media"
+    ],
+    "expect_technologies": [],
+    "why": "Crear y editar presentaciones de PowerPoint."
+  },
+  {
+    "id": "real-canva-branded-presentation",
+    "name": "canva-branded-presentation",
+    "description": "Create on-brand Canva presentations from an outline or brief. Use when the user asks to create a branded presentation, make an on-brand deck, turn an outline into slides, or generate a presentation from a brief. Input can be text directly in the message, a Canva design ID, a reference to a Canva doc by name, or a Canva design link (e.g., https://www.canva.com/design/...).",
+    "headings": [
+      "Canva Branded Presentation Creator",
+      "Workflow",
+      "Presentation Query Format",
+      "Notes"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "media"
+    ],
+    "expect_technologies": [],
+    "why": "Crear presentaciones con la marca del usuario."
+  },
+  {
+    "id": "real-canva-resize-for-social-media",
+    "name": "canva-resize-for-social-media",
+    "description": "Resize a Canva design into multiple social media formats (Facebook post, Facebook story, Instagram post, Instagram story, LinkedIn post). Use this skill when users want to resize Canva designs specifically for multiple social media platforms in one operation, rather than resizing to a single format manually.",
+    "headings": [
+      "Canva Resize for Social Media",
+      "Overview",
+      "Workflow",
+      "Key Implementation Notes"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "media"
+    ],
+    "expect_technologies": [],
+    "why": "Adaptar un diseño a los formatos de las redes sociales."
+  },
+  {
+    "id": "real-find-skills",
+    "name": "find-skills",
+    "description": "Helps users discover and install agent skills when they ask questions like \"how do I do X\", \"find a skill for X\", \"is there a skill that can...\", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.",
+    "headings": [
+      "Find Skills",
+      "When to Use This Skill",
+      "What is the Skills CLI?",
+      "How to Help Users Find Skills",
+      "Common Skill Categories",
+      "Tips for Effective Searches",
+      "When No Skills Are Found"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "agent-tools"
+    ],
+    "expect_technologies": [],
+    "why": "Buscar e instalar skills de agentes: herramientas del agente (5.1 incluye «buscar o crear skills»); «skills» en el nombre suma 2 puntos."
+  },
+  {
+    "id": "real-skill-creator",
+    "name": "skill-creator",
+    "description": "Trigger: new skills, agent instructions, documenting AI usage patterns. Create LLM-first skills with valid frontmatter.",
+    "headings": [
+      "Activation Contract",
+      "Hard Rules",
+      "Decision Gates",
+      "Execution Steps",
+      "Inline Fallback Rules",
+      "Output Contract",
+      "References"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "agent-tools"
+    ],
+    "expect_technologies": [],
+    "why": "Crear skills nuevas: herramientas del agente (5.1 incluye «buscar o crear skills»); «skills» y «frontmatter» en la descripción suman 2 puntos."
+  },
+  {
+    "id": "real-orchestration",
+    "name": "orchestration",
+    "description": "- Run work in separate Orca worker agents and get their results back. Use when the user invokes /orchestration, asks for Orca workers or supervision (monitor, task DAGs, ask/reply, decision gates), or asks to split, parallelize or fan out code changes across agents, worktrees or branches; use Orca workers for those. Also use when the work needs a different agent (such as Codex from Claude) or its own Orca workspace: \"Have Codex (or Claude) review this and report back\" means an Orca worker of that agent. Also use when you are a dispatched worker (a prompt with Task and Dispatch IDs: ask, worker_done). Unless the user asks for Orca workers or a named agent, searches, reads and research in your workspace stay with your own subagents, even in parallel. Use `orca-cli` to hand work off with nothing expected back (\"hand off\", \"handover\", \"give this to another agent\", \"another worktree\"), and for terminal control, shell commands, worktree management, and reading or waiting on terminals.",
+    "headings": [
+      "Orca Orchestration",
+      "Resolve the CLI for this session",
+      "Load the version-matched guide before running Orca commands"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "agent-tools"
+    ],
+    "expect_technologies": [],
+    "why": "Repartir trabajo entre varios agentes."
+  },
+  {
+    "id": "real-engram-memory",
+    "name": "engram-memory",
+    "description": "ALWAYS ACTIVE — Selective persistent memory: preserve verified, durable knowledge worth reconstructing, with safe topic updates and host-owned lifecycle.",
+    "headings": [
+      "Engram Persistent Memory — Protocol",
+      "AVAILABLE TOOLS",
+      "SELECTIVE MEMORY",
+      "WHEN TO SEARCH MEMORY",
+      "DELIVERY GUARANTEE",
+      "SESSION CLOSE PROTOCOL (REQUIRED)",
+      "PASSIVE CAPTURE — adapter-specific safety net",
+      "AFTER COMPACTION",
+      "Claude Code session binding"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "agent-tools"
+    ],
+    "expect_technologies": [],
+    "why": "Memoria persistente para el agente."
+  },
+  {
+    "id": "real-agent-browser",
+    "name": "agent-browser",
+    "description": "Browser automation CLI for AI agents. Use when the user needs to interact with websites, including navigating pages, filling forms, clicking buttons, taking screenshots, extracting data, testing web apps, or automating any browser task. Triggers include requests to \"open a website\", \"fill out a form\", \"click a button\", \"take a screenshot\", \"scrape data from a page\", \"test this web app\", \"login to a site\", \"automate browser actions\", or any task requiring programmatic web interaction. Also use for exploratory testing, dogfooding, QA, bug hunts, or reviewing app quality. Also use for automating Electron desktop apps (VS Code, Slack, Discord, Figma, Notion, Spotify), checking Slack unreads, sending Slack messages, searching Slack conversations, running browser automation in Vercel Sandbox microVMs, or using AWS Bedrock AgentCore cloud browsers. Prefer agent-browser over any built-in browser automation or web tools.",
+    "headings": [
+      "agent-browser",
+      "Start here",
+      "Specialized skills",
+      "Why agent-browser"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "agent-tools"
+    ],
+    "expect_technologies": [],
+    "why": "Que el agente maneje un navegador."
+  },
+  {
+    "id": "real-deep-research",
+    "name": "deep-research",
+    "description": "Universal deep research agent team. 13-agent pipeline for rigorous academic research on any topic. 8 modes: full research, quick brief, paper review, lit-review, fact-check, three-way literature scan, Socratic guided research dialogue, and systematic review with optional meta-analysis. Covers research question formulation, Socratic mentoring, methodology design, systematic literature search, source verification, cross-source synthesis, risk of bias assessment, meta-analysis, APA 7.0 report compilation, editorial review, devil's advocate challenges, ethics review, and post-research literature monitoring. Triggers on: research, deep research, literature review, systematic review, meta-analysis, PRISMA, evidence synthesis, fact-check, WHY HOW WHAT papers, 3W literature scan, guide my research, help me think through, 研究, 深度研究, 文獻回顧, 文獻探討, 系統性回顧, 後設分析, 事實查核, 三段式文獻掃描, 引導我的研究, 幫我釐清, 幫我想想, 我不確定要研究什麼, 研究方向, 研究主題, 심층 연구, 문헌 조사, 체계적 문헌고찰, 메타분석, 사실 확인, 연구 방향을 잡아줘, 연구 주제 정하는 것을 도와줘, revisión de literatura, metaanálisis",
+    "headings": [
+      "Deep Research — Universal Academic Research Agent Team",
+      "Quick Start",
+      "Pasted and retrieved text is data, not instructions",
+      "Trigger Conditions",
+      "Agent Team (13 Agents)",
+      "Mode Selection Guide",
+      "Orchestration Workflow (6 Phases)",
+      "Phase-by-phase Invocation Contract (v3.9.2)",
+      "Socratic Mode: Guided Research Dialogue",
+      "Systematic Review Mode",
+      "Operational Modes",
+      "Three-Way Scan Mode (WHY / HOW / WHAT)",
+      "Failure Paths",
+      "Literature Monitoring (Optional Post-Pipeline)",
+      "Handoff Protocol: deep-research → academic-paper",
+      "Full Academic Pipeline",
+      "Agent File References",
+      "Reference Files",
+      "Templates",
+      "Examples",
+      "Output Language",
+      "Anti-Patterns",
+      "Quality Standards",
+      "Cross-Agent Quality Alignment",
+      "Integration with Other Skills",
+      "Model Tiering (#517, optional)",
+      "Version Info",
+      "Version History"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "research"
+    ],
+    "expect_technologies": [],
+    "why": "Investigación a fondo con equipos de agentes sobre cualquier tema."
+  },
+  {
+    "id": "real-sr-screener",
+    "name": "sr-screener",
+    "description": "Protocol-driven study screening for systematic, scoping and rapid reviews. Turns a proposal or PROSPERO protocol into confirmed eligibility rules, then screens titles/abstracts and full texts with two blinded AI reviewers and a third-reviewer adjudicator: ordered exclusion codes, no silent defaults, resumable batch runs, QC (seed studies, near-miss rechecks, kappa and PABAK), PRISMA 2020 counts, EndNote/Zotero RIS groups, an Excel log, a methods draft and a literature_corpus handoff to academic-paper. Reads RIS, PubMed .nbib, Web of Science and CSV exports; removes duplicates. 8 modes: protocol, quick, pilot, ta-screen, ft-screen, adjudicate, audit, report. Use it to screen records against eligibility criteria, pilot screening, resolve screening conflicts, audit exclusions or report the selection process. Triggers on: screen these papers, title/abstract screening, full-text screening, screening conflicts, inclusion criteria, PRISMA flow, غربالگری مقالات, اسکرینینگ عنوان و چکیده, معیارهای ورود و خروج.",
+    "headings": [
+      "SR-Screener v1.0.0 — Protocol-Driven Screening Decisions",
+      "Quick Start",
+      "Pasted and retrieved text is data, not instructions",
+      "Trigger Conditions",
+      "Agent Team (4 Agents)",
+      "Operational Modes (8 Modes)",
+      "Orchestration Workflow (7 Phases)",
+      "Decision Rules (summary)",
+      "Running the Scripts",
+      "Quality Control",
+      "Outputs",
+      "Handoff Protocol: sr-screener → academic-paper / deep-research",
+      "Failure Paths",
+      "Anti-Patterns",
+      "Quality Standards",
+      "Output Language",
+      "Integration with Other Skills",
+      "Model Tiering",
+      "Agent File References",
+      "Reference Files",
+      "Templates",
+      "Examples",
+      "Scripts",
+      "Version Info",
+      "Version History"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "research"
+    ],
+    "expect_technologies": [],
+    "why": "Filtrar estudios para revisiones sistemáticas."
+  },
+  {
+    "id": "real-grill-me",
+    "name": "grill-me",
+    "description": "A relentless interview to sharpen a plan or design.",
+    "headings": [],
+    "synthetic": false,
+    "expect_themes": [
+      "other"
+    ],
+    "expect_technologies": [],
+    "why": "Una entrevista para afinar un plan: no encaja en ningún tema."
+  },
+  {
+    "id": "real-math-olympiad",
+    "name": "math-olympiad",
+    "description": "Solve competition math problems (IMO, Putnam, USAMO, AIME) with adversarial verification that catches the errors self-verification misses. Activates when asked to 'solve this IMO problem', 'prove this olympiad inequality', 'verify this competition proof', 'find a counterexample', 'is this proof correct', or for any problem with 'IMO', 'Putnam', 'USAMO', 'olympiad', or 'competition math' in it. Uses pure reasoning (no tools) — then a fresh-context adversarial verifier attacks the proof using specific failure patterns, not generic 'check logic'. Outputs calibrated confidence — will say 'no confident solution' rather than bluff. If LaTeX is available, produces a clean PDF after verification passes.",
+    "headings": [
+      "Math Olympiad Solver",
+      "The five things that change outcomes",
+      "When to use which approach",
+      "The Workflow",
+      "Model tier defaults",
+      "For numeric-answer problems (AIME-style)",
+      "Key references",
+      "What makes this different from generic verify-and-refine"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "other"
+    ],
+    "expect_technologies": [],
+    "why": "Resolver problemas de matemáticas de competencia."
+  },
+  {
+    "id": "real-siege",
+    "name": "siege",
+    "description": "Work on one hard mathematics problem in rounds: each round a judge writes a few self-contained questions, independent workers answer them, and the judge keeps a ledger of what is proved, refuted and open, until the judge concludes or the rounds run out, and then a proof.md says plainly what is and is not proved. A run takes hours and dozens of worker runs. Usage: /math-proof:siege [NAME=value settings] <the problem, stated in full, or the path of a file holding it>.",
+    "headings": [
+      "math-proof: siege",
+      "The approach",
+      "Setup",
+      "The round loop — for r = 1, 2, …, MAX_ROUNDS",
+      "The proof tail (after the loop ends, by CONCLUDE, TAIL, or finishing round MAX_ROUNDS)",
+      "Rules that hold throughout",
+      "PLAN BRIEF (round {r} of at most {MAX_ROUNDS}; {CAP}, {HORIZON}, {CONCLUDE_RULE}, {ESC_SUMMARY} and {ESC_WAVE} depend on r, see (a) and below)",
+      "DRAFT BRIEF",
+      "REFINE BRIEF (step name {S} = refine_2, refine_3, … in order)",
+      "SELECT BRIEF",
+      "FINALIZE BRIEF"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "other"
+    ],
+    "expect_technologies": [],
+    "why": "Trabajar un problema de matemáticas difícil por rondas."
+  },
+  {
+    "id": "real-bubbletea-code-review",
+    "name": "bubbletea-code-review",
+    "description": "Reviews BubbleTea TUI code for proper Elm architecture, model/update/view patterns, and Lipgloss styling. Use when reviewing terminal UI code using charmbracelet/bubbletea or charm.land/bubbletea/v2.",
+    "headings": [
+      "BubbleTea Code Review",
+      "Version Baseline Gate (v1 vs v2)",
+      "Hard gates (sequence)",
+      "Quick Reference",
+      "CRITICAL: Avoid False Positives",
+      "Review Checklist",
+      "Critical Patterns",
+      "When to Load References",
+      "Review Questions"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "code-quality",
+      "design"
+    ],
+    "expect_technologies": [
+      "bubbletea"
+    ],
+    "why": "Revisa código de una interfaz de terminal: es revisión de código y también interfaz."
+  },
+  {
+    "id": "real-mcp-csharp-test",
+    "name": "mcp-csharp-test",
+    "description": "Test C# MCP servers at multiple levels: unit tests for individual tools and integration tests using the MCP client SDK. USE FOR: unit testing MCP tool methods, integration testing with in-memory MCP client/server, end-to-end testing via MCP protocol, testing HTTP MCP servers with WebApplicationFactory, mocking dependencies in tool tests, creating evaluations for MCP servers, writing eval questions, measuring tool quality. DO NOT USE FOR: testing MCP clients (this is server testing only), load or performance testing, testing non-.NET MCP servers, debugging server issues (use mcp-csharp-debug).",
+    "headings": [
+      "C# MCP Server Testing",
+      "When to Use",
+      "Stop Signals",
+      "Inputs",
+      "Workflow",
+      "Validation",
+      "Common Pitfalls",
+      "Related Skills",
+      "Reference Files",
+      "More Info"
+    ],
+    "synthetic": false,
+    "expect_themes": [
+      "testing",
+      "agent-tools"
+    ],
+    "expect_technologies": [
+      "dotnet",
+      "mcp"
+    ],
+    "why": "Probar servidores MCP: son pruebas, hechas sobre herramientas para agentes."
+  },
+  {
+    "id": "syn-tie-two-themes",
+    "name": "notes-helper",
+    "description": "Helps with tests and secrets in a project.",
+    "headings": [
+      "Mocks",
+      "Authentication"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Empate exacto de 2 puntos entre dos temas; no hay una skill real con ese empate.",
+    "edge": "tie",
+    "expect_themes": [
+      "testing",
+      "security"
+    ],
+    "expect_technologies": [],
+    "why": "Cubre pruebas y manejo de secretos a la vez; con los mismos puntos gana el tema que va primero en la tabla."
+  },
+  {
+    "id": "syn-tie-three-way-name",
+    "name": "ui-docker-sql",
+    "description": "",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Empate de tres temas, solo se pueden mostrar dos.",
+    "edge": "tie",
+    "expect_themes": [
+      "design",
+      "devops"
+    ],
+    "expect_technologies": [
+      "docker",
+      "sql"
+    ],
+    "why": "Tres temas con 2 puntos cada uno por el nombre: se queda con los dos primeros de la tabla, nunca tres."
+  },
+  {
+    "id": "syn-threshold-exact-name",
+    "name": "docker-helper",
+    "description": "Does helpful things for people.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Umbral exacto de 2 puntos solo por el nombre.",
+    "edge": "threshold",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [
+      "docker"
+    ],
+    "why": "Docker en el nombre ya es de despliegue: el nombre vale 2 puntos y alcanza el umbral por sí solo."
+  },
+  {
+    "id": "syn-threshold-exact-desc-heads",
+    "name": "assistant",
+    "description": "Explains kubernetes concepts for newcomers.",
+    "headings": [
+      "Kubernetes basics"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Umbral exacto de 2 puntos (1 en descripción + 1 en títulos).",
+    "edge": "threshold",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [
+      "kubernetes"
+    ],
+    "why": "Habla de Kubernetes: 1 punto en la descripción y 1 en los títulos suman el mínimo de 2."
+  },
+  {
+    "id": "syn-threshold-exact-two-keywords-desc",
+    "name": "assistant",
+    "description": "Explains docker and kubernetes.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Umbral exacto con dos palabras clave distintas en un solo campo.",
+    "edge": "threshold",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [],
+    "why": "Dos palabras distintas de despliegue en la descripción suman 2 puntos, aunque cada tecnología sola solo llega a 1."
+  },
+  {
+    "id": "syn-threshold-below-one-point",
+    "name": "assistant",
+    "description": "Mentions docker once.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Justo debajo del umbral: 1 punto.",
+    "edge": "threshold",
+    "expect_themes": [
+      "other"
+    ],
+    "expect_technologies": [],
+    "why": "Una sola mención de Docker (1 punto) no alcanza el umbral: no se puede decir de qué trata."
+  },
+  {
+    "id": "syn-repeat-desc-only",
+    "name": "assistant",
+    "description": "Docker docker docker docker docker.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Palabra repetida en la descripción.",
+    "edge": "repeat",
+    "expect_themes": [
+      "other"
+    ],
+    "expect_technologies": [],
+    "why": "Repetir una palabra no la hace más importante: cuenta una vez por campo, y 1 punto no alcanza."
+  },
+  {
+    "id": "syn-repeat-desc-plus-heading",
+    "name": "assistant",
+    "description": "Docker docker docker.",
+    "headings": [
+      "Docker"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Palabra repetida: 1 punto por campo.",
+    "edge": "repeat",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [
+      "docker"
+    ],
+    "why": "La palabra suma una vez en la descripción y una vez en los títulos: 2 puntos, justo el umbral."
+  },
+  {
+    "id": "syn-repeat-name-twice",
+    "name": "docker-docker-docker",
+    "description": "Test test test.",
+    "headings": [
+      "Tests"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Palabra repetida en el nombre; si se contara cada repetición saldría solo devops.",
+    "edge": "repeat",
+    "expect_themes": [
+      "testing",
+      "devops"
+    ],
+    "expect_technologies": [
+      "docker"
+    ],
+    "why": "Docker repetido en el nombre vale 2 puntos, no 6: queda empatado con las pruebas y gana el que va primero en la tabla."
+  },
+  {
+    "id": "syn-headings-single-field",
+    "name": "assistant",
+    "description": "",
+    "headings": [
+      "Docker",
+      "Docker setup",
+      "Docker tips"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Palabra repetida entre varios títulos.",
+    "edge": "repeat",
+    "expect_themes": [
+      "other"
+    ],
+    "expect_technologies": [],
+    "why": "Todos los títulos juntos son un solo campo: Docker en tres títulos sigue siendo 1 punto."
+  },
+  {
+    "id": "syn-headings-two-keywords",
+    "name": "assistant",
+    "description": "",
+    "headings": [
+      "Docker",
+      "Kubernetes"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Dos palabras clave distintas en el campo de títulos.",
+    "edge": "threshold",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [],
+    "why": "Dos palabras distintas en los títulos suman 2 puntos."
+  },
+  {
+    "id": "syn-sixty-exact-enters",
+    "name": "testing-notes",
+    "description": "Tests tdd secrets vulnerability.",
+    "headings": [
+      "Coverage",
+      "Threat"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Límite exacto del 60 % (3 de 5); no hay una skill real con esos puntos.",
+    "edge": "sixty",
+    "expect_themes": [
+      "testing",
+      "security"
+    ],
+    "expect_technologies": [],
+    "why": "Pruebas con 5 puntos y seguridad con 3: 3 es justo el 60 % de 5, y el 60 % entra."
+  },
+  {
+    "id": "syn-sixty-just-below",
+    "name": "testing-notes",
+    "description": "Tests tdd mocks fixtures secrets vulnerability threat.",
+    "headings": [
+      "Coverage",
+      "Audit"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Justo debajo del 60 % (4 de 7).",
+    "edge": "sixty",
+    "expect_themes": [
+      "testing"
+    ],
+    "expect_technologies": [],
+    "why": "Pruebas con 7 puntos y seguridad con 4: 4 es el 57 % de 7, justo debajo del 60 %, así que solo queda pruebas."
+  },
+  {
+    "id": "syn-sixty-three-vs-two",
+    "name": "docker-helper",
+    "description": "Kubernetes. Tests.",
+    "headings": [
+      "Mocks"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Segundo tema con exactamente 2 puntos y más del 60 %.",
+    "edge": "sixty",
+    "expect_themes": [
+      "devops",
+      "testing"
+    ],
+    "expect_technologies": [
+      "docker"
+    ],
+    "why": "Despliegue con 3 puntos y pruebas con 2: 2 es el 67 % de 3 y llega al mínimo de 2 puntos."
+  },
+  {
+    "id": "syn-sixty-two-points-fifty-percent",
+    "name": "docker-helper",
+    "description": "Kubernetes helm. Tests.",
+    "headings": [
+      "Mocks"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Segundo tema con 2 puntos pero menos del 60 %.",
+    "edge": "sixty",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [
+      "docker",
+      "kubernetes"
+    ],
+    "why": "Despliegue con 4 puntos y pruebas con 2: 2 llega al mínimo pero es solo el 50 % de 4."
+  },
+  {
+    "id": "syn-second-below-threshold",
+    "name": "docker-helper",
+    "description": "Mentions tests once.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Segundo tema con 1 punto (60 % cumplido pero sin el mínimo).",
+    "edge": "sixty",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [
+      "docker"
+    ],
+    "why": "Despliegue con 2 puntos y pruebas con 1: el segundo no llega al mínimo de 2."
+  },
+  {
+    "id": "syn-name-separators",
+    "name": "ci_cd/helper",
+    "description": "Does helpful things for people.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Separadores _ y / en el nombre.",
+    "edge": "name",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [],
+    "why": "El nombre ci_cd/helper se separa en ci, cd y helper: integración y entrega continuas."
+  },
+  {
+    "id": "syn-name-beats-description",
+    "name": "sql-explorer",
+    "description": "Shows ui and css previews.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Coincidencia en el nombre contra coincidencias en la descripción.",
+    "edge": "name",
+    "expect_themes": [
+      "design",
+      "data-ai"
+    ],
+    "expect_technologies": [
+      "sql"
+    ],
+    "why": "Muestra vistas con interfaz y CSS, pero el nombre habla de SQL: ambos pesan igual."
+  },
+  {
+    "id": "syn-empty-description-with-headings",
+    "name": "test-helper",
+    "description": "",
+    "headings": [
+      "Testing patterns",
+      "Mocks and fixtures"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Descripción vacía.",
+    "edge": "empty",
+    "expect_themes": [
+      "testing"
+    ],
+    "expect_technologies": [],
+    "why": "Sin descripción, el nombre y los títulos dicen que son pruebas."
+  },
+  {
+    "id": "syn-empty-everything",
+    "name": "notes",
+    "description": "",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Nombre sin palabras clave, descripción vacía y sin títulos.",
+    "edge": "empty",
+    "expect_themes": [
+      "other"
+    ],
+    "expect_technologies": [],
+    "why": "No hay nada que diga de qué trata."
+  },
+  {
+    "id": "syn-punctuation-separators",
+    "name": "assistant",
+    "description": "Runs tests,coverage;mocks.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Puntuación como separador de palabras.",
+    "edge": "tokenization",
+    "expect_themes": [
+      "testing"
+    ],
+    "expect_technologies": [],
+    "why": "Pruebas, cobertura y mocks pegados por signos de puntuación: las palabras se separan por cualquier carácter que no sea letra o dígito."
+  },
+  {
+    "id": "syn-case-insensitive",
+    "name": "assistant",
+    "description": "KUBERNETES and Docker.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Mayúsculas.",
+    "edge": "tokenization",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [],
+    "why": "Mayúsculas y minúsculas dan igual."
+  },
+  {
+    "id": "syn-spanish-description",
+    "name": "asistente",
+    "description": "Despliega contenedores con docker y kubernetes.",
+    "headings": [
+      "Uso"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Descripción en español.",
+    "edge": "tokenization",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [],
+    "why": "Despliega contenedores con Docker y Kubernetes; las palabras en español no cuentan, pero Docker y Kubernetes sí."
+  },
+  {
+    "id": "syn-tech-multiple-sorted",
+    "name": "python-docker-react",
+    "description": "Does helpful things for people.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Varias tecnologías, sin límite de cantidad.",
+    "edge": "tech",
+    "expect_themes": [
+      "devops"
+    ],
+    "expect_technologies": [
+      "docker",
+      "python",
+      "react"
+    ],
+    "why": "Tres tecnologías por el nombre; salen ordenadas alfabéticamente."
+  },
+  {
+    "id": "syn-tech-go-word",
+    "name": "assistant",
+    "description": "Where to go next? Go ahead.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "La palabra go repetida: 1 punto.",
+    "edge": "tech",
+    "expect_themes": [
+      "other"
+    ],
+    "expect_technologies": [],
+    "why": "La palabra go suelta del inglés cuenta como 1 punto y no alcanza el umbral para ser tecnología."
+  },
+  {
+    "id": "syn-tech-golang-name",
+    "name": "golang-helper",
+    "description": "Does helpful things for people.",
+    "headings": [],
+    "synthetic": true,
+    "synthetic_reason": "Tecnología sin tema.",
+    "edge": "tech",
+    "expect_themes": [
+      "other"
+    ],
+    "expect_technologies": [
+      "go"
+    ],
+    "why": "El nombre dice Go: es la tecnología, aunque no haya un tema claro."
+  },
+  {
+    "id": "syn-other-no-keywords",
+    "name": "gratitude-journal",
+    "description": "Helps you write down three good things each evening.",
+    "headings": [
+      "Journal",
+      "Evening routine"
+    ],
+    "synthetic": true,
+    "synthetic_reason": "Ninguna palabra clave.",
+    "edge": "other",
+    "expect_themes": [
+      "other"
+    ],
+    "expect_technologies": [],
+    "why": "Un diario de gratitud no encaja en ninguna lista."
+  }
+]

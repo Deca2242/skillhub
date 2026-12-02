@@ -1,0 +1,21 @@
+$ skillhub scan
+NAME                                   SOURCE       AGENT                                                          STATE         PROBLEMS
+accessibility                          skills lock  store, pi, droid, junie, kilo, kiro-cli, qwen-code             disabled      broken link
+agent-browser                          skills lock  store, claude-code                                             not reviewed  —
+archify                                skills lock  store, claude-code                                             not reviewed  —
+brainstorming                          no source    codex                                                          no source     —
+computer-use (also orca-computer-use)  skills lock  store, claude-code                                             not reviewed  modified locally
+domain-driven-design                   skills lock  store, devin, droid, junie, kilo, kiro-cli                     disabled      broken link
+find-skills                            skills lock  store, claude-code, pi                                         not reviewed  —
+git-guardrails-claude-code             skills lock  store, junie, kilo, kiro-cli                                   disabled      broken link
+grill-me                               skills lock  store, claude-code                                             not reviewed  —
+grill-with-docs                        skills lock  store, claude-code                                             not reviewed  —
+humanizer                              no source    claude-code                                                    no source     —
+i-have-adhd                            no source    store, claude-code, codex, cursor, gemini-cli, github-copilot  no source     —
+karpathy-guidelines                    git clone    claude-code                                                    not reviewed  —
+orca-cli                               skills lock  store, claude-code                                             not reviewed  modified locally
+orchestration                          skills lock  store, antigravity, claude-code                                not reviewed  modified locally
+requirements-elicitation               no source    cursor, gemini-cli, github-copilot, kilo, kiro-cli             no source     duplicate
+web-quality-audit                      skills lock  store, pi, devin, kilo, kiro-cli, qwen-code                    disabled      broken link
+--- stderr ---
+--- exit 0 ---

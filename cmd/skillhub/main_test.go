@@ -148,3 +148,29 @@ func TestNoCommandWithoutATerminalShowsTheHelp(t *testing.T) {
 		t.Errorf("no command = exit %d, stdout %q", code, stdout)
 	}
 }
+
+func TestComposeWiresTheCopyOfSkillsIntoTheCurrentProject(t *testing.T) {
+	base := t.TempDir()
+	dest, origin := filepath.Join(base, "dest"), filepath.Join(base, "origin")
+	for rel, content := range map[string]string{
+		"origin/.agents/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: Demo.\n---\n",
+		"dest/README.md":                       "# dest\n",
+	} {
+		p := filepath.Join(base, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dest)
+	stdout, stderr, code := runFiles(t, "project", "copy", "--from", origin, "--skill", "alpha", "--dry-run")
+	if code != 0 || !strings.Contains(stdout, "Plan: Copiar 1 skills a este proyecto desde "+origin) || stderr != "" {
+		t.Fatalf("project copy --dry-run = exit %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+	entries, err := os.ReadDir(dest)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "README.md" {
+		t.Fatalf("the dry run wrote in the project: %v, %v", entries, err)
+	}
+}

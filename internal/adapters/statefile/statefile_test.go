@@ -294,7 +294,7 @@ func TestStateWritesVersion2AndRejectsUnknownVersionOrFields(t *testing.T) {
 		body string
 	}{
 		{name: "broken json", body: `{not json`},
-		{name: "version 2 with unknown field", body: `{"version": 2, "packs": [{"name":"p"}], "candidates": [], "skips": []}`},
+		{name: "version 2 with unknown field", body: `{"version": 2, "extra": [{"name":"p"}], "candidates": [], "skips": []}`},
 		{name: "version 0", body: `{"version": 0, "candidates": [], "skips": []}`},
 		{name: "version 3", body: `{"version": 3, "candidates": [], "skips": []}`},
 		{name: "unknown field with version 1", body: `{"version": 1, "extra": true, "candidates": [], "skips": []}`},

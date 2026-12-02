@@ -223,7 +223,7 @@ func TestTUIRefusesGitCloneRemoval(t *testing.T) {
 	if err != nil {
 		t.Fatalf("app.New: %v", err)
 	}
-	m := openSized(t, a, 120, 40)
+	m := openListSized(t, a, 120, 40)
 	selectSkill(t, m, "gitlab-only")
 	gotGit := screen(m)
 	if strings.Contains(gotGit, text.TUIActionRemove) || strings.Contains(gotGit, "Instalación manual") {
@@ -248,7 +248,7 @@ func TestTUIRefusesGitCloneRemoval(t *testing.T) {
 // warning, clone path, and affected skills without writing anything.
 func TestTUIPluginSkillShowsProviderAndGuidance(t *testing.T) {
 	mc := newMachine(t)
-	m := openSized(t, mc.newApp(), 120, 40)
+	m := openListSized(t, mc.newApp(), 120, 40)
 	selectSkill(t, m, "karpathy-guidelines")
 
 	got := screen(m)
@@ -385,7 +385,7 @@ func TestTUIGroupedCopiesManualAndProtectedLabels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("app.New: %v", err)
 	}
-	m := openSized(t, a, 120, 40)
+	m := openListSized(t, a, 120, 40)
 
 	selectSkill(t, m, "shared-copy")
 	got := screen(m)
@@ -395,7 +395,7 @@ func TestTUIGroupedCopiesManualAndProtectedLabels(t *testing.T) {
 		}
 	}
 
-	m = openSized(t, a, 120, 40)
+	m = openListSized(t, a, 120, 40)
 	selectSkill(t, m, "mixed-copy")
 	gotMixed := screen(m)
 	if !strings.Contains(gotMixed, text.TUIRowUnmanaged) {
@@ -408,7 +408,7 @@ func TestTUIGroupedCopiesManualAndProtectedLabels(t *testing.T) {
 		t.Errorf("mixed-copy lacks %q for its eligible copy:\n%s", text.TUIActionRemoveComplete, gotMixed)
 	}
 
-	m = openSized(t, a, 120, 40)
+	m = openListSized(t, a, 120, 40)
 	selectSkill(t, m, "profile-only")
 	gotProfile := screen(m)
 	if strings.Contains(gotProfile, "Instalación manual") || strings.Contains(gotProfile, text.TUIActionRemove) {
@@ -432,7 +432,7 @@ func TestTUIWorktreeAndIncompleteGitNotManual(t *testing.T) {
 
 	a := mc.newApp()
 	for _, name := range []string{"wt-skill", "deep-skill"} {
-		m := openSized(t, a, 120, 40)
+		m := openListSized(t, a, 120, 40)
 		selectSkill(t, m, name)
 		got := screen(m)
 		if !strings.Contains(got, text.TUIRowUnmanaged) {

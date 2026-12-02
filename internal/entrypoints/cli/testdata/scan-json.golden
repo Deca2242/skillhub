@@ -1,0 +1,644 @@
+[
+  {
+    "id": "lock:accessibility",
+    "name": "accessibility",
+    "aliases": [],
+    "description": "accessibility",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "owner/accessibility",
+        "skill_path": "skills/accessibility/SKILL.md",
+        "folder_hash": "a8724a01c5aa5fd4e17b178ce39f481a765c53a5"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/OFF/accessibility",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "a8724a01c5aa5fd4e17b178ce39f481a765c53a5"
+      },
+      {
+        "path": "~/.pi/agent/skills/accessibility",
+        "agent_id": "pi",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.factory/skills/accessibility",
+        "agent_id": "droid",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.junie/skills/accessibility",
+        "agent_id": "junie",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.kilocode/skills/accessibility",
+        "agent_id": "kilo",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.kiro/skills/accessibility",
+        "agent_id": "kiro-cli",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.qwen/skills/accessibility",
+        "agent_id": "qwen-code",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      }
+    ],
+    "state": "disabled",
+    "issues": [
+      "broken_link"
+    ]
+  },
+  {
+    "id": "lock:agent-browser",
+    "name": "agent-browser",
+    "aliases": [],
+    "description": "agent-browser",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "owner/agent-browser",
+        "skill_path": "skills/agent-browser/SKILL.md",
+        "folder_hash": "e0797ae82961b97df4da3020cfc1f84ea8bdc72e"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/agent-browser",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "e0797ae82961b97df4da3020cfc1f84ea8bdc72e"
+      },
+      {
+        "path": "~/.claude/skills/agent-browser",
+        "agent_id": "claude-code",
+        "kind": "symlink",
+        "content_tree_sha": "e0797ae82961b97df4da3020cfc1f84ea8bdc72e"
+      }
+    ],
+    "state": "unchecked",
+    "issues": []
+  },
+  {
+    "id": "lock:archify",
+    "name": "archify",
+    "aliases": [],
+    "description": "archify",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "owner/archify",
+        "skill_path": "skills/archify/SKILL.md",
+        "folder_hash": "4ab496220ff41c2a9dcbf84ed8c8bd97f386b9b8"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/archify",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "4ab496220ff41c2a9dcbf84ed8c8bd97f386b9b8"
+      },
+      {
+        "path": "~/.claude/skills/archify",
+        "agent_id": "claude-code",
+        "kind": "symlink",
+        "content_tree_sha": "4ab496220ff41c2a9dcbf84ed8c8bd97f386b9b8"
+      }
+    ],
+    "state": "unchecked",
+    "issues": []
+  },
+  {
+    "id": "dir:.codex/skills/brainstorming",
+    "name": "brainstorming",
+    "aliases": [],
+    "description": "codex only",
+    "origin": {
+      "kind": "none"
+    },
+    "locations": [
+      {
+        "path": "~/.codex/skills/brainstorming",
+        "agent_id": "codex",
+        "kind": "real",
+        "content_tree_sha": "befedf76a3df4e6ddbd8214e7d9cf8e20871caef"
+      }
+    ],
+    "state": "no_origin",
+    "issues": []
+  },
+  {
+    "id": "lock:computer-use",
+    "name": "computer-use",
+    "aliases": [
+      "orca-computer-use"
+    ],
+    "description": "computer use",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "stablyai/orca",
+        "skill_path": "skills/computer-use/SKILL.md",
+        "folder_hash": "0000000000000000000000000000000000000000"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/computer-use",
+        "agent_id": "store",
+        "kind": "symlink",
+        "content_tree_sha": "07d52b0a3b32e9ccfb701afe93bdfa3568d705b9"
+      },
+      {
+        "path": "~/.agents/skills/orca-computer-use",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "07d52b0a3b32e9ccfb701afe93bdfa3568d705b9"
+      },
+      {
+        "path": "~/.claude/skills/computer-use",
+        "agent_id": "claude-code",
+        "kind": "symlink",
+        "content_tree_sha": "07d52b0a3b32e9ccfb701afe93bdfa3568d705b9"
+      }
+    ],
+    "state": "unchecked",
+    "issues": [
+      "locally_modified"
+    ]
+  },
+  {
+    "id": "lock:domain-driven-design",
+    "name": "domain-driven-design",
+    "aliases": [],
+    "description": "domain-driven-design",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "owner/domain-driven-design",
+        "skill_path": "skills/domain-driven-design/SKILL.md",
+        "folder_hash": "951a6081d1311bb1cb1debba4fffb6e5c37dcc93"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/OFF/domain-driven-design",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "951a6081d1311bb1cb1debba4fffb6e5c37dcc93"
+      },
+      {
+        "path": "~/.config/devin/skills/domain-driven-design",
+        "agent_id": "devin",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.factory/skills/domain-driven-design",
+        "agent_id": "droid",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.junie/skills/domain-driven-design",
+        "agent_id": "junie",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.kilocode/skills/domain-driven-design",
+        "agent_id": "kilo",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.kiro/skills/domain-driven-design",
+        "agent_id": "kiro-cli",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      }
+    ],
+    "state": "disabled",
+    "issues": [
+      "broken_link"
+    ]
+  },
+  {
+    "id": "lock:find-skills",
+    "name": "find-skills",
+    "aliases": [],
+    "description": "find-skills",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "owner/find-skills",
+        "skill_path": "skills/find-skills/SKILL.md",
+        "folder_hash": "aab3b5a0ebccc381c5a654f3801fd892371d1a30"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/find-skills",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "aab3b5a0ebccc381c5a654f3801fd892371d1a30"
+      },
+      {
+        "path": "~/.claude/skills/find-skills",
+        "agent_id": "claude-code",
+        "kind": "symlink",
+        "content_tree_sha": "aab3b5a0ebccc381c5a654f3801fd892371d1a30"
+      },
+      {
+        "path": "~/.pi/agent/skills/find-skills",
+        "agent_id": "pi",
+        "kind": "symlink",
+        "content_tree_sha": "aab3b5a0ebccc381c5a654f3801fd892371d1a30"
+      }
+    ],
+    "state": "unchecked",
+    "issues": []
+  },
+  {
+    "id": "lock:git-guardrails-claude-code",
+    "name": "git-guardrails-claude-code",
+    "aliases": [],
+    "description": "git-guardrails-claude-code",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "owner/git-guardrails-claude-code",
+        "skill_path": "skills/git-guardrails-claude-code/SKILL.md",
+        "folder_hash": "10c6f7cd0a9a2169cd9bc26e763f392383cf3510"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/OFF/git-guardrails-claude-code",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "10c6f7cd0a9a2169cd9bc26e763f392383cf3510"
+      },
+      {
+        "path": "~/.junie/skills/git-guardrails-claude-code",
+        "agent_id": "junie",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.kilocode/skills/git-guardrails-claude-code",
+        "agent_id": "kilo",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.kiro/skills/git-guardrails-claude-code",
+        "agent_id": "kiro-cli",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      }
+    ],
+    "state": "disabled",
+    "issues": [
+      "broken_link"
+    ]
+  },
+  {
+    "id": "lock:grill-me",
+    "name": "grill-me",
+    "aliases": [],
+    "description": "grill-me",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "owner/grill-me",
+        "skill_path": "skills/grill-me/SKILL.md",
+        "folder_hash": "f46c361db34a61a67180b92a83cfa54ec474f08d"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/grill-me",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "f46c361db34a61a67180b92a83cfa54ec474f08d"
+      },
+      {
+        "path": "~/.claude/skills/grill-me",
+        "agent_id": "claude-code",
+        "kind": "symlink",
+        "content_tree_sha": "f46c361db34a61a67180b92a83cfa54ec474f08d"
+      }
+    ],
+    "state": "unchecked",
+    "issues": []
+  },
+  {
+    "id": "lock:grill-with-docs",
+    "name": "grill-with-docs",
+    "aliases": [],
+    "description": "grill-with-docs",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "owner/grill-with-docs",
+        "skill_path": "skills/grill-with-docs/SKILL.md",
+        "folder_hash": "1f757b36d8adc2e34b6b7f8f80ef94306fcfc796"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/grill-with-docs",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "1f757b36d8adc2e34b6b7f8f80ef94306fcfc796"
+      },
+      {
+        "path": "~/.claude/skills/grill-with-docs",
+        "agent_id": "claude-code",
+        "kind": "symlink",
+        "content_tree_sha": "1f757b36d8adc2e34b6b7f8f80ef94306fcfc796"
+      }
+    ],
+    "state": "unchecked",
+    "issues": []
+  },
+  {
+    "id": "dir:.claude/skills/humanizer",
+    "name": "humanizer",
+    "aliases": [],
+    "description": "own copy",
+    "origin": {
+      "kind": "none"
+    },
+    "locations": [
+      {
+        "path": "~/.claude/skills/humanizer",
+        "agent_id": "claude-code",
+        "kind": "real",
+        "content_tree_sha": "73eaa7d71348267fde7dbd31df2d8b36937d6707"
+      }
+    ],
+    "state": "no_origin",
+    "issues": []
+  },
+  {
+    "id": "dir:.agents/skills/i-have-adhd",
+    "name": "i-have-adhd",
+    "aliases": [],
+    "description": "manual",
+    "origin": {
+      "kind": "none"
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/i-have-adhd",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "f993dcab583138f76d4b8e3a25c76123939d310d"
+      },
+      {
+        "path": "~/.claude/skills/i-have-adhd",
+        "agent_id": "claude-code",
+        "kind": "symlink",
+        "content_tree_sha": "f993dcab583138f76d4b8e3a25c76123939d310d"
+      },
+      {
+        "path": "~/.codex/skills/i-have-adhd",
+        "agent_id": "codex",
+        "kind": "symlink",
+        "content_tree_sha": "f993dcab583138f76d4b8e3a25c76123939d310d"
+      },
+      {
+        "path": "~/.cursor/skills/i-have-adhd",
+        "agent_id": "cursor",
+        "kind": "symlink",
+        "content_tree_sha": "f993dcab583138f76d4b8e3a25c76123939d310d"
+      },
+      {
+        "path": "~/.gemini/skills/i-have-adhd",
+        "agent_id": "gemini-cli",
+        "kind": "symlink",
+        "content_tree_sha": "f993dcab583138f76d4b8e3a25c76123939d310d"
+      },
+      {
+        "path": "~/.copilot/skills/i-have-adhd",
+        "agent_id": "github-copilot",
+        "kind": "symlink",
+        "content_tree_sha": "f993dcab583138f76d4b8e3a25c76123939d310d"
+      }
+    ],
+    "state": "no_origin",
+    "issues": []
+  },
+  {
+    "id": "git:.claude/skills/andrej-karpathy-skills/skills/karpathy-guidelines",
+    "name": "karpathy-guidelines",
+    "aliases": [],
+    "description": "plugin",
+    "origin": {
+      "kind": "git_clone",
+      "git_clone": {
+        "root": "~/.claude/skills/andrej-karpathy-skills",
+        "remote": "https://github.com/multica-ai/andrej-karpathy-skills.git",
+        "branch": "main",
+        "upstream": "origin/main",
+        "head": "1111111111111111111111111111111111111111"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.claude/skills/andrej-karpathy-skills/skills/karpathy-guidelines",
+        "agent_id": "claude-code",
+        "kind": "real",
+        "content_tree_sha": "c99b3f690cd3ce6bd7deaa6b4833118b0aa4e950"
+      }
+    ],
+    "state": "unchecked",
+    "issues": []
+  },
+  {
+    "id": "lock:orca-cli",
+    "name": "orca-cli",
+    "aliases": [],
+    "description": "orca-cli",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "stablyai/orca",
+        "skill_path": "skills/orca-cli/SKILL.md",
+        "folder_hash": "0000000000000000000000000000000000000000"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/orca-cli",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "198e1b28e6bf64093c1d05668905cc04ccd41f1a"
+      },
+      {
+        "path": "~/.claude/skills/orca-cli",
+        "agent_id": "claude-code",
+        "kind": "symlink",
+        "content_tree_sha": "198e1b28e6bf64093c1d05668905cc04ccd41f1a"
+      }
+    ],
+    "state": "unchecked",
+    "issues": [
+      "locally_modified"
+    ]
+  },
+  {
+    "id": "lock:orchestration",
+    "name": "orchestration",
+    "aliases": [],
+    "description": "orchestration",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "stablyai/orca",
+        "skill_path": "skills/orchestration/SKILL.md",
+        "folder_hash": "0000000000000000000000000000000000000000"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/orchestration",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "27216565ed5b850bf17fa0c2b1af3609c8708215"
+      },
+      {
+        "path": "~/.gemini/config/skills/orchestration",
+        "agent_id": "antigravity",
+        "kind": "symlink",
+        "content_tree_sha": "27216565ed5b850bf17fa0c2b1af3609c8708215"
+      },
+      {
+        "path": "~/.claude/skills/orchestration",
+        "agent_id": "claude-code",
+        "kind": "symlink",
+        "content_tree_sha": "27216565ed5b850bf17fa0c2b1af3609c8708215"
+      }
+    ],
+    "state": "unchecked",
+    "issues": [
+      "locally_modified"
+    ]
+  },
+  {
+    "id": "dir:.cursor/skills/requirements-elicitation",
+    "name": "requirements-elicitation",
+    "aliases": [],
+    "description": "copied by hand",
+    "origin": {
+      "kind": "none"
+    },
+    "locations": [
+      {
+        "path": "~/.cursor/skills/requirements-elicitation",
+        "agent_id": "cursor",
+        "kind": "real",
+        "content_tree_sha": "aa1cec755fd9e856fc2954118df07cb72b713590"
+      },
+      {
+        "path": "~/.gemini/skills/requirements-elicitation",
+        "agent_id": "gemini-cli",
+        "kind": "real",
+        "content_tree_sha": "aa1cec755fd9e856fc2954118df07cb72b713590"
+      },
+      {
+        "path": "~/.copilot/skills/requirements-elicitation",
+        "agent_id": "github-copilot",
+        "kind": "real",
+        "content_tree_sha": "aa1cec755fd9e856fc2954118df07cb72b713590"
+      },
+      {
+        "path": "~/.kilocode/skills/requirements-elicitation",
+        "agent_id": "kilo",
+        "kind": "real",
+        "content_tree_sha": "aa1cec755fd9e856fc2954118df07cb72b713590"
+      },
+      {
+        "path": "~/.kiro/skills/requirements-elicitation",
+        "agent_id": "kiro-cli",
+        "kind": "real",
+        "content_tree_sha": "aa1cec755fd9e856fc2954118df07cb72b713590"
+      }
+    ],
+    "state": "no_origin",
+    "issues": [
+      "duplicate"
+    ]
+  },
+  {
+    "id": "lock:web-quality-audit",
+    "name": "web-quality-audit",
+    "aliases": [],
+    "description": "web-quality-audit",
+    "origin": {
+      "kind": "lock",
+      "lock": {
+        "source": "owner/web-quality-audit",
+        "skill_path": "skills/web-quality-audit/SKILL.md",
+        "folder_hash": "aa8854be205dbb8b9c2584dd1b5d05def5903f8e"
+      }
+    },
+    "locations": [
+      {
+        "path": "~/.agents/skills/OFF/web-quality-audit",
+        "agent_id": "store",
+        "kind": "real",
+        "content_tree_sha": "aa8854be205dbb8b9c2584dd1b5d05def5903f8e"
+      },
+      {
+        "path": "~/.pi/agent/skills/web-quality-audit",
+        "agent_id": "pi",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.config/devin/skills/web-quality-audit",
+        "agent_id": "devin",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.kilocode/skills/web-quality-audit",
+        "agent_id": "kilo",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.kiro/skills/web-quality-audit",
+        "agent_id": "kiro-cli",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      },
+      {
+        "path": "~/.qwen/skills/web-quality-audit",
+        "agent_id": "qwen-code",
+        "kind": "broken_link",
+        "content_tree_sha": ""
+      }
+    ],
+    "state": "disabled",
+    "issues": [
+      "broken_link"
+    ]
+  }
+]

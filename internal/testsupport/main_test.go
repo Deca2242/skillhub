@@ -48,7 +48,7 @@ func TestMainPointsHomeAndXDGIntoATemporaryRoot(t *testing.T) {
 	if isWithin(root, realHome) {
 		t.Fatalf("the test root %q is inside the real home %q", root, realHome)
 	}
-	for _, key := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "TMPDIR"} {
+	for _, key := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "TMPDIR", "GOTMPDIR"} {
 		value := os.Getenv(key)
 		if value == root || !isWithin(value, root) {
 			t.Errorf("%s = %q, want a directory inside the test root %q", key, value, root)
@@ -159,6 +159,7 @@ func TestMainCleansTheEnvironmentAndRemovesItsRoot(t *testing.T) {
 		"SSH_ASKPASS=/planted/ssh-askpass",
 		"GIT_SSH_COMMAND=ssh -i /planted/key",
 		"GIT_SSH=/planted/ssh",
+		"GOTMPDIR=/planted/gotmp",
 	})
 	if res.ExitCode != 0 {
 		t.Fatalf("child run exited %d\nstdout: %s\nstderr: %s", res.ExitCode, res.Stdout, res.Stderr)
@@ -186,6 +187,9 @@ func TestMainCleansTheEnvironmentAndRemovesItsRoot(t *testing.T) {
 	childRoot := filepath.Dir(report["HOME"])
 	if childRoot == filepath.Dir(os.Getenv("HOME")) {
 		t.Fatalf("the child reused this run's root %q", childRoot)
+	}
+	if !isWithin(report["GOTMPDIR"], childRoot) {
+		t.Errorf("child GOTMPDIR = %q, want a directory inside the child root %q", report["GOTMPDIR"], childRoot)
 	}
 	if _, err := os.Stat(childRoot); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the child root %q still exists after the run: %v", childRoot, err)
@@ -257,7 +261,7 @@ func TestChildProcess(t *testing.T) {
 		t.Skip("helper for tests that run Main in a child process")
 	case "report":
 		report := map[string]string{}
-		keys := []string{"HOME", "XDG_SESSION_TYPE", "XDG_PLANTED", "GH_TOKEN", "GITHUB_TOKEN", "DBUS_SESSION_BUS_ADDRESS"}
+		keys := []string{"HOME", "GOTMPDIR", "XDG_SESSION_TYPE", "XDG_PLANTED", "GH_TOKEN", "GITHUB_TOKEN", "DBUS_SESSION_BUS_ADDRESS"}
 		for _, key := range append(keys, gitCredentialVars...) {
 			value, ok := os.LookupEnv(key)
 			if !ok {

@@ -99,7 +99,7 @@ func beforeEarlierStep(p Plan, i int, img Image) bool {
 // dryRollback walks steps last..0 over the disk as the rollback would, and
 // reports the first foreign object. It changes nothing.
 func (e *Engine) dryRollback(p Plan, last int, clones map[string]bool) error {
-	v := e.newPlanView(p.Project)
+	v := e.newPlanViewOf(p)
 	cur := map[string]Image{}
 	for i := last; i >= 0; i-- {
 		s := p.Steps[i]
@@ -131,6 +131,9 @@ func (e *Engine) dryRollback(p Plan, last int, clones map[string]bool) error {
 // half way) to its preimage.
 func (e *Engine) undoStep(rec Record, snap Snapshot, i int, prog Progress) error {
 	s := rec.Plan.Steps[i]
+	if rec.Plan.HasProjectBatch() {
+		return e.undoBatchStep(rec, snap, i, prog)
+	}
 	switch s.Kind {
 	case StepMove:
 		if err := e.ensureParent(s.Src); err != nil {

@@ -1,0 +1,32 @@
+$ skillhub skills --help
+Install, remove, enable, disable and link managed skills
+
+Usage:
+  skillhub skills
+  skillhub skills <command>
+
+Inspection:
+  list        List the skills with what each one does, and optionally by theme
+  show        Show the detail of a skill: what it is for, theme, state, agents, source and activity
+  summarize   Summarize with AI what a skill is for, or all of them (optional)
+  themes      Correct the themes of a skill, or go back to the automatic themes
+
+Catalog:
+  popular     List the most installed skills on skills.sh, by theme
+  search      Search the skills.sh catalog for skills
+
+Management:
+  adopt-off   Adopt the skills of ~/.agents/skills/OFF/ as disabled
+  disable     Disable a skill in all its managed targets
+  enable      Enable a disabled skill, with the links it had
+  install     Install a skill from GitHub or from a website after reviewing it
+  link        Link a skill in an agent
+  remove      Remove an independent skill (global or of the current project)
+  unlink      Remove the link of a skill in an agent
+
+Global flags:
+  -h, --help   show this help
+
+Use “skillhub skills <command> --help” for help on a command.
+--- stderr ---
+--- exit 0 ---

@@ -80,6 +80,16 @@ type LockDropper interface {
 	DropEmpty() error
 }
 
+// ProjectLock is the skills-lock.json of the startup project
+// (ports.ProjectLockStore). Only project batches use it; the global lock is
+// never reached through it.
+type ProjectLock interface {
+	Read() (domain.ProjectLock, error)
+	Add(expectedRevision string, entries []domain.RawEntry) error
+	Remove(expected []domain.RawEntry) error
+	DropEmpty() error
+}
+
 // State is the part of the state store the engine needs: the shared state
 // lock, the version 1 operation in progress, the journal and the persisted
 // state the plan's effect changes.
@@ -130,6 +140,9 @@ type Deps struct {
 	// ProjectDir and ProjectFS enable project-scoped plans when ProjectFS is non-nil.
 	ProjectDir string
 	ProjectFS  ProjectFS
+	// ProjectLock is the lock of ProjectDir, for project batches (nil makes a
+	// plan that touches it fail with ErrProjectScopeUnsupported).
+	ProjectLock ProjectLock
 }
 
 // Engine plans, records and snapshots version 2 operations.

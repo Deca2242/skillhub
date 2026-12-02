@@ -30,24 +30,23 @@ func (r *runner) skillsShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			r.warnInsights(cmd.ErrOrStderr(), a)
 			hist, err := a.History()
 			if err != nil {
 				return err
 			}
 			ops := a.Operations(r.ctx, hist)
 			activity := app.SkillActivity(hist, ops, res.skill)
-			packs, packsErr := a.SkillPacks(res.skill.ID)
-			packsAvailable := packsErr == nil
 
 			if asJSON {
-				return writeJSON(cmd.OutOrStdout(), buildSkillShowJSON(a, res, activity, packsAvailable, packs))
+				return writeJSON(cmd.OutOrStdout(), buildSkillShowJSON(a, res, activity))
 			}
-			out := text.SkillShow(buildSkillShowData(a, res, activity, packsAvailable, packs))
+			out := text.SkillShow(buildSkillShowData(a, res, activity))
 			_, err = fmt.Fprint(cmd.OutOrStdout(), out)
 			return err
 		},
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, flagJSON)
+	c.Flags().BoolVar(&asJSON, "json", false, text.CLIFlagJSON)
 	return c
 }
 
@@ -62,10 +61,12 @@ type resolvedShowSkill struct {
 func (r *runner) resolveSkillForShow(a *app.App, ref string) (resolvedShowSkill, error) {
 	id, resolveErr := r.resolve(a, ref)
 	if resolveErr == nil {
-		skills, err := a.Skills(r.ctx)
+		inv, err := a.Inventory(r.ctx)
 		if err != nil {
 			return resolvedShowSkill{}, err
 		}
+		skills := inv.Skills
+		r.warnUnread(nil, inv.Unread)
 		if s, ok := findSkillByID(skills, id); ok {
 			return r.activeOrHandDisabled(a, s)
 		}
@@ -91,7 +92,7 @@ func (r *runner) resolveSkillForShow(a *app.App, ref string) (resolvedShowSkill,
 	if resolveErr != nil {
 		return resolvedShowSkill{}, resolveErr
 	}
-	return resolvedShowSkill{}, fail(msgNotFound, ref)
+	return resolvedShowSkill{}, fail(text.CLIMsgNotFound, ref)
 }
 
 func (r *runner) activeOrHandDisabled(a *app.App, s domain.Skill) (resolvedShowSkill, error) {
@@ -191,7 +192,7 @@ func findSkillByID(skills []domain.Skill, id string) (domain.Skill, bool) {
 	return domain.Skill{}, false
 }
 
-func buildSkillShowData(a *app.App, res resolvedShowSkill, activity []app.ActivityEntry, packsAvailable bool, packs []app.PackSummary) text.SkillShowData {
+func buildSkillShowData(a *app.App, res resolvedShowSkill, activity []app.ActivityEntry) text.SkillShowData {
 	d := text.SkillShowData{
 		Skill:         res.skill,
 		SkillhubState: res.skillhubState,
@@ -199,8 +200,7 @@ func buildSkillShowData(a *app.App, res resolvedShowSkill, activity []app.Activi
 		AgentName:     a.AgentName,
 		Activity:      activity,
 		Now:           a.Now(),
-		ShowPacks:     packsAvailable,
-		Packs:         packs,
+		Insight:       insightOfShown(a, res),
 	}
 	if res.parked != nil {
 		d.Parked = true
@@ -210,6 +210,15 @@ func buildSkillShowData(a *app.App, res resolvedShowSkill, activity []app.Activi
 	}
 	d.AvailableIn = showAvailableIn(a, res.skill, res.sightings)
 	return d
+}
+
+// insightOfShown is the ficha of the skill shown: from its name alone when it
+// is disabled through skillhub, because its folder is not where it was.
+func insightOfShown(a *app.App, res resolvedShowSkill) app.SkillInsight {
+	if res.parked != nil {
+		return app.InsightOfName(res.skill.Name)
+	}
+	return a.InsightOf(res.skill)
 }
 
 func showAvailableIn(a *app.App, s domain.Skill, sgs []app.Sighting) string {
@@ -251,12 +260,20 @@ type skillShowJSON struct {
 	Activity      []skillActJSON    `json:"activity"`
 	DisabledSince *time.Time        `json:"disabled_since,omitempty"`
 	ReturnTo      []string          `json:"return_to,omitempty"`
-	Packs         *[]skillPackJSON  `json:"packs,omitempty"`
-}
-
-type skillPackJSON struct {
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
+	// Themes, Technologies, Summary and SummarySource come from the rules
+	// (docs/design-v3.md 5.6). They are optional and come last: no field above
+	// changes.
+	Themes        []string `json:"themes,omitempty"`
+	Technologies  []string `json:"technologies,omitempty"`
+	Summary       string   `json:"summary,omitempty"`
+	SummarySource string   `json:"summary_source,omitempty"`
+	// ThemesSource ("user") and ThemesStale appear only for themes the user
+	// corrected (docs/design-v3.md 5.5, 5.7).
+	ThemesSource string `json:"themes_source,omitempty"`
+	ThemesStale  bool   `json:"themes_stale,omitempty"`
+	// SummaryStale appears only for an AI summary written for content the
+	// skill no longer has (docs/design-v3.md 5.7).
+	SummaryStale bool `json:"summary_stale,omitempty"`
 }
 
 type skillSightJSON struct {
@@ -275,7 +292,7 @@ type skillActJSON struct {
 	Undo      bool      `json:"undo,omitempty"`
 }
 
-func buildSkillShowJSON(a *app.App, res resolvedShowSkill, activity []app.ActivityEntry, packsAvailable bool, packs []app.PackSummary) skillShowJSON {
+func buildSkillShowJSON(a *app.App, res resolvedShowSkill, activity []app.ActivityEntry) skillShowJSON {
 	s := res.skill
 	out := skillShowJSON{
 		ID:            s.ID,
@@ -288,16 +305,6 @@ func buildSkillShowJSON(a *app.App, res resolvedShowSkill, activity []app.Activi
 		Sightings:     make([]skillSightJSON, 0, len(res.sightings)),
 		Locations:     make([]domain.Location, 0, len(s.Locations)),
 		Activity:      make([]skillActJSON, 0, len(activity)),
-	}
-	if packsAvailable {
-		items := make([]skillPackJSON, 0, len(packs))
-		for _, p := range packs {
-			items = append(items, skillPackJSON{
-				Name:        p.Name,
-				Description: p.Description,
-			})
-		}
-		out.Packs = &items
 	}
 	if len(s.Issues) > 0 {
 		out.Issues = make([]string, len(s.Issues))
@@ -319,6 +326,12 @@ func buildSkillShowJSON(a *app.App, res resolvedShowSkill, activity []app.Activi
 		out.ReturnTo = res.parked.Harnesses
 	} else {
 		out.Locations = append(out.Locations, s.Locations...)
+	}
+	in := insightOfShown(a, res)
+	out.Themes, out.Technologies, out.Summary, out.SummarySource = in.Themes, in.Technologies, in.Summary, in.SummarySource
+	out.SummaryStale = in.SummaryStale
+	if in.Source == app.InsightSourceUser {
+		out.ThemesSource, out.ThemesStale = in.Source, in.Stale
 	}
 	for _, e := range activity {
 		out.Activity = append(out.Activity, skillActJSON{

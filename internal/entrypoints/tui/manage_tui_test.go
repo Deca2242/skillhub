@@ -36,7 +36,9 @@ func TestTeatestDisableConfirmApplyAndUndo(t *testing.T) {
 	tm.Type("u")
 	waitForText(t, tm, "¿Deshacer «desactivar»?")
 	tm.Type("s")
-	waitForText(t, tm, "v2:undo")
+	// Cell-diff rendering keeps the "Operación: v2:" prefix in place and only
+	// repaints "undo", so wait for the completed undo status instead of "v2:undo".
+	waitForText(t, tm, "se deshizo")
 
 	tm.Type("q")
 	tm.WaitFinished(t, teatest.WithFinalTimeout(3*time.Second))

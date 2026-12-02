@@ -41,6 +41,10 @@ type machine struct {
 	clock    *fakes.Clock
 	proc     string
 	upstream string
+	// dirs, when set, wraps the directory scanner the App gets.
+	dirs func(ports.SkillDirScanner) ports.SkillDirScanner
+	// deps, when set, changes the dependencies the App gets (the AI summary).
+	deps func(*app.Deps)
 }
 
 func newMachine(t *testing.T) *machine {
@@ -73,13 +77,21 @@ func (m *machine) newApp() *app.App {
 		Upstream: "origin/main", Head: "1111111111111111111111111111111111111111", Clean: true,
 	})
 	lock := skillslock.New(m.p, files)
-	a, err := app.New(app.Deps{
-		Paths: m.p, Agents: agents, Files: files, Dirs: fsadapter.NewScanner(m.p.Guard()),
+	var dirs ports.SkillDirScanner = fsadapter.NewScanner(m.p.Guard())
+	if m.dirs != nil {
+		dirs = m.dirs(dirs)
+	}
+	d := app.Deps{
+		Paths: m.p, Agents: agents, Files: files, Dirs: dirs,
 		Lock: lock, ManagedLock: lock, Links: fsadapter.NewLinkOps(m.p.Guard()),
-		State: statefile.New(m.p), Settings: settings.New(m.p), GitHub: m.gh, Git: git,
+		State: statefile.New(m.p), Insights: statefile.New(m.p), Settings: settings.New(m.p), GitHub: m.gh, Git: git,
 		Notifier: fakes.NewNotifier(), Background: fakes.NewBackgroundService(), Clock: m.clock,
 		ProcDir: m.proc,
-	})
+	}
+	if m.deps != nil {
+		m.deps(&d)
+	}
+	a, err := app.New(d)
 	if err != nil {
 		m.t.Fatalf("app.New: %v", err)
 	}
@@ -251,6 +263,26 @@ func openSized(t *testing.T, a *app.App, width, height int) *tui.Model {
 	runSyncCmd(m, m.Init())
 	return m
 }
+
+// openList is open on the plain list of the Skills tab (w), for the tests of
+// the list: its rows with their state, and its Globales and Proyecto sections.
+func openList(t *testing.T, a *app.App) *tui.Model {
+	t.Helper()
+	return openListSized(t, a, 100, 60)
+}
+
+// openListSized is openSized on the plain list of the Skills tab (w).
+func openListSized(t *testing.T, a *app.App, width, height int) *tui.Model {
+	t.Helper()
+	m := openSized(t, a, width, height)
+	pressRun(m, keyToggleViewForTest)
+	pressRun(m, "home")
+	return m
+}
+
+// keyToggleViewForTest is the key that switches the Skills tab between the
+// themes and the list.
+const keyToggleViewForTest = "w"
 
 // press sends one key and returns the command it produced, unrun.
 func press(m *tui.Model, key string) tea.Cmd {

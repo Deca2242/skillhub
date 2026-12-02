@@ -13,7 +13,7 @@ import (
 
 // The skills.sh catalog (S14): commands, table and errors, in Spanish.
 
-const (
+var (
 	// SearchUse and the texts below are skillhub skills search.
 	SearchUse   = "search <consulta> [--limit n] [--json] [--refresh]"
 	SearchShort = "Busca skills en el catálogo de skills.sh"
@@ -28,15 +28,18 @@ const (
 		"skills.sh no responde y hay una búsqueda guardada, se muestra con un aviso. La consulta\n" +
 		"usa curl; la variable SKILLS_API_URL cambia la dirección del catálogo."
 	// PopularUse and the texts below are skillhub skills popular.
-	PopularUse   = "popular [--limit n] [--json] [--refresh]"
-	PopularShort = "Lista las skills más instaladas de skills.sh"
+	PopularUse   = "popular [--theme tema] [--limit n] [--json] [--refresh]"
+	PopularShort = "Lista las skills más instaladas de skills.sh, por tema"
 	PopularLong  = "Lista las skills más instaladas de skills.sh. skills.sh no publica su ranking sin una\n" +
-		"credencial, así que la lista se arma con búsquedas por tema (react, testing, python,\n" +
-		"docs, design, git, typescript, security, data y agent), una tras otra, y se ordena por\n" +
-		"instalaciones. Solo lee: no instala nada.\n\n" +
+		"credencial, así que la lista se arma con las búsquedas fijas de cada tema, una tras\n" +
+		"otra, sin repetidos y ordenada por instalaciones. No es un ranking global de skills.sh.\n" +
+		"Con --theme se muestran solo las de ese tema; sin él, las de todos los temas.\n" +
+		"«Otra» no tiene populares. Solo lee: no instala nada.\n\n" +
 		"Para instalar un resultado usa «skillhub skills install <origen>»: owner/repo@skill para\n" +
 		"GitHub, o https://sitio@skill para un sitio web.\n" +
 		"Las búsquedas se guardan una hora en la caché; --refresh vuelve a consultar."
+	// FlagPopularTheme is --theme of popular.
+	FlagPopularTheme = "tema de las skills populares (id de la lista de temas; «Otra» no tiene populares)"
 	// FlagCatalogLimit is --limit of search and popular.
 	FlagCatalogLimit = "cantidad máxima de resultados (entre 1 y 100)"
 	// FlagRefresh is --refresh of search and popular.
@@ -46,6 +49,9 @@ const (
 	CatalogNoResults = "skills.sh no devolvió resultados para «%s».\n"
 	// CatalogNoPopular is a popular view with no results.
 	CatalogNoPopular = "skills.sh no devolvió resultados.\n"
+	// CatalogThemeNoTop refuses a --theme that has no popular view: the
+	// first argument is the id, the second the ids that do.
+	CatalogThemeNoTop = "el tema «%s» no tiene populares; los temas con populares son: %s"
 	// CatalogLimitRange refuses a --limit outside 1 to 100.
 	CatalogLimitRange = "--limit debe estar entre 1 y 100 (se recibió %d)"
 	// CatalogCacheNotSaved warns that the cache could not be written.
@@ -62,17 +68,27 @@ const (
 	catalogStale             = "Aviso: %s. Se muestran resultados guardados del %s.\n"
 )
 
+// ThemeChoices lists theme ids with their labels, for the help and the errors:
+// "design (Diseño e interfaz), testing (Pruebas)".
+func ThemeChoices(ids []string) string {
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = id + " (" + ThemeLabel(id) + ")"
+	}
+	return strings.Join(parts, ", ")
+}
+
 // Installs shows a count with its thousands apart, as the RAE recommends
 // from five digits on: 1204, 48 213.
 func Installs(n int) string {
 	s := strconv.Itoa(n)
-	if n < 10000 {
+	if (current == LangES && n < 10000) || n < 1000 {
 		return s
 	}
 	var b strings.Builder
 	for i, r := range s {
 		if i > 0 && (len(s)-i)%3 == 0 {
-			b.WriteByte(' ')
+			b.WriteString(tr(" ", ","))
 		}
 		b.WriteRune(r)
 	}
@@ -130,23 +146,30 @@ func CatalogError(err error) (msg string, ok bool) {
 		return "", false
 	}
 	switch ce.Kind {
+	case app.ErrCatalogNoTop:
+		return tr("este tema no tiene populares", "this theme has no popular skills"), true
 	case app.ErrCatalogQueryTooShort:
-		return "la búsqueda necesita al menos dos caracteres", true
+		return tr("la búsqueda necesita al menos dos caracteres", "the search needs at least two characters"), true
 	case app.ErrCatalogCurlMissing:
-		return "no se pudo ejecutar curl, que skillhub usa para consultar skills.sh; instálalo y vuelve a intentarlo", true
+		return tr("no se pudo ejecutar curl, que skillhub usa para consultar skills.sh; instálalo y vuelve a intentarlo",
+			"could not run curl, which skillhub uses to query skills.sh; install it and try again"), true
 	case app.ErrCatalogOffline:
-		return "no se pudo conectar con skills.sh; revisa la conexión a internet", true
+		return tr("no se pudo conectar con skills.sh; revisa la conexión a internet", "could not connect to skills.sh; check your internet connection"), true
 	case app.ErrCatalogRateLimited:
-		return "skills.sh alcanzó su límite de uso para esta conexión; espera unos minutos y vuelve a intentarlo", true
+		return tr("skills.sh alcanzó su límite de uso para esta conexión; espera unos minutos y vuelve a intentarlo",
+			"skills.sh reached its usage limit for this connection; wait a few minutes and try again"), true
 	case app.ErrCatalogHTTP:
 		if ce.Status != 0 {
-			return fmt.Sprintf("skills.sh respondió con un error (HTTP %d); vuelve a intentarlo más tarde", ce.Status), true
+			return fmt.Sprintf(tr("skills.sh respondió con un error (HTTP %d); vuelve a intentarlo más tarde",
+				"skills.sh responded with an error (HTTP %d); try again later"), ce.Status), true
 		}
-		return "skills.sh respondió con un error o una redirección; vuelve a intentarlo más tarde", true
+		return tr("skills.sh respondió con un error o una redirección; vuelve a intentarlo más tarde",
+			"skills.sh responded with an error or a redirect; try again later"), true
 	case app.ErrCatalogBadResponse:
-		return "skills.sh envió una respuesta inesperada; vuelve a intentarlo más tarde", true
+		return tr("skills.sh envió una respuesta inesperada; vuelve a intentarlo más tarde",
+			"skills.sh sent an unexpected response; try again later"), true
 	default:
-		return fmt.Sprintf("falló la consulta a skills.sh: %s", SafeLine(fmt.Sprint(ce.Err))), true
+		return fmt.Sprintf(tr("falló la consulta a skills.sh: %s", "the query to skills.sh failed: %s"), SafeLine(fmt.Sprint(ce.Err))), true
 	}
 }
 

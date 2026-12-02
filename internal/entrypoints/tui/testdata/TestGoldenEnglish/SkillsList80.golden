@@ -1,0 +1,30 @@
+skillhub   1 Skills (21)  2 Updates  3 Install  4 Health (26)   h hist • c set
+21 skills · 17 enabled · 4 disabled · 0 with update · 15 with problems
+Visible: 19 · no agent: 2 (4 disabled visible, 2 enabled with no agent)
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Skills (21)
+│ ── Global (21) ──
+│ ⚠ accessibility                                                  broken link
+│ ● agent-browser                                                  not checked
+│ ● archify                                                        not checked
+│ ⚠ brainstorming                                                       manual
+│ ⚠ bubbletea-code-review                                               manual
+│ ⚠ codebase-design                                                     manual
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ accessibility
+│ What it is for: accessibility
+│ Theme: Design & UI
+│
+│ You disabled it by hand by moving it to OFF/, but Codex, OpenCode and Pi
+│ still see it because they look in subfolders.
+│ Recommended: [o] Disable for real
+│
+│ In skillhub: disabled (by hand in OFF/)
+│ Available in: Codex, OpenCode and Pi
+│   Codex, OpenCode and Pi: directly, without a link
+│ Source: owner/accessibility
+│ It has a link that leads nowhere.
+╰──────────────────────────────────────────────────────────────────────────────╯
+o disable for real • e remove • enter see all • v view SKILL.md • x ignore • /
+search • f filter • g view by agent • w view by themes • ? help • q quit

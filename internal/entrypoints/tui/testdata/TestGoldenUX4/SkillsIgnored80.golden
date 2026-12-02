@@ -4,27 +4,27 @@ skillhub   1 Skills (15)  2 Actualizar  3 Instalar  4 Salud (26)
 Visibles: 13 · sin agente: 2 (3 desactivadas visibles, 2 activas sin agente)
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills · ignoradas (2)
-│ ── Globales (2) ──
-│ - domain-driven-design                                              ignorada
-│ - grill-with-docs                                                   ignorada
-│
-│
-│
+│ ▾ Documentación y escritura (1)
+│   - grill-with-docs       grill-with-docs
+│ ▾ Otra (1)
+│   - domain-driven-design  domain-driven-design
 │
 │
 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ domain-driven-design
+│ grill-with-docs
+│ Para qué sirve: grill-with-docs
+│ Tema: Documentación y escritura
+│
 │ Ignorada: skillhub no la muestra ni la revisa.
 │
-│ domain-driven-design
-│
 │ En skillhub: ignorada
-│ Disponible en: Codex, OpenCode y Pi
-│   Codex, OpenCode y Pi: directamente, sin enlace
-│ Origen: owner/domain-driven-design
-│ Actividad en skillhub: sin actividad registrada
+│ Disponible en: Claude Code, Codex, Cursor, Droid, Gemini CLI, GitHub
+│ Copilot, Kilo Code, OpenCode y Pi
+│   Codex, Gemini CLI, OpenCode y Pi: directamente, sin enlace
+│   Claude Code: por un enlace
 ╰──────────────────────────────────────────────────────────────────────────────╯
 e eliminar • enter ver todo • v ver SKILL.md • x dejar de ignorar • / buscar • f
-filtrar • g ver por agente • ? ayuda • q salir • h hist • c ajus
+filtrar • g ver por agente • w ver como lista • ? ayuda • q salir • h hist • c
+ajus

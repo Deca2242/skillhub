@@ -208,7 +208,7 @@ func TestSkillsSearchRefreshAsksAgain(t *testing.T) {
 func TestSkillsPopular(t *testing.T) {
 	f := newFixture(t)
 	catalog := fakes.NewCatalog()
-	catalog.Set("react", catalogSkill("vercel/skills", "react-best", 500), catalogSkill("acme/skills", "alpha", 10))
+	catalog.Set("design", catalogSkill("vercel/skills", "react-best", 500), catalogSkill("acme/skills", "alpha", 10))
 	catalog.Set("agent", catalogSkill("other/repo", "agent-kit", 300))
 	r := f.runCatalog(catalog, "skills", "popular", "--limit", "2")
 	want := "" +
@@ -223,8 +223,8 @@ func TestSkillsPopular(t *testing.T) {
 	if strings.Contains(r.stdout, "Por ejemplo:") || strings.Contains(r.stdout, "skillhub skills install vercel/skills@react-best") {
 		t.Errorf("popular output embedded an example command:\n%s", r.stdout)
 	}
-	if q := catalog.Queries(); len(q) != len(app.PopularTopics) {
-		t.Errorf("popular asked %d topics, want %d", len(q), len(app.PopularTopics))
+	if q := catalog.Queries(); len(q) != len(app.PopularQueries("")) {
+		t.Errorf("popular asked %d topics, want %d", len(q), len(app.PopularQueries("")))
 	}
 	r = f.runCatalog(catalog, "skills", "popular", "--json")
 	var got []app.CatalogEntry

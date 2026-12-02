@@ -32,6 +32,19 @@ func (e *Engine) NewBuilder(meta Meta) *Builder {
 	if meta.Targets == nil {
 		meta.Targets = []string{}
 	}
+	if meta.Batch != nil {
+		cp := meta.Batch.clone()
+		meta.Batch = &cp
+		var err error
+		if meta.Project != nil {
+			err = fmt.Errorf("%w: a plan cannot be both a project skill and a project batch", ErrInvalidStep)
+		} else if vErr := cp.validate(); vErr != nil {
+			err = fmt.Errorf("%w: %w", ErrInvalidStep, vErr)
+		} else {
+			err = e.requireBatchGate(cp, "build")
+		}
+		return &Builder{e: e, meta: meta, view: e.newPlanViewOf(Plan{Meta: meta}), state: map[string]Image{}, err: err}
+	}
 	if meta.Project != nil {
 		cp := *meta.Project
 		meta.Project = &cp
@@ -74,6 +87,11 @@ func (b *Builder) addStep(s Step, accept func(cur []Image) error) error {
 	}
 	if b.meta.Project != nil {
 		if err := b.validateProjectStep(s); err != nil {
+			return err
+		}
+	}
+	if b.meta.Batch != nil {
+		if err := b.validateBatchStep(s); err != nil {
 			return err
 		}
 	}
@@ -422,7 +440,15 @@ func (b *Builder) Build() (Plan, error) {
 			return Plan{}, err
 		}
 	}
-	p := Plan{Meta: b.meta, Steps: slices.Clone(b.steps), Effect: b.effect, Undoes: b.undoes}
+	meta := b.meta
+	if meta.Batch != nil {
+		cp, err := b.batchWithLockRevision()
+		if err != nil {
+			return Plan{}, err
+		}
+		meta.Batch = &cp
+	}
+	p := Plan{Meta: meta, Steps: slices.Clone(b.steps), Effect: b.effect, Undoes: b.undoes}
 	if p.Steps == nil {
 		p.Steps = []Step{}
 	}

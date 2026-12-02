@@ -64,6 +64,14 @@ func (s Step) semantics() error {
 		if pre.State != StateAbsent || post.State != StateClone {
 			return bad("%s -> %s does not restore a clone", pre.describe(), post.describe())
 		}
+	case StepPublishTree:
+		if pre.State != StateAbsent || post.State != StateTree {
+			return bad("%s -> %s does not publish a folder", pre.describe(), post.describe())
+		}
+	case StepProjectLockAdd, StepProjectLockRemove:
+		if err := s.projectLockSemantics(); err != nil {
+			return bad("%v", err)
+		}
 	case StepLockPark:
 		if pre.State != StateEntry || post.State != StateAbsent {
 			return bad("%s -> %s does not take an entry out", pre.describe(), post.describe())
@@ -140,6 +148,9 @@ func sameRef(a, b []byte) bool {
 // state its object can have.
 func (i Image) clean() error {
 	isEntry := i.Entry != ""
+	if i.ProjectLock && !isEntry {
+		return fmt.Errorf("a project lock image of %s with no entry", i.object())
+	}
 	var ok bool
 	switch i.State {
 	case StateAbsent:
@@ -169,26 +180,29 @@ func (i Image) clean() error {
 // nothing in a record is silently ignored.
 func (s Step) unusedFields() error {
 	used := map[StepKind][]string{
-		StepMove:         {"src", "dst"},
-		StepLink:         {"path", "target"},
-		StepUnlink:       {"path", "target"},
-		StepRemoveTree:   {"path"},
-		StepRequire:      {"path"},
-		StepRestoreTree:  {"path", "src"},
-		StepRemoveClone:  {"path"},
-		StepRestoreClone: {"path", "src"},
-		StepLockPark:     {"name"},
-		StepLockUnpark:   {"entry"},
-		StepLockAdd:      {"name", "raw"},
-		StepLockRemove:   {"name", "raw"},
-		StepLockReplace:  {"name", "raw"},
+		StepMove:              {"src", "dst"},
+		StepLink:              {"path", "target"},
+		StepUnlink:            {"path", "target"},
+		StepRemoveTree:        {"path"},
+		StepRequire:           {"path"},
+		StepRestoreTree:       {"path", "src"},
+		StepRemoveClone:       {"path"},
+		StepRestoreClone:      {"path", "src"},
+		StepLockPark:          {"name"},
+		StepLockUnpark:        {"entry"},
+		StepLockAdd:           {"name", "raw"},
+		StepLockRemove:        {"name", "raw"},
+		StepLockReplace:       {"name", "raw"},
+		StepPublishTree:       {"path", "src"},
+		StepProjectLockAdd:    {"entries"},
+		StepProjectLockRemove: {"entries"},
 	}[s.Kind]
 	fields := []struct {
 		name string
 		set  bool
 	}{
 		{"src", s.Src != ""}, {"dst", s.Dst != ""}, {"path", s.Path != ""}, {"target", s.Target != ""},
-		{"name", s.Name != ""}, {"raw", s.Raw != nil}, {"entry", s.Entry != nil},
+		{"name", s.Name != ""}, {"raw", s.Raw != nil}, {"entry", s.Entry != nil}, {"entries", s.Entries != nil},
 	}
 	for _, f := range fields {
 		if f.set && !slices.Contains(used, f.name) {

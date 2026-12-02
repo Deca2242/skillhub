@@ -165,6 +165,9 @@ func targetsEffect(st domain.PersistedState, key string, change func([]string) [
 // harness still sees the skill afterwards, as the graph observed it, and
 // which other harnesses read the same directory.
 func (p *Planner) Unlink(g graph.Graph, key, harness string) (Proposal, error) {
+	if err := g.Complete(); err != nil {
+		return Proposal{}, err
+	}
 	if err := validKey(key); err != nil {
 		return Proposal{}, err
 	}
@@ -210,6 +213,9 @@ func (p *Planner) Unlink(g graph.Graph, key, harness string) (Proposal, error) {
 // target npx skills writes. The preview tells how the harness already sees
 // the skill.
 func (p *Planner) Link(g graph.Graph, key, harness string) (Proposal, error) {
+	if err := g.Complete(); err != nil {
+		return Proposal{}, err
+	}
 	if err := validKey(key); err != nil {
 		return Proposal{}, err
 	}

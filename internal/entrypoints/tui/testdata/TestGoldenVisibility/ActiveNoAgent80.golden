@@ -4,10 +4,8 @@ Visibles: 0 · sin agente: 3 (3 activas sin agente)
 Búsqueda: alpha
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills (1)                                                                   │
-│ ── Globales (1) ──                                                           │
-│ ↑ alpha                                                           actualizar │
-│                                                                              │
-│                                                                              │
+│ ▾ Otra (1)                                                                   │
+│   ↑ alpha  Sin descripción.                                                  │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -16,15 +14,17 @@ Búsqueda: alpha
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ alpha                                                                        │
+│ Para qué sirve: Sin descripción.                                             │
+│ Tema: Otra                                                                   │
+│                                                                              │
 │ Hay una versión nueva de su autor.                                           │
 │ Recomendado: [2] Ver la actualización                                        │
-│                                                                              │
-│ Sin descripción.                                                             │
 │                                                                              │
 │ En skillhub: activa                                                          │
 │ Disponible en: ningún agente                                                 │
 │ Origen: acme/skills                                                          │
 │ Hay una actualización: mírala en Actualizar (2).                             │
+│ Actividad en skillhub:                                                       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por  
-agente • ? ayuda • q salir                                                      
+agente • w ver como lista • ? ayuda • q salir                                   

@@ -10,7 +10,7 @@ import (
 
 // The texts of recover, shared by the CLI and the TUI: both tell the user
 // the same thing about an interrupted operation (S11).
-const (
+var (
 	RecoverNoOp = "No hay ninguna operación interrumpida.\n"
 	// RecoverPending follows the recover of an interrupted apply: its
 	// candidate is pending again.
@@ -58,7 +58,7 @@ func RecoverLeftovers(snapshots int, staging bool) string {
 	if staging {
 		parts = append(parts, msgLeftStaging)
 	}
-	return fmt.Sprintf(fmtRecoverLeft, strings.Join(parts, " y "))
+	return fmt.Sprintf(fmtRecoverLeft, strings.Join(parts, tr(" y ", " and ")))
 }
 
 // RecoveryV1 tells what a successful recover did with a version 1
@@ -105,5 +105,6 @@ func RecoverCleanupWarning(err error) string {
 		return ""
 	}
 	cause := strings.TrimPrefix(err.Error(), app.ErrRecoverCleanup.Error()+": ")
-	return fmt.Sprintf("aviso: la operación se recuperó, pero no se pudo limpiar la copia temporal de instalación (detalle: %s)\n", Safe(cause))
+	return fmt.Sprintf(tr("aviso: la operación se recuperó, pero no se pudo limpiar la copia temporal de instalación (detalle: %s)\n",
+		"warning: the operation was recovered, but the temporary install copy could not be cleaned up (detail: %s)\n"), Safe(cause))
 }

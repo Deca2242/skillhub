@@ -10,21 +10,21 @@ Visibles: 14 · sin agente: 3 (4 desactivadas visibles, 2 activas sin agente)
 │ ⚠ web-quality-audit                                              enlace roto
 │ ○ archify                                                        desactivada
 │
-│
-│
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ accessibility
+│ Para qué sirve: accessibility
+│ Tema: Diseño e interfaz
+│
 │ La desactivaste a mano moviéndola a OFF/, pero Codex, OpenCode y Pi la
 │ siguen viendo porque buscan en subcarpetas.
 │ Recomendado: [o] Desactivarla de verdad
 │
-│ accessibility
-│
 │ En skillhub: desactivada (a mano en OFF/)
 │ Disponible en: Codex, OpenCode y Pi
 │   Codex, OpenCode y Pi: directamente, sin enlace
+│ Origen: owner/accessibility
 ╰──────────────────────────────────────────────────────────────────────────────╯
 o desactivarla de verdad • e eliminar • enter ver todo • v ver SKILL.md • x
-ignorar • / buscar • f filtrar • g ver por agente • ? ayuda • q salir • h hist •
-c ajus
+ignorar • / buscar • f filtrar • g ver por agente • w ver por temas • ? ayuda •
+q salir • h hist • c ajus

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 	"github.com/Deca2242/skillhub/internal/shared/treehash"
@@ -21,6 +22,8 @@ const supportedLockVersion = 3
 type view struct {
 	e       *Engine
 	project *ProjectScope
+	batch   *ProjectBatch
+	plock   *domain.ProjectLock
 
 	lockLoaded bool
 	lockHash   string // "" when the lock does not exist
@@ -38,8 +41,21 @@ func (e *Engine) newPlanView(proj *ProjectScope) *view {
 	return &view{e: e, project: &cp}
 }
 
+// newPlanViewOf is the view of the objects of plan p: its project, its batch
+// or the machine.
+func (e *Engine) newPlanViewOf(p Plan) *view {
+	if p.Batch != nil {
+		cp := *p.Batch
+		return &view{e: e, batch: &cp}
+	}
+	return e.newPlanView(p.Project)
+}
+
 // path observes one path without following a final symlink.
 func (v *view) path(p string) (Image, error) {
+	if v.batch != nil {
+		return v.batchPath(p)
+	}
 	if v.project != nil {
 		return v.projectPath(p)
 	}
@@ -218,6 +234,9 @@ func (v *view) image(of Image) (Image, error) {
 }
 
 func (v *view) observe(of Image, allowClone bool) (Image, error) {
+	if of.ProjectLock {
+		return v.projectLockEntry(of.Entry)
+	}
 	if of.Entry != "" {
 		return v.entry(of.Entry)
 	}
@@ -378,6 +397,9 @@ func (p Plan) validate() error {
 	if err := p.ValidateProjectScope(); err != nil {
 		return err
 	}
+	if err := p.ValidateProjectBatch(); err != nil {
+		return err
+	}
 	return p.Effect.validate(p.Steps)
 }
 
@@ -497,7 +519,12 @@ func (e *Engine) Check(p Plan) error {
 			return fmt.Errorf("move %s to %s: %w", p.Canonical, e.trashRoot(), ports.ErrCrossDevice)
 		}
 	}
-	v := e.newPlanView(p.Project)
+	if p.HasProjectBatch() {
+		if err := e.checkBatch(p); err != nil {
+			return err
+		}
+	}
+	v := e.newPlanViewOf(p)
 	if p.TouchesLock {
 		if err := v.loadLock(); err != nil {
 			return err

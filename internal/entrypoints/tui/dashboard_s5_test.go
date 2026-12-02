@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
 	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
 	"github.com/Deca2242/skillhub/internal/adapters/settings"
 	"github.com/Deca2242/skillhub/internal/adapters/skillslock"
@@ -75,11 +77,26 @@ func TestS5LoadDataCmdUsesSingleObservation(t *testing.T) {
 	storeHits.Store(0)
 
 	// Trigger ctrl+r and execute ONLY loadDataCmd (before follow-up actionsCmd).
+	// Model.Update batches m.spinner.Tick alongside loadDataCmd while m.busy is true.
 	cmd := press(m, "ctrl+r")
 	if cmd == nil {
 		t.Fatal("ctrl+r returned nil cmd")
 	}
-	msg := cmd()
+	var msg tea.Msg
+	if batch, ok := cmd().(tea.BatchMsg); ok {
+		for _, sub := range batch {
+			if sub == nil {
+				continue
+			}
+			gotMsg := sub()
+			if _, isTick := gotMsg.(spinner.TickMsg); isTick {
+				continue
+			}
+			msg = gotMsg
+		}
+	} else {
+		msg = cmd()
+	}
 	if n := storeHits.Load(); n != 2 {
 		t.Fatalf("loadDataCmd scanned store %d times, want 2 (1 inventory.Scan + 1 graph.Build)", n)
 	}

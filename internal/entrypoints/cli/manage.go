@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -40,9 +41,9 @@ func (ap *approval) flags(c *cobra.Command) {
 func (ap approval) check() error {
 	switch {
 	case ap.yes && ap.plan == "":
-		return fail(text.YesNeedsPlan)
+		return failText(text.YesNeedsPlan)
 	case ap.plan != "" && !ap.yes:
-		return fail(text.PlanWithoutYes)
+		return failText(text.PlanWithoutYes)
 	}
 	return nil
 }
@@ -85,14 +86,22 @@ func applyPlan(r *runner) applyFn {
 // stops after showing it, --yes approves the identifier of --plan, and
 // otherwise a terminal asks. req is what the user asked for, to explain a
 // refusal.
-func (r *runner) decide(cmd *cobra.Command, a *app.App, ap approval, p app.Proposal, apply applyFn) error {
+func (r *runner) decide(cmd *cobra.Command, a *app.App, ap approval, p app.Proposal, apply applyFn) (err error) {
 	out := cmd.OutOrStdout()
+	// A copy staged its files to be reviewed: whatever stops it before it is
+	// applied discards them. Applying discards them itself.
+	applied := false
+	defer func() {
+		if derr := discardUnless(applied, p); derr != nil {
+			err = errors.Join(err, derr)
+		}
+	}()
 	if p.PlanID == "" {
 		if p.Repair != nil && p.Repair.Reinstall != nil {
 			fmt.Fprint(out, text.Reinstall(p.Repair.Reinstall))
 			return nil
 		}
-		return fail(text.NoPlanToApply)
+		return failText(text.NoPlanToApply)
 	}
 	fmt.Fprint(out, text.Proposal(p))
 	if !ap.yes || ap.dryRun {
@@ -111,15 +120,24 @@ func (r *runner) decide(cmd *cobra.Command, a *app.App, ap approval, p app.Propo
 	case ap.yes:
 		approved, _, _ = splitToken(ap.plan)
 	case !r.env.Interactive:
-		return fail(text.NeedsTerminal)
+		return failText(text.NeedsTerminal)
 	case !r.confirm(out, text.ConfirmPlan):
-		return fail(text.NotConfirmed)
+		return failText(text.NotConfirmed)
 	}
+	applied = true
 	res, err := apply(a, p, approved)
 	if ap.yes && !res.ClosePending {
 		fmt.Fprint(out, text.PlanID(token(p)))
 	}
 	return r.report(cmd, p.Request, res, err)
+}
+
+// discardUnless discards the staged files of p unless it was applied.
+func discardUnless(applied bool, p app.Proposal) error {
+	if applied {
+		return nil
+	}
+	return p.Discard()
 }
 
 // report prints what a plan that ran did. Once the operation ran (its
@@ -173,21 +191,24 @@ func (r *runner) planned(cmd *cobra.Command, ap approval, req app.Request) error
 func (r *runner) skillsCmd() *cobra.Command {
 	c := group("skills", text.SkillsShort)
 	c.AddGroup(
-		&cobra.Group{ID: groupInspectionID, Title: groupInspectionTitle},
-		&cobra.Group{ID: groupCatalogID, Title: groupCatalogTitle},
-		&cobra.Group{ID: groupManagementID, Title: groupManagementTitle},
+		&cobra.Group{ID: text.CLIGroupInspectionID, Title: text.CLIGroupInspectionTitle},
+		&cobra.Group{ID: text.CLIGroupCatalogID, Title: text.CLIGroupCatalogTitle},
+		&cobra.Group{ID: text.CLIGroupManagementID, Title: text.CLIGroupManagementTitle},
 	)
 	c.AddCommand(
-		withGroup(groupInspectionID, r.skillsShowCmd()),
-		withGroup(groupCatalogID, r.searchCmd()),
-		withGroup(groupCatalogID, r.popularCmd()),
-		withGroup(groupManagementID, r.installCmd()),
-		withGroup(groupManagementID, r.removeCmd()),
-		withGroup(groupManagementID, r.keyCmd(text.DisableUse, text.DisableShort, text.DisableLong, app.ActionDisable)),
-		withGroup(groupManagementID, r.keyCmd(text.EnableUse, text.EnableShort, "", app.ActionEnable)),
-		withGroup(groupManagementID, r.linkCmd(text.UnlinkUse, text.UnlinkShort, text.UnlinkLong, app.ActionUnlink, "from", text.FlagFrom)),
-		withGroup(groupManagementID, r.linkCmd(text.LinkUse, text.LinkShort, "", app.ActionLink, "to", text.FlagLinkTo)),
-		withGroup(groupManagementID, r.adoptOffCmd()),
+		withGroup(text.CLIGroupInspectionID, r.skillsListCmd()),
+		withGroup(text.CLIGroupInspectionID, r.skillsShowCmd()),
+		withGroup(text.CLIGroupInspectionID, r.skillsThemesCmd()),
+		withGroup(text.CLIGroupInspectionID, r.skillsSummarizeCmd()),
+		withGroup(text.CLIGroupCatalogID, r.searchCmd()),
+		withGroup(text.CLIGroupCatalogID, r.popularCmd()),
+		withGroup(text.CLIGroupManagementID, r.installCmd()),
+		withGroup(text.CLIGroupManagementID, r.removeCmd()),
+		withGroup(text.CLIGroupManagementID, r.keyCmd(text.DisableUse, text.DisableShort, text.DisableLong, app.ActionDisable)),
+		withGroup(text.CLIGroupManagementID, r.keyCmd(text.EnableUse, text.EnableShort, "", app.ActionEnable)),
+		withGroup(text.CLIGroupManagementID, r.linkCmd(text.UnlinkUse, text.UnlinkShort, text.UnlinkLong, app.ActionUnlink, "from", text.FlagFrom)),
+		withGroup(text.CLIGroupManagementID, r.linkCmd(text.LinkUse, text.LinkShort, "", app.ActionLink, "to", text.FlagLinkTo)),
+		withGroup(text.CLIGroupManagementID, r.adoptOffCmd()),
 	)
 	return c
 }
@@ -269,7 +290,7 @@ func (r *runner) installCmd() *cobra.Command {
 	var targets []string
 	c := &cobra.Command{
 		Use: text.InstallUse, Short: text.InstallShort, Long: text.InstallLong,
-		Example: installExample, Args: exactArgs(1),
+		Example: text.CLIInstallExample, Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := ap.check(); err != nil {
 				return err
@@ -376,7 +397,7 @@ func (r *runner) doctorCmd() *cobra.Command {
 		Use: text.DoctorUse, Short: text.DoctorShort, Long: text.DoctorLong,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return fail(msgUnknownCommand, cmd.Name()+" "+args[0])
+				return fail(text.CLIMsgUnknownCommand, cmd.Name()+" "+args[0])
 			}
 			return nil
 		},
@@ -385,10 +406,12 @@ func (r *runner) doctorCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			findings, err := a.Doctor(r.ctx)
+			report, err := a.DoctorReport(r.ctx)
 			if err != nil {
 				return err
 			}
+			findings := report.Findings
+			r.warnUnread(cmd.ErrOrStderr(), report.Unread)
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), toDoctorJSON(findings))
 			}
@@ -396,7 +419,7 @@ func (r *runner) doctorCmd() *cobra.Command {
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, flagJSON)
+	c.Flags().BoolVar(&asJSON, "json", false, text.CLIFlagJSON)
 	c.AddCommand(r.fixCmd())
 	return c
 }
@@ -404,13 +427,18 @@ func (r *runner) doctorCmd() *cobra.Command {
 // reinstallRepair is Doctor's repair of a lock entry without its folder.
 const reinstallRepair = "reinstall"
 
+// missingFindingPrefix starts the finding of a skill the project lock records
+// and the project lacks (docs/design-v3.md 6.4).
+const missingFindingPrefix = "missing_in_project:"
+
 func (r *runner) fixCmd() *cobra.Command {
 	var ap approval
 	var kind, canonical string
 	var targets []string
+	var approveWarnings bool
 	c := &cobra.Command{
 		Use: text.FixUse, Short: text.FixShort, Long: text.FixLong,
-		Example: fixExample, Args: exactArgs(1),
+		Example: text.CLIFixExample, Args: exactArgs(1),
 		ValidArgsFunction: r.completeFindings,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := ap.check(); err != nil {
@@ -421,6 +449,20 @@ func (r *runner) fixCmd() *cobra.Command {
 				return err
 			}
 			req := app.Request{Action: app.ActionRepair, Finding: args[0], Repair: kind, Canonical: canonical}
+			if name, ok := strings.CutPrefix(args[0], missingFindingPrefix); ok {
+				// --to and --canonical belong to other repairs: refused as with
+				// any finding, before anything is resolved or planned.
+				if len(targets) > 0 {
+					return failText(text.ToNeedsReinstall)
+				}
+				if canonical != "" {
+					return r.refuse(&app.RefusalError{Kind: app.ErrCanonicalNotUsed, Err: app.ErrCanonicalNotUsed}, req, app.Proposal{})
+				}
+				return r.fixMissing(cmd, a, ap, name, args[0], kind, approveWarnings)
+			}
+			if approveWarnings {
+				return failText(text.ApproveWarningsOnlyMissing)
+			}
 			if kind == "" {
 				o, err := a.Repairs(r.ctx, args[0])
 				if err != nil {
@@ -436,7 +478,7 @@ func (r *runner) fixCmd() *cobra.Command {
 				}
 			}
 			if len(targets) > 0 && req.Repair != reinstallRepair {
-				return fail(text.ToNeedsReinstall)
+				return failText(text.ToNeedsReinstall)
 			}
 			p, err := a.Plan(r.ctx, req)
 			if err != nil {
@@ -455,6 +497,7 @@ func (r *runner) fixCmd() *cobra.Command {
 	c.Flags().StringVar(&kind, "repair", "", text.FlagRepair)
 	c.Flags().StringVar(&canonical, "canonical", "", text.FlagCanonical)
 	c.Flags().StringSliceVar(&targets, "to", nil, text.FlagFixTo)
+	c.Flags().BoolVar(&approveWarnings, "approve-warnings", false, text.FlagApproveWarnings)
 	_ = c.RegisterFlagCompletionFunc("repair", r.completeRepairs)
 	_ = c.RegisterFlagCompletionFunc("to", r.completeHarnesses(true))
 	ap.flags(c)
@@ -469,7 +512,7 @@ func (r *runner) undoV2(cmd *cobra.Command, ap approval, target, snapshot string
 		return err
 	}
 	if toSet && snapshot == "" {
-		return fail("no hay ninguna operación %s con el snapshot «»", text.SafeLine(target))
+		return fail(text.CLIUndoNoSnapshot, text.SafeLine(target))
 	}
 	a, err := r.facade(cmd.ErrOrStderr(), true)
 	if err != nil {
@@ -551,4 +594,89 @@ func undoDetailSnapshot(detail string) string {
 		}
 	}
 	return ""
+}
+
+// fixMissing brings back the skill name the project lock records and the
+// project lacks: from GitHub after its review (install_in_project), or from
+// the global copy that has its provenance and content (copy_from_global).
+// A plan with warnings runs only with --approve-warnings. Nothing here writes
+// the lock.
+func (r *runner) fixMissing(cmd *cobra.Command, a *app.App, ap approval, name, finding, kind string, approve bool) error {
+	offer, err := a.Repairs(r.ctx, finding)
+	if err != nil {
+		return r.refuse(err, app.Request{Action: app.ActionRepair, Finding: finding}, app.Proposal{})
+	}
+	if kind == "" {
+		switch len(offer.Repairs) {
+		case 0:
+			return fail("%s", text.NoRepair(offer))
+		case 1:
+			kind = offer.Repairs[0]
+		default:
+			return fail("%s", text.ChooseRepair(offer))
+		}
+	}
+	if !slices.Contains(offer.Repairs, kind) {
+		if len(offer.Repairs) == 0 {
+			return fail("%s", text.NoRepair(offer))
+		}
+		return r.refuse(app.ErrNotOffered, app.Request{Action: app.ActionRepair, Finding: finding, Repair: kind}, app.Proposal{})
+	}
+	if kind == app.RepairCopyFromGlobal {
+		p, err := a.PlanCopyMissing(r.ctx, name)
+		if err != nil {
+			return r.refuse(err, app.Request{Action: app.ActionRestoreMissing}, app.Proposal{})
+		}
+		return r.decideMissing(cmd, a, ap, p, approve, nil)
+	}
+	return r.reviewedMissing(cmd, a, ap, name, approve)
+}
+
+// reviewedMissing resolves the skill the lock records, shows its review, then
+// plans bringing it back and shows and runs that plan. A review that does not
+// run, shown, refused or not confirmed, is discarded: the home stays as it was.
+func (r *runner) reviewedMissing(cmd *cobra.Command, a *app.App, ap approval, name string, approve bool) (err error) {
+	req := app.Request{Action: app.ActionRestoreMissing, Missing: &app.MissingRequest{Name: name}}
+	rev, err := a.ResolveMissing(r.ctx, name)
+	if err != nil {
+		return r.refuse(err, req, app.Proposal{})
+	}
+	ran := false
+	defer func() {
+		if !ran {
+			err = errors.Join(err, a.DiscardRevision(rev.Revision))
+		}
+	}()
+	diffs, err := a.RevisionDiff(r.ctx, rev.Revision)
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(cmd.OutOrStdout(), text.InstallReview(rev.Revision, diffs))
+	p, err := a.PlanRestoreMissing(r.ctx, name, rev.Revision)
+	if err != nil {
+		return r.refuse(err, req, app.Proposal{})
+	}
+	return r.decideMissing(cmd, a, ap, p, approve, &ran)
+}
+
+// decideMissing shows and runs the plan that brings a missing skill back. A
+// warning of the plan is approved only by --approve-warnings: without it the
+// plan is shown, the command says how to approve, and nothing runs.
+func (r *runner) decideMissing(cmd *cobra.Command, a *app.App, ap approval, p app.Proposal, approve bool, ran *bool) error {
+	if p.Missing != nil && p.Missing.NeedsApproval && !approve && !ap.dryRun {
+		fmt.Fprint(cmd.OutOrStdout(), text.Proposal(p))
+		fmt.Fprint(cmd.OutOrStdout(), text.PlanID(token(p)))
+		return failText(text.ApproveWarningsHint)
+	}
+	return r.decide(cmd, a, ap, p, func(a *app.App, p app.Proposal, id string) (app.Result, error) {
+		req := p.Request
+		if approve {
+			req = req.WithApproval()
+		}
+		res, err := a.ApplyPlan(r.ctx, req, id)
+		if ran != nil {
+			*ran = res.SnapshotID != "" || res.ClosePending
+		}
+		return res, err
+	})
 }

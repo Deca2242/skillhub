@@ -73,6 +73,40 @@ type Deps struct {
 // Planner plans the operations of this package.
 type Planner struct {
 	d Deps
+	// roots, set by Batch, holds the absolute directories of each harness, in
+	// table order, so harnessesAt does not resolve them again for every link.
+	roots []harnessRoots
+}
+
+type harnessRoots struct {
+	id   string
+	dirs []string
+}
+
+// Batch returns a Planner for planning many things on one observation: it
+// resolves the harness directories once, and only for the Planner it returns.
+// It is for read-only planning; a Planner that applies an operation does not
+// use it, so every plan of an application resolves the directories afresh.
+func (p *Planner) Batch() *Planner {
+	b := *p
+	b.roots = make([]harnessRoots, 0, len(p.d.Harnesses))
+	for _, h := range p.d.Harnesses {
+		hr := harnessRoots{id: h.ID}
+		rels := []string{h.LinkDir}
+		for _, r := range h.ReadRoots {
+			rels = append(rels, r.Dir)
+		}
+		for _, rel := range rels {
+			if rel == "" {
+				continue
+			}
+			if abs, err := p.d.Paths.Join(filepath.FromSlash(rel)); err == nil {
+				hr.dirs = append(hr.dirs, abs)
+			}
+		}
+		b.roots = append(b.roots, hr)
+	}
+	return &b
 }
 
 // New builds a Planner. It panics if Plans, State, Lock, or Stat is nil.

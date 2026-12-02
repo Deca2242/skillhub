@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -25,7 +26,7 @@ type catalogFlags struct {
 
 func (cf *catalogFlags) add(c *cobra.Command, defaultLimit int) {
 	c.Flags().IntVar(&cf.limit, "limit", defaultLimit, text.FlagCatalogLimit)
-	c.Flags().BoolVar(&cf.asJSON, "json", false, flagJSON)
+	c.Flags().BoolVar(&cf.asJSON, "json", false, text.CLIFlagJSON)
 	c.Flags().BoolVar(&cf.refresh, "refresh", false, text.FlagRefresh)
 }
 
@@ -42,7 +43,7 @@ func (r *runner) searchCmd() *cobra.Command {
 		Use: text.SearchUse, Short: text.SearchShort, Long: text.SearchLong,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) < 1 {
-				return fail(msgArgsMin, cmd.CommandPath(), 1)
+				return fail(text.CLIMsgArgsMin, cmd.CommandPath(), 1)
 			}
 			return nil
 		},
@@ -68,17 +69,23 @@ func (r *runner) searchCmd() *cobra.Command {
 
 func (r *runner) popularCmd() *cobra.Command {
 	var cf catalogFlags
+	var theme string
 	c := &cobra.Command{
-		Use: text.PopularUse, Short: text.PopularShort, Long: text.PopularLong, Args: exactArgs(0),
+		Use: text.PopularUse, Short: text.PopularShort,
+		Long: text.PopularLong + text.CLICatalogThemesPrefix + text.ThemeChoices(app.PopularThemes()) + ".",
+		Args: exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := cf.check(); err != nil {
 				return err
+			}
+			if theme != "" && !slices.Contains(app.PopularThemes(), theme) {
+				return fail(text.CatalogThemeNoTop, text.SafeLine(theme), text.ThemeChoices(app.PopularThemes()))
 			}
 			a, err := r.facade(cmd.ErrOrStderr(), false)
 			if err != nil {
 				return err
 			}
-			res, err := a.PopularCatalog(r.ctx, app.CatalogOptions{Refresh: cf.refresh})
+			res, err := a.PopularCatalog(r.ctx, theme, app.CatalogOptions{Refresh: cf.refresh})
 			if err != nil {
 				return err
 			}
@@ -88,6 +95,8 @@ func (r *runner) popularCmd() *cobra.Command {
 			return r.printCatalog(cmd, cf, res, text.CatalogNoPopular)
 		},
 	}
+	c.Flags().StringVar(&theme, "theme", "", text.FlagPopularTheme)
+	_ = c.RegisterFlagCompletionFunc("theme", completeThemes)
 	cf.add(c, defaultPopularLimit)
 	return c
 }

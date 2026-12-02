@@ -38,7 +38,33 @@ type tomlSettings struct {
 	CheckInterval tomlDuration `toml:"check_interval"`
 	Notifications bool         `toml:"notifications"`
 	Ignore        []string     `toml:"ignore"`
+	// Language is the interface language the user chose: "es", "en" or
+	// empty, which follows the locale. It is not part of domain.Settings.
+	Language string `toml:"language,omitempty"`
+	// The AI summary (docs/design-v3.md section 8): the base address of an
+	// OpenAI-compatible API, the model and the name of the variable that
+	// holds the key, never the key. Absent, the AI is off. They are not part
+	// of domain.Settings.
+	AIBaseURL string `toml:"ai_base_url,omitempty"`
+	AIModel   string `toml:"ai_model,omitempty"`
+	AIKeyEnv  string `toml:"ai_key_env,omitempty"`
 }
+
+// extras are the keys of settings.toml that domain.Settings does not hold;
+// every write keeps them.
+type extras struct {
+	Language, AIBaseURL, AIModel, AIKeyEnv string
+}
+
+// The keys of the AI summary.
+const (
+	KeyAIBaseURL = "ai_base_url"
+	KeyAIModel   = "ai_model"
+	KeyAIKeyEnv  = "ai_key_env"
+)
+
+// validLanguage reports whether v is a value of the language setting.
+func validLanguage(v string) bool { return v == "" || v == "es" || v == "en" }
 
 // Store loads and saves settings.toml under paths.Paths.
 type Store struct {
@@ -65,10 +91,106 @@ func (s *Store) Load() (domain.Settings, error) {
 		return domain.Settings{}, fmt.Errorf("read settings file: %w", err)
 	}
 
-	return decodeSettings(data)
+	out, _, err := decodeFile(data)
+	return out, err
 }
 
+// Language returns the interface language set in settings.toml: "es", "en" or
+// empty when the file or the key is absent.
+func (s *Store) Language() (string, error) {
+	ex, err := s.extras()
+	return ex.Language, err
+}
+
+// AISettings returns ai_base_url, ai_model and ai_key_env as settings.toml
+// has them, each empty when absent. It does not judge them: the AI client
+// does, before it runs anything.
+func (s *Store) AISettings() (baseURL, model, keyEnv string, err error) {
+	ex, err := s.extras()
+	return ex.AIBaseURL, ex.AIModel, ex.AIKeyEnv, err
+}
+
+// SetAISetting saves one AI key, KeyAIBaseURL, KeyAIModel or KeyAIKeyEnv; an
+// empty value removes it. Everything else in the file stays. A value with a
+// control character, a line break among them, is refused.
+func (s *Store) SetAISetting(key, value string) error {
+	for _, r := range value {
+		if r < ' ' || r == 0x7f {
+			return fmt.Errorf("%s: %w", key, errControlInValue)
+		}
+	}
+	current, err := s.Load()
+	if err != nil {
+		return err
+	}
+	ex, err := s.extras()
+	if err != nil {
+		return err
+	}
+	switch key {
+	case KeyAIBaseURL:
+		ex.AIBaseURL = value
+	case KeyAIModel:
+		ex.AIModel = value
+	case KeyAIKeyEnv:
+		ex.AIKeyEnv = value
+	default:
+		return fmt.Errorf("%q: %w", key, errUnknownAIKey)
+	}
+	return s.write(current, ex)
+}
+
+var (
+	errControlInValue = errors.New("the value has a control character")
+	errUnknownAIKey   = errors.New("not a key of the AI summary")
+)
+
+// extras reads the keys domain.Settings does not hold; all empty without a
+// file.
+func (s *Store) extras() (extras, error) {
+	path := s.paths.SettingsFile()
+	if err := s.paths.Check(path); err != nil {
+		return extras{}, fmt.Errorf("load settings: %w", err)
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return extras{}, nil
+	}
+	if err != nil {
+		return extras{}, fmt.Errorf("read settings file: %w", err)
+	}
+	_, ex, err := decodeFile(data)
+	return ex, err
+}
+
+// SetLanguage saves the interface language, "es", "en" or empty to follow the
+// locale, and keeps the other settings as they are.
+func (s *Store) SetLanguage(lang string) error {
+	if !validLanguage(lang) {
+		return fmt.Errorf("language %q: %w", lang, errInvalidLanguage)
+	}
+	current, err := s.Load()
+	if err != nil {
+		return err
+	}
+	ex, err := s.extras()
+	if err != nil {
+		return err
+	}
+	ex.Language = lang
+	return s.write(current, ex)
+}
+
+var errInvalidLanguage = errors.New("must be es or en")
+
 func decodeSettings(data []byte) (domain.Settings, error) {
+	out, _, err := decodeFile(data)
+	return out, err
+}
+
+// decodeFile decodes settings.toml into the settings and the keys
+// domain.Settings does not hold.
+func decodeFile(data []byte) (domain.Settings, extras, error) {
 	defaults := domain.DefaultSettings()
 	raw := tomlSettings{
 		CheckInterval: tomlDuration(defaults.CheckInterval),
@@ -77,10 +199,13 @@ func decodeSettings(data []byte) (domain.Settings, error) {
 	}
 	md, err := toml.Decode(string(data), &raw)
 	if err != nil {
-		return domain.Settings{}, fmt.Errorf("decode settings: %w", err)
+		return domain.Settings{}, extras{}, fmt.Errorf("decode settings: %w", err)
 	}
 	if undecoded := md.Undecoded(); len(undecoded) > 0 {
-		return domain.Settings{}, fmt.Errorf("unknown settings key %q", undecoded[0].String())
+		return domain.Settings{}, extras{}, fmt.Errorf("unknown settings key %q", undecoded[0].String())
+	}
+	if !validLanguage(raw.Language) {
+		return domain.Settings{}, extras{}, fmt.Errorf("language %q: %w", raw.Language, errInvalidLanguage)
 	}
 	if raw.Ignore == nil {
 		raw.Ignore = []string{}
@@ -92,9 +217,9 @@ func decodeSettings(data []byte) (domain.Settings, error) {
 		Ignore:        raw.Ignore,
 	}
 	if err := out.Validate(); err != nil {
-		return domain.Settings{}, fmt.Errorf("check_interval: %w", err)
+		return domain.Settings{}, extras{}, fmt.Errorf("check_interval: %w", err)
 	}
-	return out, nil
+	return out, extras{Language: raw.Language, AIBaseURL: raw.AIBaseURL, AIModel: raw.AIModel, AIKeyEnv: raw.AIKeyEnv}, nil
 }
 
 // Save validates and atomically writes settings.toml.
@@ -106,7 +231,18 @@ func (s *Store) Save(settings domain.Settings) error {
 	if err := settings.Validate(); err != nil {
 		return fmt.Errorf("check_interval: %w", err)
 	}
+	// The language and the AI keys are not part of domain.Settings: keep the
+	// ones the file has.
+	ex, _ := s.extras() //nolint:errcheck // an unreadable file is rewritten without them.
+	return s.write(settings, ex)
+}
 
+// write encodes the settings and the extra keys and saves settings.toml.
+func (s *Store) write(settings domain.Settings, ex extras) error {
+	path := s.paths.SettingsFile()
+	if err := s.paths.Check(path); err != nil {
+		return fmt.Errorf("save settings: %w", err)
+	}
 	ignore := slices.Clone(settings.Ignore)
 	if ignore == nil {
 		ignore = []string{}
@@ -115,6 +251,10 @@ func (s *Store) Save(settings domain.Settings) error {
 		CheckInterval: tomlDuration(settings.CheckInterval),
 		Notifications: settings.Notifications,
 		Ignore:        ignore,
+		Language:      ex.Language,
+		AIBaseURL:     ex.AIBaseURL,
+		AIModel:       ex.AIModel,
+		AIKeyEnv:      ex.AIKeyEnv,
 	}
 
 	var buf bytes.Buffer

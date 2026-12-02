@@ -1,0 +1,30 @@
+skillhub   1 Skills (21)  2 Actualizar  3 Instalar  4 Salud (26)
+21 skills · 17 activas · 4 desactivadas · 0 con actualización · 15 con problemas
+Visibles: 19 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
+Búsqueda: go-testing
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Skills (1)
+│ ▾ Pruebas (1)
+│   ⚠ go-testing  Go tests, go test coverage, Bubbletea teatest, golden files.
+│
+│
+│
+│
+│
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ go-testing
+│ Para qué sirve: Go tests, go test coverage, Bubbletea teatest, golden files.
+│ Tema: Pruebas · Tecnologías: go
+│
+│ Instalación manual: skillhub no la gestiona ni la actualiza.
+│ Recomendado: [e] Eliminar
+│
+│ En skillhub: activa
+│ Disponible en: Codex, Cursor, Droid, Gemini CLI, GitHub Copilot, Kilo Code,
+│ OpenCode y Pi
+│   Codex, Gemini CLI, OpenCode y Pi: directamente, sin enlace
+╰──────────────────────────────────────────────────────────────────────────────╯
+d desactivar • e eliminar • l elegir agentes • enter ver todo • v ver SKILL.md •
+x ignorar • / buscar • f filtrar • g ver por agente • w ver como lista • ? ayuda
+• q salir • h hist • c ajus

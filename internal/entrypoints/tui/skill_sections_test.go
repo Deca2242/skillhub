@@ -16,7 +16,7 @@ func TestTUISkillsSectionsOrderBoundarySearchAndFilters(t *testing.T) {
 	writeTUIProjectSkill(t, proj, ".claude/skills/proj-grill/SKILL.md", graphtest.SkillMD("proj-grill", "project grill skill"))
 
 	a := newProjectTUIApp(t, mc, proj)
-	m := openSized(t, a, 100, 30)
+	m := openListSized(t, a, 100, 30)
 
 	initial := screen(m)
 	globalCount := m.RowCountForTest() - 2
@@ -123,7 +123,7 @@ func TestTUISkillsSectionsScrollingAcrossBoundary(t *testing.T) {
 
 	a := newProjectTUIApp(t, mc, proj)
 	// Small height forces scrolling in the Skills list.
-	m := openSized(t, a, 100, 14)
+	m := openListSized(t, a, 100, 14)
 
 	total := m.RowCountForTest()
 	for range total - 1 {

@@ -61,7 +61,7 @@ func newFixture(t *testing.T) *fixture {
 		Paths:  p,
 		Agents: []domain.AgentProfile{{ID: "claude-code", GlobalDir: ".claude/skills"}},
 		Files:  files, Dirs: fsadapter.NewScanner(p.Guard()), Lock: skillslock.New(p, files),
-		State: f.state, Settings: f.settings, GitHub: f.gh, Git: f.git,
+		State: f.state, Insights: f.state, Settings: f.settings, GitHub: f.gh, Git: f.git,
 		Notifier: f.notifier, Background: f.bg, Clock: f.clock,
 	})
 	if err != nil {

@@ -18,27 +18,30 @@ func (r *runner) scanCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   "scan [--json]",
-		Short: scanShort,
+		Short: text.CLIScanShort,
+		Long:  text.CLIScanLong,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
 				return err
 			}
-			skills, err := a.Skills(r.ctx)
+			inv, err := a.Inventory(r.ctx)
 			if err != nil {
 				return err
 			}
+			skills := inv.Skills
+			r.warnUnread(cmd.ErrOrStderr(), inv.Unread)
 			out := cmd.OutOrStdout()
 			if asJSON {
 				return writeJSON(out, skills)
 			}
 			if len(skills) == 0 {
-				fmt.Fprint(out, msgNoSkills)
+				fmt.Fprint(out, text.CLIMsgNoSkills)
 				return nil
 			}
 			tw := table(out)
-			fmt.Fprint(tw, hdrSkills)
+			fmt.Fprint(tw, text.CLIHdrSkills)
 			for _, s := range skills {
 				name := text.SafeLine(s.Name)
 				if len(s.Aliases) > 0 {
@@ -46,15 +49,15 @@ func (r *runner) scanCmd() *cobra.Command {
 					for i, a := range s.Aliases {
 						aliases[i] = text.SafeLine(a)
 					}
-					name = fmt.Sprintf(fmtSkillAlias, name, strings.Join(aliases, ", "))
+					name = fmt.Sprintf(text.CLIFmtSkillAlias, name, strings.Join(aliases, ", "))
 				}
-				fmt.Fprintf(tw, fmtSkillRow, name, text.OriginKind(s.Origin.Kind), harnesses(s.Locations),
+				fmt.Fprintf(tw, text.CLIFmtSkillRow, name, text.OriginKind(s.Origin.Kind), harnesses(s.Locations),
 					text.State(s.State), issueNames(s.Issues))
 			}
 			return tw.Flush()
 		},
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, flagJSON)
+	c.Flags().BoolVar(&asJSON, "json", false, text.CLIFlagJSON)
 	return c
 }
 
@@ -85,8 +88,8 @@ func (r *runner) checkCmd() *cobra.Command {
 	var ifDue, notify, exitCode, asJSON bool
 	c := &cobra.Command{
 		Use:   "check [--if-due] [--notify] [--exit-code] [--json]",
-		Short: checkShort,
-		Long:  checkLong,
+		Short: text.CLICheckShort,
+		Long:  text.CLICheckLong,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			a, err := r.facade(cmd.ErrOrStderr(), true)
@@ -116,17 +119,17 @@ func (r *runner) checkCmd() *cobra.Command {
 			case checkErr != nil:
 				return checkErr
 			case res.Failed:
-				return fail(msgCheckFailed)
+				return failText(text.CLIMsgCheckFailed)
 			case exitCode && pending > 0:
 				return silent(exitPending)
 			}
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&ifDue, "if-due", false, flagIfDue)
-	c.Flags().BoolVar(&notify, "notify", false, flagNotify)
-	c.Flags().BoolVar(&exitCode, "exit-code", false, flagExitCode)
-	c.Flags().BoolVar(&asJSON, "json", false, flagJSON)
+	c.Flags().BoolVar(&ifDue, "if-due", false, text.CLIFlagIfDue)
+	c.Flags().BoolVar(&notify, "notify", false, text.CLIFlagNotify)
+	c.Flags().BoolVar(&exitCode, "exit-code", false, text.CLIFlagExitCode)
+	c.Flags().BoolVar(&asJSON, "json", false, text.CLIFlagJSON)
 	return c
 }
 
@@ -160,17 +163,17 @@ func (r *runner) printCheck(cmd *cobra.Command, a *app.App, res app.CheckResult,
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, msgNotDue, formatTime(last), formatDuration(st.CheckInterval))
+		fmt.Fprintf(out, text.CLIMsgNotDue, formatTime(last), formatDuration(st.CheckInterval))
 	} else {
 		tw := table(out)
 		for _, t := range res.Report.Targets {
-			fmt.Fprintf(tw, fmtCheckTarget, text.SafeLine(t.Target), outcomeName(t))
+			fmt.Fprintf(tw, text.CLIFmtCheckTarget, text.SafeLine(t.Target), outcomeName(t))
 		}
 		if err := tw.Flush(); err != nil {
 			return err
 		}
 	}
-	fmt.Fprintf(out, msgPending, pending)
+	fmt.Fprintf(out, text.CLIMsgPending, pending)
 	return nil
 }
 
@@ -178,24 +181,24 @@ func outcomeName(t updates.TargetCheck) string {
 	switch t.Outcome {
 	case updates.CheckUpToDate:
 		if t.RemovedUpstream {
-			return fmt.Sprintf(fmtOutcomeRemoved, msgOutcomeUp, text.Issue(domain.IssueRemovedUpstream))
+			return fmt.Sprintf(text.CLIFmtOutcomeRemoved, text.CLIMsgOutcomeUp, text.Issue(domain.IssueRemovedUpstream))
 		}
-		return msgOutcomeUp
+		return text.CLIMsgOutcomeUp
 	case updates.CheckUpdateAvailable:
-		return msgOutcomeAv
+		return text.CLIMsgOutcomeAv
 	case updates.CheckBlocked:
-		return msgOutcomeBl
+		return text.CLIMsgOutcomeBl
 	case updates.CheckSkipped:
-		return msgOutcomeSk
+		return text.CLIMsgOutcomeSk
 	case updates.CheckFailed:
-		return fmt.Sprintf(msgOutcomeFail, text.SafeLine(fmt.Sprint(t.Err)))
+		return fmt.Sprintf(text.CLIMsgOutcomeFail, text.SafeLine(fmt.Sprint(t.Err)))
 	case updates.CheckNotChecked:
 		if t.WebSource {
 			return text.WebUpdatesLater
 		}
-		return msgOutcomeNo
+		return text.CLIMsgOutcomeNo
 	default:
-		return msgOutcomeNo
+		return text.CLIMsgOutcomeNo
 	}
 }
 
@@ -212,12 +215,12 @@ func notification(d background.Decision) (string, string) {
 					names = append(names, name)
 				}
 			}
-			lines = append(lines, fmt.Sprintf(notifyNew, strings.Join(names, ", ")))
+			lines = append(lines, fmt.Sprintf(text.CLINotifyNew, strings.Join(names, ", ")))
 		case background.ReasonCheckFailed:
-			lines = append(lines, notifyFailed)
+			lines = append(lines, text.CLINotifyFailed)
 		case background.ReasonInterrupted:
-			lines = append(lines, notifyInterrupted)
+			lines = append(lines, text.CLINotifyInterrupted)
 		}
 	}
-	return notifyTitle, strings.Join(lines, "\n")
+	return text.CLINotifyTitle, strings.Join(lines, "\n")
 }

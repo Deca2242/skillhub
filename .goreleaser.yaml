@@ -26,7 +26,17 @@ archives:
     name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
     files:
       - README.md
+      - README.es.md
       - CHANGELOG.md
+      - LICENSE
 
 checksum:
   name_template: checksums.txt
+
+# A tag creates a draft: the maintainer reviews it on GitHub, marks it as a
+# pre-release and publishes it.
+release:
+  draft: true
+
+changelog:
+  disable: true

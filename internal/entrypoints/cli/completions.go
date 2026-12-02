@@ -104,9 +104,13 @@ func (r *runner) completeSettingArgs(_ *cobra.Command, args []string, toComplete
 	switch len(args) {
 	case 0:
 		items := []completionItem{
-			{value: app.KeyCheckInterval, desc: "intervalo de revisión automática (mínimo 15m)"},
-			{value: app.KeyNotifications, desc: "notificaciones de escritorio (true o false)"},
-			{value: app.KeyIgnore, desc: "skills ignoradas separadas por comas"},
+			{value: app.KeyCheckInterval, desc: text.CLICompleteCheckInterval},
+			{value: app.KeyNotifications, desc: text.CLICompleteNotifications},
+			{value: app.KeyIgnore, desc: text.CLICompleteIgnore},
+			{value: app.KeyLanguage, desc: text.CLICompleteLanguage},
+			{value: app.KeyAIBaseURL, desc: text.CLICompleteAIBaseURL},
+			{value: app.KeyAIModel, desc: text.CLICompleteAIModel},
+			{value: app.KeyAIKeyEnv, desc: text.CLICompleteAIKeyEnv},
 		}
 		return formatCompletions(items, toComplete, nil), cobra.ShellCompDirectiveNoFileComp
 	case 1:
@@ -121,6 +125,9 @@ func (r *runner) completeSettingArgs(_ *cobra.Command, args []string, toComplete
 			items := []completionItem{
 				{value: "15m"}, {value: "30m"}, {value: "1h"}, {value: "6h"}, {value: "12h"}, {value: "24h"},
 			}
+			return formatCompletions(items, toComplete, nil), cobra.ShellCompDirectiveNoFileComp
+		case app.KeyLanguage:
+			items := []completionItem{{value: "es"}, {value: "en"}, {value: "auto"}}
 			return formatCompletions(items, toComplete, nil), cobra.ShellCompDirectiveNoFileComp
 		case app.KeyIgnore:
 			return r.completeSkills(false, false, false)(nil, nil, toComplete)
@@ -269,66 +276,6 @@ func (r *runner) completeCandidates(multi bool) func(*cobra.Command, []string, s
 	}
 }
 
-func (r *runner) completePackShow(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	if len(args) > 0 {
-		return nil, cobra.ShellCompDirectiveNoFileComp
-	}
-	return r.packNameCompletions(toComplete), cobra.ShellCompDirectiveNoFileComp
-}
-
-func (r *runner) completePackAdd(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	switch len(args) {
-	case 0:
-		return r.packNameCompletions(toComplete), cobra.ShellCompDirectiveNoFileComp
-	case 1:
-		return r.completeSkills(false, false, false)(nil, nil, toComplete)
-	default:
-		return nil, cobra.ShellCompDirectiveNoFileComp
-	}
-}
-
-func (r *runner) completePackRemove(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	switch len(args) {
-	case 0:
-		return r.packNameCompletions(toComplete), cobra.ShellCompDirectiveNoFileComp
-	case 1:
-		a, err := r.facade(io.Discard, false)
-		if err != nil {
-			return nil, cobra.ShellCompDirectiveNoFileComp
-		}
-		v, err := a.PackShow(r.ctx, args[0])
-		if err != nil {
-			return nil, cobra.ShellCompDirectiveNoFileComp
-		}
-		items := make([]completionItem, 0, len(v.Members)*2)
-		for _, m := range v.Members {
-			if m.Name != "" {
-				items = append(items, completionItem{value: m.Name, desc: text.SafeLine(m.ID)})
-			}
-			items = append(items, completionItem{value: m.ID})
-		}
-		return formatCompletions(items, toComplete, nil), cobra.ShellCompDirectiveNoFileComp
-	default:
-		return nil, cobra.ShellCompDirectiveNoFileComp
-	}
-}
-
-func (r *runner) packNameCompletions(toComplete string) []string {
-	a, err := r.facade(io.Discard, false)
-	if err != nil {
-		return nil
-	}
-	packs, err := a.PackList()
-	if err != nil {
-		return nil
-	}
-	items := make([]completionItem, 0, len(packs))
-	for _, p := range packs {
-		items = append(items, completionItem{value: p.Name, desc: text.SafeLine(p.Description)})
-	}
-	return formatCompletions(items, toComplete, nil)
-}
-
 func (r *runner) completeUndoTargets(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	if len(args) > 0 {
 		return nil, cobra.ShellCompDirectiveNoFileComp
@@ -375,6 +322,16 @@ func (r *runner) completeUndoSnapshots(_ *cobra.Command, args []string, toComple
 			continue
 		}
 		items = append(items, completionItem{value: e.SnapshotID, desc: text.SafeLine(e.Target)})
+	}
+	return formatCompletions(items, toComplete, nil), cobra.ShellCompDirectiveNoFileComp
+}
+
+// completeThemes offers the themes that have a popular view.
+func completeThemes(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	ids := app.PopularThemes()
+	items := make([]completionItem, 0, len(ids))
+	for _, id := range ids {
+		items = append(items, completionItem{value: id, desc: text.ThemeLabel(id)})
 	}
 	return formatCompletions(items, toComplete, nil), cobra.ShellCompDirectiveNoFileComp
 }

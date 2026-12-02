@@ -20,7 +20,7 @@ func TestTUIProviderSkillShowsBadgeGuidanceRemoveWarnsAndUndoes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m := openSized(t, mc.newApp(), 120, 40)
+	m := openListSized(t, mc.newApp(), 120, 40)
 	selectSkill(t, m, "local-plugin")
 
 	got := screen(m)

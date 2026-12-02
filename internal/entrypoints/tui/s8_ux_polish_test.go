@@ -29,8 +29,8 @@ func TestS8SpinnerVisibleAndEscCancelsInFlight(t *testing.T) {
 			t.Fatal("expected non-nil cmd when starting checkNow")
 		}
 		out := ansi.Strip(m.View().Content)
-		if !strings.Contains(out, m.spinner.View()) || !strings.Contains(out, msgChecking) {
-			t.Fatalf("expected spinner %q and status %q in view:\n%s", m.spinner.View(), msgChecking, out)
+		if !strings.Contains(out, m.spinner.View()) || !strings.Contains(out, text.TUIMsgChecking) {
+			t.Fatalf("expected spinner %q and status %q in view:\n%s", m.spinner.View(), text.TUIMsgChecking, out)
 		}
 
 		// Tick advances spinner while busy.
@@ -207,6 +207,7 @@ func TestS8Discoverability80ColsAndShortcuts(t *testing.T) {
 			},
 		}
 		m.skillRows = m.allRows
+		m.skillsAsList = true // the rows are set by hand, with no themed entries
 		m.skillsList.SetLen(1)
 		m.skillsList.SetCursor(0)
 

@@ -105,12 +105,12 @@ var boundaryRules = []boundaryRule{
 	{name: "facade", dirs: []string{"internal/entrypoints"}, forbidden: []string{"internal/manage", "internal/graph", "internal/doctor"}},
 	{name: "shared", dirs: []string{"internal/shared"}, forbidden: []string{
 		"internal/inventory", "internal/updates", "internal/manage", "internal/doctor",
-		"internal/packs", "internal/background", "internal/graph", "internal/staging",
+		"internal/background", "internal/graph", "internal/staging", "internal/insight",
 		"internal/adapters", "internal/app", "internal/entrypoints",
 	}},
 	{name: "adapters", dirs: []string{"internal/adapters"}, forbidden: []string{
 		"internal/inventory", "internal/updates", "internal/manage", "internal/doctor",
-		"internal/packs", "internal/background", "internal/graph", "internal/staging",
+		"internal/background", "internal/graph", "internal/staging", "internal/insight",
 		"internal/app", "internal/entrypoints",
 	}},
 	{name: "updates", dirs: []string{"internal/updates"}, forbidden: []string{"internal/manage"}},

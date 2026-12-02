@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/Deca2242/skillhub/internal/insight"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
@@ -22,10 +23,13 @@ type frontmatter struct {
 	name        string
 	description string
 	author      string
+	// headings are the "#" and "##" titles of the SKILL.md body.
+	headings []string
 }
 
-// frontmatter reads the SKILL.md of the folder dir. A file without a header,
-// or with one that does not parse, has an empty frontmatter.
+// frontmatter reads the SKILL.md of the folder dir once. A file without a
+// header, or with one that does not parse, has an empty header; its titles
+// are read either way.
 func (s *scan) frontmatter(dir string) (frontmatter, error) {
 	if s.frontmatters == nil {
 		s.frontmatters = map[string]frontmatter{}
@@ -35,9 +39,10 @@ func (s *scan) frontmatter(dir string) (frontmatter, error) {
 	}
 	data, err := s.deps.Files.ReadFile(filepath.Join(dir, "SKILL.md"))
 	if err != nil && !errors.Is(err, iofs.ErrNotExist) {
-		return frontmatter{}, fmt.Errorf("read the SKILL.md of %s: %w", dir, err)
+		return frontmatter{}, &unreadError{path: dir, err: fmt.Errorf("read the SKILL.md: %w", err)}
 	}
 	fm := parseFrontmatter(data)
+	fm.headings = insight.Headings(string(data))
 	s.frontmatters[dir] = fm
 	return fm, nil
 }

@@ -50,6 +50,10 @@ type Skill struct {
 	Locations   []Location `json:"locations"`
 	State       State      `json:"state"`
 	Issues      []Issue    `json:"issues"`
+	// Headings are the "#" and "##" titles of the SKILL.md body, in order,
+	// outside code blocks. They feed the theme classification (design-v3
+	// 5.2) and stay out of the JSON contract of scan.
+	Headings []string `json:"-"`
 }
 
 // Origin is where a skill comes from. Exactly the field that matches Kind is
@@ -369,4 +373,30 @@ type ParkedEntry struct {
 	Before  string `json:"before,omitempty"`
 	After   string `json:"after,omitempty"`
 	LockSHA string `json:"lock_sha"`
+}
+
+// InsightsFileVersion is the version of insights.json.
+const InsightsFileVersion = 1
+
+// InsightEntry is what the user decided about one skill (themes) and what the
+// optional AI wrote (summary), with the content it was decided for.
+type InsightEntry struct {
+	Themes        []string `json:"themes,omitempty"`
+	ThemesSource  string   `json:"themes_source,omitempty"` // "user"
+	Summary       string   `json:"summary,omitempty"`
+	SummarySource string   `json:"summary_source,omitempty"` // "ai"
+	// SummaryLanguage and SummaryTreeSHA are the language the summary was
+	// asked in and the content of the skill it was written for: a summary is
+	// reused only while both still match (docs/design-v3.md section 8).
+	SummaryLanguage string `json:"summary_language,omitempty"`
+	SummaryTreeSHA  string `json:"summary_tree_sha,omitempty"`
+	// ContentTreeSHA is the content of the skill when the entry was saved.
+	ContentTreeSHA string `json:"content_tree_sha"`
+	UpdatedAt      string `json:"updated_at"`
+}
+
+// InsightsFile is insights.json: entries by skill id.
+type InsightsFile struct {
+	Version int                     `json:"version"`
+	Items   map[string]InsightEntry `json:"items"`
 }

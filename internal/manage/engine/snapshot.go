@@ -155,6 +155,9 @@ func snapshotOf(p Plan) Snapshot {
 			}
 			seen[img.object()] = true
 			switch {
+			case img.ProjectLock:
+				// The step carries the entries, and a rollback never needs
+				// more than that.
 			case img.Entry != "":
 				snap.Entries = append(snap.Entries, EntryCopy{Name: img.Entry, State: img.State, Raw: img.Raw})
 			case img.State == StateTree:
@@ -211,6 +214,26 @@ func (e *Engine) writeSnapshot(snap Snapshot) (string, error) {
 	dir := e.SnapshotDir(snap.SnapshotID)
 	for _, t := range snap.Trees {
 		copyPath := filepath.Join(dir, filepath.FromSlash(t.Copy))
+		if snap.Plan.HasProjectBatch() {
+			dir, root, name, ok := parseBatchSlot(snap.Plan, t.Path)
+			if !ok {
+				return "", fmt.Errorf("%w: snapshot of %q, outside the project", ErrInvalidStep, t.Path)
+			}
+			if err := e.d.Files.MkdirAll(filepath.Dir(copyPath), 0o755); err != nil {
+				return "", fmt.Errorf("create copy parent %s: %w", filepath.Dir(copyPath), err)
+			}
+			copiedTree, err := e.d.ProjectFS.CopySkill(dir, string(root), name, copyPath)
+			if err != nil {
+				return "", fmt.Errorf("copy %s: %w", t.Path, err)
+			}
+			if copiedTree.SHA != t.TreeSHA {
+				return "", fmt.Errorf("%w: %s is %s, the plan saw %s", ErrPlanChanged, t.Path, copiedTree.SHA, t.TreeSHA)
+			}
+			if err := e.refuseSpecialBits(copyPath, copiedTree); err != nil {
+				return "", fmt.Errorf("%w: %w", ErrSnapshotMismatch, err)
+			}
+			continue
+		}
 		if snap.Plan.HasProjectScope() {
 			proj := snap.Plan.Project
 			if err := e.d.Files.MkdirAll(filepath.Dir(copyPath), 0o755); err != nil {
