@@ -62,6 +62,9 @@ jobs:
           check-latest: true
           cache-dependency-path: go.sum
 
-      # The default temporary directory is under /var, a symbolic link.
+      # The default temporary directory is under /var, a symbolic link, and
+      # RUNNER_TEMP is inside the home, where the test guard refuses to run.
       - name: go test
-        run: TMPDIR="$RUNNER_TEMP" go test -p 2 -count=1 ./...
+        run: |
+          mkdir -m 700 /private/tmp/skillhub-ci
+          TMPDIR=/private/tmp/skillhub-ci go test -p 2 -count=1 ./...
