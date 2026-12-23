@@ -104,6 +104,9 @@ func (r *runner) checkCmd() *cobra.Command {
 				return err
 			}
 			res, checkErr := a.Check(r.ctx, app.CheckOptions{IfDue: ifDue, Notify: notify, Message: notification})
+			if isInterruptedErr(checkErr) {
+				return checkErr
+			}
 			r.warnUnread(cmd.ErrOrStderr(), res.Unread)
 			cands, err := a.Candidates()
 			if err != nil {
@@ -176,9 +179,14 @@ func (r *runner) printCheck(cmd *cobra.Command, a *app.App, res app.CheckResult,
 		}
 		fmt.Fprintf(out, text.CLIMsgNotDue, formatTime(last), formatDuration(st.CheckInterval))
 	} else {
+		sites, err := a.WebSkills()
+		if err != nil {
+			return err
+		}
 		tw := table(out)
 		for _, t := range res.Report.Targets {
-			fmt.Fprintf(tw, text.CLIFmtCheckTarget, text.SafeLine(t.Target), outcomeName(t))
+			_, web := sites[t.Target]
+			fmt.Fprintf(tw, text.CLIFmtCheckTarget, text.SafeLine(t.Target), outcomeName(t, web))
 		}
 		if err := tw.Flush(); err != nil {
 			return err
@@ -188,9 +196,13 @@ func (r *runner) printCheck(cmd *cobra.Command, a *app.App, res app.CheckResult,
 	return nil
 }
 
-func outcomeName(t updates.TargetCheck) string {
+// outcomeName words the result of a target; web marks a website skill.
+func outcomeName(t updates.TargetCheck, web bool) string {
 	switch t.Outcome {
 	case updates.CheckUpToDate:
+		if t.RemovedUpstream && web {
+			return fmt.Sprintf(text.CLIFmtOutcomeRemoved, text.CLIMsgOutcomeUp, text.WebRemovedUpstream())
+		}
 		if t.RemovedUpstream {
 			return fmt.Sprintf(text.CLIFmtOutcomeRemoved, text.CLIMsgOutcomeUp, text.Issue(domain.IssueRemovedUpstream))
 		}
@@ -202,10 +214,16 @@ func outcomeName(t updates.TargetCheck) string {
 	case updates.CheckSkipped:
 		return text.CLIMsgOutcomeSk
 	case updates.CheckFailed:
-		return fmt.Sprintf(text.CLIMsgOutcomeFail, text.SafeLine(fmt.Sprint(t.Err)))
+		if isInterruptedErr(t.Err) {
+			return text.CLIMsgCanceled
+		}
+		if web {
+			return fmt.Sprintf(text.CLIMsgOutcomeFail, text.WebCheckError(t.Err))
+		}
+		return fmt.Sprintf(text.CLIMsgOutcomeFail, text.GitHubCheckError(t.Err))
 	case updates.CheckNotChecked:
 		if t.WebSource {
-			return text.WebUpdatesLater
+			return text.WebUncheckable(t.Err)
 		}
 		return text.CLIMsgOutcomeNo
 	default:

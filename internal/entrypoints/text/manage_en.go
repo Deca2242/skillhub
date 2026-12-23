@@ -9,9 +9,9 @@ func bindUnchangedB(name string, p *string) {
 
 func init() {
 	bind("SkillsShort", &SkillsShort, "Install, remove, enable, disable and link managed skills")
-	bind("InstallUse", &InstallUse, "install <source> [--to <agent>...] [--dry-run] [--yes --plan <id>]")
+	bind("InstallUse", &InstallUse, "install (<source> | --from-lock <path>) [--to <agent>...] [--dry-run] [--yes --plan <id>]")
 	bind("InstallShort", &InstallShort, "Install a skill from GitHub or from a website after reviewing it")
-	bind("InstallLong", &InstallLong, "Resolves the source, from GitHub (owner/repo, owner/repo@skill, owner/repo/path or the URL github.com/o/r/tree/ref/path) or from a website that publishes its skills at /.well-known/agent-skills/ (https://site@skill, for example https://uizze.sh@ui-taste; without @skill, the site must publish only one), prepares the skill and shows its full review: files, risk labels and diff against an empty folder. Then it shows the plan (move the reviewed copy to the store, create the links and add the lock entry) and asks for confirmation. Without --to, the targets are the detected agents that are proposed; it is a proposal you approve with the plan, never an automatic permission. A website is read only over https, with curl and with size limits; updates of its skills are not reviewed yet.")
+	bind("InstallLong", &InstallLong, "Resolves the source, from GitHub (owner/repo, owner/repo@skill, owner/repo/path or the URL github.com/o/r/tree/ref/path) or from a website that publishes its skills at /.well-known/agent-skills/ (https://site@skill, for example https://uizze.sh@ui-taste; without @skill, the site must publish only one), prepares the skill and shows its full review: files, risk labels and diff against an empty folder. Then it shows the plan (move the reviewed copy to the store, create the links and add the lock entry) and asks for confirmation. Without --to, the targets are the detected agents that are proposed; it is a proposal you approve with the plan, never an automatic permission. A website is read only over https, with curl and with size limits; check also reviews the updates of its skills.")
 	bindUnchangedB("RemoveUse", &RemoveUse)
 	bind("RemoveShort", &RemoveShort, "Remove an independent skill (global or of the current project)")
 	bind("RemoveLong", &RemoveLong, "Removes the links that point to the chosen folder, deletes that folder and, when it applies, removes its lock entry. It accepts a store or parked key (<key>), or an exact identifier: dir:<path> (global folder directly in the store, in OFF/ or in an agent's directory), lock:<name>, parked:<key>, project:.agents/skills/<name> or project:.claude/skills/<name>. By default it refuses provider zones; with --allow-provider it allows planning the reversible removal of skills in confirmed provider zones (gentle-ai, plugins or synced), showing an explicit warning that it only deletes files from the disk without updating the provider's state or manifest. When removing a real folder of the current project (project:.agents/skills/<name> or project:.claude/skills/<name>), it also removes the direct symbolic links of the same project that point to that folder so that no broken links are left; choosing a link directly is still refused. It never removes several copies by name or touches git clones, symbolic links chosen directly, other projects, _shared/ or profiles. Everything stays in a snapshot and is undone with “skillhub undo” (a project skill requires running it in that same project and restores both the folder and those links). Copies with the same name in other scopes or agents are not touched: they are reported. A pending update of the skill becomes superseded.")
@@ -45,7 +45,7 @@ func init() {
 	bind("FlagCanonical", &FlagCanonical, "`path` of the canonical folder; only with the adopt repair")
 	bind("FlagApproveWarnings", &FlagApproveWarnings, "explicitly approve the warnings of the plan of a skill missing from the project (no recorded commit, or content that no longer matches the lock)")
 	bind("FlagFixTo", &FlagFixTo, "target `agent` of a reinstall; it can be repeated or separated with commas (by default, the detected ones that are proposed)")
-	bind("UndoLong", &UndoLong, "Undoes an applied update: <skill> is its name or its id, and --to chooses the snapshot. To undo a management operation (install, remove, enable, disable, link, unlink or fix), <skill> is its history line, for example v2:disable, and --to its snapshot; without --to, the latest eligible operation. Undoing a management operation shows its plan and asks for confirmation, or it is approved with --yes --plan <id>.")
+	bind("UndoLong", &UndoLong, "Undoes an applied update: <skill> is its name or its id, and --to chooses the snapshot. To undo a management operation (install, remove, enable, disable, link, unlink, fix, reinstall, restore or copy to a project), <skill> is its history line, for example v2:disable, and --to its snapshot; without --to, the latest eligible operation. Undoing a management operation shows its plan and asks for confirmation, or it is approved with --yes --plan <id>.")
 	bind("FlagUndoPlan", &FlagUndoPlan, "identifier (`id`) of the undo plan you saw (management operations, with --yes)")
 	bind("FlagUndoYes", &FlagUndoYes, "approve without asking the undo whose identifier --plan gives (management operations)")
 
@@ -95,7 +95,6 @@ func init() {
 		"copy":          "through its own copy",
 		"indeterminate": "maybe: how it reads that folder was not verified",
 	})
-	bind("WebUpdatesLater", &WebUpdatesLater, "web source: the update review will come later")
 
 	bindMap("findingKinds", findingKinds, map[string]string{
 		"broken_link":               "broken link",

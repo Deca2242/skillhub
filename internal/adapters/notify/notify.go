@@ -1,4 +1,5 @@
-// Package notify implements ports.Notifier using notify-send via ports.ProcessRunner.
+// Package notify implements ports.Notifier via ports.ProcessRunner: with
+// notify-send on Linux and with osascript on macOS.
 package notify
 
 import (

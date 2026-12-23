@@ -131,6 +131,29 @@ func notExist(op, path string) error {
 	return &fs.PathError{Op: op, Path: path, Err: fs.ErrNotExist}
 }
 
+// ReadRegularFile implements ports.FileOps.
+func (f *FileOps) ReadRegularFile(path string, limit int64) ([]byte, error) {
+	if err := f.check("ReadRegularFile", path); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	real, err := f.resolveLocked(path, false)
+	if err != nil {
+		return nil, err
+	}
+	n, ok := f.nodes[real]
+	switch {
+	case !ok:
+		return nil, notExist("read", path)
+	case n.dir || n.link != "":
+		return nil, &fs.PathError{Op: "read", Path: path, Err: ports.ErrNotRegular}
+	case int64(len(n.data)) > limit:
+		return nil, &fs.PathError{Op: "read", Path: path, Err: ports.ErrFileTooLarge}
+	}
+	return slices.Clone(n.data), nil
+}
+
 // ReadFile implements ports.FileOps.
 func (f *FileOps) ReadFile(path string) ([]byte, error) {
 	if err := f.check("ReadFile", path); err != nil {
@@ -357,6 +380,13 @@ func (w *FailingFileOps) ReadFile(path string) ([]byte, error) {
 		return nil, err
 	}
 	return w.Inner.ReadFile(path)
+}
+
+func (w *FailingFileOps) ReadRegularFile(path string, limit int64) ([]byte, error) {
+	if err := w.enter("ReadRegularFile", path); err != nil {
+		return nil, err
+	}
+	return w.Inner.ReadRegularFile(path, limit)
 }
 
 func (w *FailingFileOps) WriteFileAtomic(path string, data []byte, perm fs.FileMode) error {

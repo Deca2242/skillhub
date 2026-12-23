@@ -31,12 +31,16 @@ type dataLoadedMsg struct {
 	skills         []domain.Skill
 	unread         []app.ReadWarning
 	insights       map[string]app.SkillInsight
+	weights        app.ContextWeights
+	weightsLoaded  bool
+	similar        []app.SimilarPair
 	// insightsProblem is why insights.json cannot be used, or nil.
 	insightsProblem error
 	ignored         []app.IgnoredSkill
 	candidates      []domain.UpdateCandidate
 	lastCheck       time.Time
 	unchecked       []app.UncheckedSkill
+	webSites        map[string]string
 	history         []domain.HistoryEntry
 	operations      map[string]app.OperationView
 	settings        domain.Settings
@@ -57,6 +61,8 @@ type diffLoadedMsg struct {
 	id        int
 	candidate domain.UpdateCandidate
 	review    app.ReviewDiff
+	caps      *app.ReviewCapabilities
+	capsErr   error
 	err       error
 }
 
@@ -103,6 +109,9 @@ func loadDataCmd(a *app.App, seq int) tea.Cmd {
 		if snap.HasOp {
 			return dataLoadedMsg{seq: seq, hasOp: true, op: snap.Op}
 		}
+		// The dashboard above already reads the lock; a failure here only
+		// leaves website skills worded as the others.
+		sites, _ := a.WebSkills() //nolint:errcheck
 		return dataLoadedMsg{
 			seq:             seq,
 			operations:      snap.Operations,
@@ -115,11 +124,15 @@ func loadDataCmd(a *app.App, seq int) tea.Cmd {
 			skills:          snap.Skills,
 			unread:          snap.Unread,
 			insights:        snap.Insights,
+			weights:         snap.Weights,
+			weightsLoaded:   true,
+			similar:         snap.Similar,
 			insightsProblem: a.InsightsProblem(),
 			ignored:         snap.Ignored,
 			candidates:      snap.Candidates,
 			lastCheck:       snap.LastCheck,
 			unchecked:       snap.Unchecked,
+			webSites:        sites,
 			history:         snap.History,
 			settings:        snap.Settings,
 			bgStatus:        snap.BackgroundStatus,
@@ -172,7 +185,15 @@ func checkNowCmd(ctx context.Context, a *app.App, seq int) tea.Cmd {
 func loadDiffCmd(a *app.App, c domain.UpdateCandidate, id int) tea.Cmd {
 	return func() tea.Msg {
 		review, err := a.DiffForReview(context.Background(), c)
-		return diffLoadedMsg{id: id, candidate: c, review: review, err: err}
+		if err != nil {
+			return diffLoadedMsg{id: id, candidate: c, review: review, err: err}
+		}
+		caps, capsErr := a.CapabilitiesForReview(context.Background(), c.ID)
+		var capsPtr *app.ReviewCapabilities
+		if capsErr == nil {
+			capsPtr = &caps
+		}
+		return diffLoadedMsg{id: id, candidate: c, review: review, caps: capsPtr, capsErr: capsErr}
 	}
 }
 
@@ -189,9 +210,9 @@ func applyOneCmd(a *app.App, ap updates.Approval) tea.Cmd {
 	}
 }
 
-func applyAllCmd(a *app.App, aps []updates.Approval) tea.Cmd {
+func applyAllCmd(ctx context.Context, a *app.App, aps []updates.Approval) tea.Cmd {
 	return func() tea.Msg {
-		results := a.ApplyAll(context.Background(), aps)
+		results := a.ApplyAll(ctx, aps)
 		return applyAllFinishedMsg{results: results}
 	}
 }

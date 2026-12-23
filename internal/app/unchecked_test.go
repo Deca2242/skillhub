@@ -3,6 +3,7 @@ package app_test
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -142,4 +143,53 @@ func TestUncheckedSkills(t *testing.T) {
 			t.Errorf("UncheckedSkills() = %+v, want empty for disabled/missing skills", got)
 		}
 	})
+}
+
+// With a web client, a website skill is listed only when its lock entry
+// cannot be compared, and the reason says why.
+func TestUncheckedSkillsOfWebsites(t *testing.T) {
+	const digest = "sha256:2d434533f48272256b0cc82ef373d04fb12060ed1a004997719336d6cf1cd814"
+	m := newMachine(t)
+	m.withWeb(m.state, uizze())
+	entry := func(name, site, digest string) domain.LockEntry {
+		writeTree(t, filepath.Join(m.p.StoreDir(), name), map[string]string{"SKILL.md": "---\nname: " + name + "\n---\n"})
+		return domain.LockEntry{Name: name, SourceType: "well-known", Source: "uizze.sh", SourceBaseURL: site, WellKnownDigest: digest}
+	}
+	entries := []domain.LockEntry{
+		entry("fine", "https://uizze.sh", digest),
+		entry("no-digest", "https://uizze.sh", ""),
+		entry("bad-digest", "https://uizze.sh", "sha256:abc"),
+		entry("no-site", "", digest),
+	}
+	m.writeWebLock(entries)
+
+	got, err := m.app.UncheckedSkills(bg)
+	must(t, err)
+	reasons := map[string]app.UncheckedReason{}
+	for _, u := range got {
+		reasons[u.ID] = u.Reason
+	}
+	if _, ok := reasons["lock:fine"]; ok {
+		t.Error("a checkable website skill is listed")
+	}
+	for id, want := range map[string]app.UncheckedReason{
+		"lock:no-digest":  app.UncheckedNoWebDigest,
+		"lock:bad-digest": app.UncheckedNoWebDigest,
+		"lock:no-site":    app.UncheckedNoWebSite,
+	} {
+		if reasons[id] != want {
+			t.Errorf("reason of %s = %q, want %q", id, reasons[id], want)
+		}
+	}
+}
+
+// writeWebLock writes website entries as npx skills does.
+func (m *machine) writeWebLock(entries []domain.LockEntry) {
+	m.t.Helper()
+	var out []string
+	for _, e := range entries {
+		out = append(out, fmt.Sprintf(`    %q: {"source": %q, "sourceType": "well-known", "skillFolderHash": "", "sourceBaseUrl": %q, "wellKnownDigest": %q}`,
+			e.Name, e.Source, e.SourceBaseURL, e.WellKnownDigest))
+	}
+	m.h.WriteFile(".agents/.skill-lock.json", "{\n  \"version\": 3,\n  \"skills\": {\n"+strings.Join(out, ",\n")+"\n  }\n}\n")
 }

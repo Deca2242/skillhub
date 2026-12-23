@@ -170,7 +170,7 @@ func TestCatalogManualOriginUnblockedAndResponsesAreIndependent(t *testing.T) {
 		t.Fatal("loading catalog tried installation")
 	}
 	pressRun(m, "o")
-	wantCatalogView(t, m, "Origen (GitHub o sitio web):")
+	wantCatalogView(t, m, "Origen (GitHub, sitio o lock):")
 	pressRun(m, "esc")
 	catalogSearch(t, m, "tidy")
 	pressRun(m, "enter")
@@ -302,7 +302,7 @@ func TestCatalogErrorStaleAndSafeOutput(t *testing.T) {
 	pressRun(m, "3")
 	wantCatalogView(t, m, `broken\x1b[31m\r\u202e`, "[o] Escribir origen", "[u] Recargar catálogo")
 	pressRun(m, "o")
-	wantCatalogView(t, m, "Origen (GitHub o sitio web):")
+	wantCatalogView(t, m, "Origen (GitHub, sitio o lock):")
 	pressRun(m, "esc")
 	cat.Set("design")
 	pressRun(m, "u")

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Deca2242/skillhub/internal/manage/engine"
+	"github.com/Deca2242/skillhub/internal/manage/install"
 	"github.com/Deca2242/skillhub/internal/manage/projectcopy"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
@@ -86,8 +87,10 @@ type Deps struct {
 	Catalog ports.Catalog
 
 	// Web reads the https URLs of a website that publishes
-	// /.well-known/agent-skills/ (install.go, S14, L84). It is optional:
-	// without it a website install fails with ErrMissingDependency.
+	// /.well-known/agent-skills/ (install.go, S14, L84), to install its
+	// skills and to check their updates. It is optional: without it a
+	// website install fails with ErrMissingDependency and website skills are
+	// not checked.
 	Web ports.HTTPSFetcher
 
 	// ProjectDir and Project enable exact inspection, removal, and same-project
@@ -104,6 +107,11 @@ type Deps struct {
 	OpenProjectLock func(projectDir string) projectcopy.Lock
 	StageSkill      func(srcDir, dstDir string) (projectcopy.Staged, error)
 
+	// ReadForeignLock reads the global skills lock of another machine, which
+	// is not trusted (lockinstall.go). Without it installing from another lock
+	// fails with ErrMissingDependency.
+	ReadForeignLock func(path string) (domain.SkillsLock, error)
+
 	// The optional AI summary (ai.go, docs/design-v3.md section 8). AI builds
 	// its client; AINotice remembers the accepted notices; Language is the
 	// interface's language, the one the AI is asked to write in ("es" when
@@ -112,6 +120,14 @@ type Deps struct {
 	AI       AI
 	AINotice AINoticeStore
 	Language string
+
+	// RefuseCloneWrites is set on a system where git clones are not written
+	// yet (macOS): they are reviewed and shown, and every change to one is
+	// refused (clonewrites.go).
+	RefuseCloneWrites bool
+	// BackgroundDir is the folder Background writes to; "" means the systemd
+	// user directory.
+	BackgroundDir string
 }
 
 func (d Deps) validate() error {
@@ -148,11 +164,16 @@ func New(d Deps) (*App, error) {
 		return nil, err
 	}
 	a := &App{d: d, projectDir: normalizeProjectDir(d.Paths, d.ProjectDir)}
-	upd, err := updates.New(updates.Deps{
+	ud := updates.Deps{
 		Paths: d.Paths, Files: d.Files, Dirs: d.Dirs, Lock: d.Lock, State: d.State,
 		GitHub: d.GitHub, Clock: d.Clock, HashDir: d.HashDir,
-		Git: d.Git, ClonesPartial: a.clonesPartial,
-	})
+		Git: d.Git, ClonesPartial: a.clonesPartial, CloneRefusal: d.cloneRefusal(),
+	}
+	// Only a real client: an origin over a nil one is not a nil Deps.Web.
+	if d.Web != nil {
+		ud.Web = install.WebOrigin{Web: d.Web}
+	}
+	upd, err := updates.New(ud)
 	if err != nil {
 		return nil, err
 	}
@@ -444,4 +465,12 @@ func (a *App) LastSuccessfulCheck() (time.Time, error) {
 		return time.Time{}, fmt.Errorf("load state: %w", err)
 	}
 	return st.Checks.LastSuccess, nil
+}
+
+// BackgroundDir is where enabling the background check writes its files.
+func (a *App) BackgroundDir() string {
+	if a.d.BackgroundDir != "" {
+		return a.d.BackgroundDir
+	}
+	return a.d.Paths.SystemdUserDir()
 }

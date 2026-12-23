@@ -7,7 +7,6 @@ import (
 	iofs "io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 
 	"golang.org/x/sys/unix"
 
@@ -46,6 +45,39 @@ func (f *FileOps) ReadFile(path string) ([]byte, error) {
 		return nil, err
 	}
 	return os.ReadFile(path)
+}
+
+// ReadRegularFile implements ports.FileOps. O_NONBLOCK keeps the open of a
+// pipe without a writer from waiting; the type is checked on the open file,
+// and the limit while reading, so a file that changes meanwhile is still
+// bounded.
+func (f *FileOps) ReadRegularFile(path string, limit int64) ([]byte, error) {
+	if err := f.check("read", path); err != nil {
+		return nil, err
+	}
+	in, err := os.OpenFile(path, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if notRegularOpenError(err) {
+		return nil, &iofs.PathError{Op: "read", Path: path, Err: ports.ErrNotRegular}
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer in.Close() //nolint:errcheck // read-only handle; a close error loses nothing.
+	info, err := in.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, &iofs.PathError{Op: "read", Path: path, Err: ports.ErrNotRegular}
+	}
+	data, err := io.ReadAll(io.LimitReader(in, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, &iofs.PathError{Op: "read", Path: path, Err: ports.ErrFileTooLarge}
+	}
+	return data, nil
 }
 
 // WriteFileAtomic implements ports.FileOps: the data goes to a temporary file
@@ -337,25 +369,7 @@ func (f *FileOps) Chmod(path string, perm iofs.FileMode) error {
 	if err := f.check("chmod", path); err != nil {
 		return err
 	}
-	fd, err := unix.Open(path, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
-	if err != nil {
-		return &iofs.PathError{Op: "chmod", Path: path, Err: err}
-	}
-	realPath, err := fdRealPath(fd)
-	if err == nil {
-		err = f.guard.Check(realPath)
-	}
-	if err == nil {
-		if chErr := os.Chmod("/proc/self/fd/"+strconv.Itoa(fd), perm); chErr != nil {
-			var pe *iofs.PathError
-			if errors.As(chErr, &pe) {
-				err = &iofs.PathError{Op: "chmod", Path: path, Err: pe.Err}
-			} else {
-				err = &iofs.PathError{Op: "chmod", Path: path, Err: chErr}
-			}
-		}
-	}
-	return errors.Join(err, unix.Close(fd))
+	return chmodNoFollow(f.guard, path, perm)
 }
 
 // Exists implements ports.FileOps; it does not follow a final symlink.
@@ -388,68 +402,4 @@ func (f *FileOps) ReadDir(dir string) ([]iofs.DirEntry, error) {
 		return nil, &iofs.PathError{Op: "readdir", Path: dir, Err: errors.New("not a directory")}
 	}
 	return os.ReadDir(dir)
-}
-
-// EntryMetadata inspects path without following a final symlink and reports
-// its hard-link count and whether any extended attributes or POSIX ACLs are
-// present. Inability to inspect any of these returns an error rather than
-// treating it as absence.
-func (f *FileOps) EntryMetadata(path string) (nlink uint64, hasXattrs, hasACLs bool, err error) {
-	if err := f.check("metadata", path); err != nil {
-		return 0, false, false, err
-	}
-	var st unix.Stat_t
-	for {
-		err = unix.Lstat(path, &st)
-		if !errors.Is(err, unix.EINTR) {
-			break
-		}
-	}
-	if err != nil {
-		return 0, false, false, &iofs.PathError{Op: "lstat", Path: path, Err: err}
-	}
-	var sz int
-	for {
-		sz, err = unix.Llistxattr(path, nil)
-		if !errors.Is(err, unix.EINTR) {
-			break
-		}
-	}
-	if err != nil {
-		return 0, false, false, &iofs.PathError{Op: "llistxattr", Path: path, Err: err}
-	}
-	if sz > 0 {
-		hasXattrs = true
-	}
-	switch st.Mode & unix.S_IFMT {
-	case unix.S_IFREG, unix.S_IFDIR:
-		hasACLs, err = hasPOSIXACL(path, "system.posix_acl_access")
-		if err != nil {
-			return 0, false, false, err
-		}
-		if !hasACLs && st.Mode&unix.S_IFMT == unix.S_IFDIR {
-			hasACLs, err = hasPOSIXACL(path, "system.posix_acl_default")
-			if err != nil {
-				return 0, false, false, err
-			}
-		}
-	}
-	return uint64(st.Nlink), hasXattrs, hasACLs, nil
-}
-
-func hasPOSIXACL(path, attr string) (bool, error) {
-	var err error
-	for {
-		_, err = unix.Lgetxattr(path, attr, nil)
-		if !errors.Is(err, unix.EINTR) {
-			break
-		}
-	}
-	if err == nil {
-		return true, nil
-	}
-	if errors.Is(err, unix.ENODATA) {
-		return false, nil
-	}
-	return false, &iofs.PathError{Op: "lgetxattr", Path: path, Err: err}
 }

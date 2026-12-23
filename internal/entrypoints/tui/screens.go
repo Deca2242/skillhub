@@ -42,19 +42,38 @@ func (m *Model) updatesItems() []listItem {
 	return items
 }
 
+func (m *Model) updatesExtra(w int) (string, int) {
+	extra := joinBlocks(m.renderUnreadUpdates(w), m.renderUncheckedUpdates(w))
+	if extra == "" {
+		return "", 0
+	}
+	maxExtra := max(0, m.bodyHeight()-9)
+	if maxExtra == 0 {
+		return "", 0
+	}
+	lines := strings.Split(extra, "\n")
+	if len(lines) > maxExtra {
+		lines = m.limitNotes(lines, w, maxExtra)
+		extra = strings.Join(lines, "\n")
+	}
+	return extra, len(lines) + 1
+}
+
 func (m *Model) syncUpdatesScroll() {
 	if len(m.candidates) == 0 {
 		m.updatesTop = 0
 		return
 	}
-	rows := m.splitListRows("", max(20, m.width) >= wideLayout, m.updatePanel)
+	w := max(20, m.width)
+	_, extraH := m.updatesExtra(w)
+	rows := max(1, m.splitListHeightWithExtra("", extraH, w >= wideLayout, m.updatePanel)-1)
 	m.updatesTop = clampListTop(m.updatesTop, m.updatesList.Cursor(), len(m.candidates), rows)
 }
 
 func (m *Model) renderUpdates() string {
 	w := max(20, m.width)
-	extra := joinBlocks(m.renderUnreadUpdates(w), m.renderUncheckedUpdates(w))
 	if len(m.candidates) == 0 {
+		extra := joinBlocks(m.renderUnreadUpdates(w), m.renderUncheckedUpdates(w))
 		msg := text.TUIUpdatesNeverChecked
 		if !m.lastCheck.IsZero() {
 			msg = text.TUIUpdatesNoChanges(m.lastCheck, m.app.Now())
@@ -62,13 +81,15 @@ func (m *Model) renderUpdates() string {
 		if extra == "" {
 			return msg
 		}
-		return msg + "\n\n" + extra
+		room := max(1, m.bodyHeight()-lipgloss.Height(msg)-1)
+		return msg + "\n\n" + strings.Join(m.limitNotes(strings.Split(extra, "\n"), w, room), "\n")
 	}
+	extra, extraH := m.updatesExtra(w)
 	items := m.updatesItems()
 	list := func(width, height int) []string {
 		return m.listLines(text.TUIUpdatesTitle(len(items)), items, m.updatesList.Cursor(), m.updatesTop, width, height)
 	}
-	out := m.split("", w >= wideLayout, list, m.updatePanel)
+	out := m.splitWithExtra("", extraH, w >= wideLayout, list, m.updatePanel)
 	if extra == "" {
 		return out
 	}
@@ -122,11 +143,58 @@ func (m *Model) renderUnreadUpdates(width int) string {
 	return strings.Join(out, "\n")
 }
 
+// checkErrorFor looks up the check error of item id. Skills inside a git
+// clone carry their subdirectory in id, while check stores the error under
+// the clone root target.
+func (m *Model) checkErrorFor(id string) error {
+	if err := m.checkErrors[id]; err != nil {
+		return err
+	}
+	prefix := domain.GitID("")
+	rel, ok := strings.CutPrefix(id, prefix)
+	if !ok {
+		return nil
+	}
+	for {
+		parent := path.Dir(rel)
+		if parent == "." || parent == "/" || parent == rel {
+			return nil
+		}
+		if err := m.checkErrors[prefix+parent]; err != nil {
+			return err
+		}
+		rel = parent
+	}
+}
+
 func (m *Model) renderUncheckedUpdates(width int) string {
 	if len(m.unchecked) == 0 {
 		return ""
 	}
 	lines := text.TUIUpdatesUnchecked(m.unchecked, m.app.Now())
+	var shared []string
+	seen := map[string]bool{}
+	// The first line is the heading; the others follow m.unchecked.
+	for i, item := range m.unchecked {
+		if err := m.checkErrorFor(item.ID); err != nil && item.Reason == app.UncheckedCheckFailed {
+			if m.webSites[item.ID] != "" {
+				lines[i+1] += ": " + text.WebCheckError(err)
+			} else if text.HasGitHubCheckError(err) {
+				msg := text.GitHubCheckError(err)
+				if !seen[msg] {
+					seen[msg] = true
+					shared = append(shared, msg)
+				}
+			}
+		}
+	}
+	if len(shared) > 0 {
+		merged := make([]string, 0, len(lines)+len(shared))
+		merged = append(merged, lines[0])
+		merged = append(merged, shared...)
+		merged = append(merged, lines[1:]...)
+		lines = merged
+	}
 	wrap := m.wrapLines(width)
 	out := make([]string, 0, len(lines))
 	for _, line := range lines {
@@ -148,7 +216,11 @@ func (m *Model) updatePanel(width int) []string {
 	}
 	wrap := m.wrapLines(width)
 	lines := []string{m.styles.title.Render(ansi.Truncate(text.SafeLine(targetName(c.Target)), width, "…"))}
-	lines = append(lines, wrap(text.TUIUpdateVersions(ShortSHA(c.FromSHA), ShortSHA(c.ToCommit)))...)
+	if c.Web != nil {
+		lines = append(lines, wrap(text.WebTUIVersions(webHost(c)))...)
+	} else {
+		lines = append(lines, wrap(text.TUIUpdateVersions(ShortSHA(c.FromSHA), ShortSHA(c.ToCommit)))...)
+	}
 	lines = append(lines, wrap(text.TUIRiskLine(c.Labels))...)
 	lines = append(lines, wrap(text.TUIUpdateWhat(c.Labels))...)
 	blocked := c.State != domain.CandidatePending
@@ -185,9 +257,7 @@ func (m *Model) updatesKeys() string {
 	return strings.Join(append(keys, text.TUIKeyCheck, text.TUIKeyHelpQuit), " • ")
 }
 
-// renderApplyAll is the confirmation of applying every eligible update:
-// its plain summary, and the technical list on request.
-func (m *Model) renderApplyAll(boxW int) string {
+func (m *Model) applyAllSummary() text.Summary {
 	var included []string
 	for _, r := range m.applyAllPlan.Included {
 		included = append(included, targetName(r.Target))
@@ -200,11 +270,50 @@ func (m *Model) renderApplyAll(boxW int) string {
 		}
 		excluded = append(excluded, text.TUIExcluded{Name: targetName(e.Target), Reason: reason})
 	}
-	out := m.renderSummary(boxW, text.TUIApplyAllSummary(included, excluded))
-	if !m.details {
+	s := text.TUIApplyAllSummary(included, excluded)
+	if slices.ContainsFunc(m.applyAllPlan.Included, func(r UpdateRow) bool { return r.Web }) {
+		s.Lines = append(s.Lines, text.WebNoCommits())
+	}
+	return s
+}
+
+func (m *Model) layoutApplyAll() {
+	w := m.boxWidth()
+	inner := max(1, w-m.styles.frame.GetHorizontalFrameSize())
+	summaryH := lipgloss.Height(m.renderSummary(w, m.applyAllSummary()))
+	room := max(1, m.bodyHeight()-summaryH-m.styles.frame.GetVerticalFrameSize())
+	content := m.formatApplyAllCapsBlock(m.applyAllCaps, m.applyAllCapsLoading, inner)
+	if m.details {
+		detail := strings.Join(fitLines(strings.TrimRight(PresentApplyAllPlan(m.applyAllPlan), "\n"), inner), "\n")
+		if content != "" {
+			content += "\n\n" + detail
+		} else {
+			content = detail
+		}
+	}
+	lines := strings.Count(content, "\n") + 1
+	m.applyAllView.SetWidth(inner)
+	h := max(1, min(room, lines))
+	m.applyAllView.SetHeight(h)
+	m.applyAllView.SetContent(content)
+	if m.applyAllView.TotalLineCount() > h && h > 1 {
+		m.applyAllView.SetHeight(h - 1)
+	}
+}
+
+// renderApplyAll is the confirmation of applying every eligible update:
+// its plain summary, a scrollable capability summary line per skill, and the
+// technical list on request.
+func (m *Model) renderApplyAll(boxW int) string {
+	out := m.renderSummary(boxW, m.applyAllSummary())
+	if m.applyAllView.TotalLineCount() == 0 && !m.applyAllCapsLoading && !m.details {
 		return out
 	}
-	return out + "\n" + m.styles.frame.Width(boxW).Render(strings.TrimRight(PresentApplyAllPlan(m.applyAllPlan), "\n"))
+	body := m.applyAllView.View()
+	if rng := m.viewportRangeLine(m.applyAllView); rng != "" {
+		body += "\n" + rng
+	}
+	return out + "\n" + m.styles.frame.Width(boxW).Render(body)
 }
 
 func (m *Model) syncHistoryScroll() {
@@ -256,7 +365,11 @@ func (m *Model) historyPanel(width int) []string {
 		lines = append(lines, wrap(text.TUIHistorySnapshot+text.SafeLine(r.SnapshotID))...)
 	}
 	if !strings.HasPrefix(r.Target, "v2:") {
-		lines = append(lines, wrap(text.TUIHistoryVersions+text.SafeLine(r.Versions))...)
+		versions := r.Versions
+		if host := m.webSites[r.Target]; host != "" {
+			versions = text.WebSiteName(host)
+		}
+		lines = append(lines, wrap(text.TUIHistoryVersions+text.SafeLine(versions))...)
 	}
 	if r.Detail != text.TUIMsgEmpty {
 		// The detail holds long identifiers: one per line, cut, never wrapped.
@@ -335,12 +448,21 @@ func (m *Model) renderInstall(boxW int) string {
 		return m.renderInstallPick(boxW)
 	case modeInstallReview:
 		head, help, _ := m.installReviewLayout(boxW)
-		return head + "\n" + m.styles.box.Width(boxW).Render(m.v2.review.View()) + "\n" + help
+		body := m.v2.review.View()
+		if rng := m.viewportRangeLine(m.v2.review); rng != "" {
+			body += "\n" + rng
+		}
+		return head + "\n" + m.styles.box.Width(boxW).Render(body) + "\n" + help
 	case modeInstallTargets:
 		return m.renderCheckBox(boxW, text.TUIInstallStep(3), "\n"+text.TUIChecksInstall, m.v2.checks)
 	}
 	if m.app.HasCatalog() {
 		return m.renderCatalog(boxW)
+	}
+	// A long result under the intro (a whole batch) cuts it, never the header.
+	lines := fitLines(text.TUIInstallIntro, m.lockInner(boxW))
+	if room := m.bodyHeight() - m.styles.box.GetVerticalFrameSize(); len(lines) > room {
+		return m.styles.box.Width(boxW).Render(strings.Join(limitLines(lines, m.lockInner(boxW), room), "\n"))
 	}
 	return m.styles.box.Width(boxW).Render(text.TUIInstallIntro)
 }

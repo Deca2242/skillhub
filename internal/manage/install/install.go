@@ -226,90 +226,141 @@ func (p *Planner) Reinstall(review Review, targets []string) (Proposal, error) {
 
 // plan is Install, or Reinstall when reinstall is set.
 func (p *Planner) plan(review Review, targets []string, reinstall bool) (Proposal, error) {
-	r := review.Resolved
-	key := r.Key
-	if err := p.checkReview(review); err != nil {
-		return Proposal{}, err
-	}
-	if reinstall && r.Site != "" {
-		// Doctor reinstalls GitHub entries only; a website never replaces one.
-		return Proposal{}, fmt.Errorf("%w: a reinstall comes from GitHub, not from %s", ErrSourceMismatch, r.Site)
-	}
-	links, ids, metaTargets, sharedWith, err := p.links(key, targets)
+	st, err := p.stage(review, targets, reinstall)
 	if err != nil {
 		return Proposal{}, err
 	}
-	store := filepath.Join(p.d.Paths.StoreDir(), key)
-	if err := p.checkStore(); err != nil {
-		return Proposal{}, err
-	}
-	var old *domain.LockEntry
-	if reinstall {
-		if old, err = p.replaced(r); err != nil {
-			return Proposal{}, err
-		}
-	}
-	if err := p.checkFree(key, store, old != nil); err != nil {
-		return Proposal{}, err
-	}
-	gone, err := p.missing(review.StagedPath)
-	if err != nil {
-		return Proposal{}, err
-	}
-	if gone {
-		return Proposal{}, fmt.Errorf("%w: %s is gone", ErrStagingChanged, review.StagedPath)
-	}
-	lockCreated, err := p.missing(p.d.Paths.SkillsLockFile())
-	if err != nil {
-		return Proposal{}, err
-	}
-	var entry []byte
-	if old != nil {
-		entry, err = reinstalledEntry(old.Raw, r, review.TreeSHA, p.d.Clock.Now())
-	} else {
-		entry, err = lockEntry(r, review.TreeSHA, p.d.Clock.Now())
-	}
-	if err != nil {
-		return Proposal{}, err
-	}
-
 	action := ActionInstall
 	if reinstall {
 		action = ActionReinstall
 	}
+	r := review.Resolved
 	b := p.d.Plans.NewBuilder(engine.Meta{
-		Action: action, Targets: metaTargets, Canonical: store,
+		Action: action, Targets: st.metaTargets, Canonical: st.store,
 		Source: r.SourceURL, ReviewedTreeSHA: review.TreeSHA,
 	})
-	_ = b.Move(review.StagedPath, store) // Build reports a refused step
-	for _, l := range links {
-		_ = b.Link(l.Path, l.Target)
-	}
-	var replaced []byte
-	if old != nil {
-		replaced = slices.Clone(old.Raw)
-		_ = b.LockReplace(old.Name, old.Raw, entry)
-	} else {
-		_ = b.LockAdd(r.Name, entry)
-	}
-	if err := b.SetEffect(engine.Effect{SetManaged: []domain.ManagedSkill{{Key: key, Targets: slices.Clone(ids)}}}); err != nil {
+	st.addTo(b)
+	if err := b.SetEffect(engine.Effect{SetManaged: []domain.ManagedSkill{st.managed()}}); err != nil {
 		return Proposal{}, err
 	}
 	plan, err := b.Build()
 	if err != nil {
-		return Proposal{}, fmt.Errorf("plan %s of %s: %w", action, key, err)
+		return Proposal{}, fmt.Errorf("plan %s of %s: %w", action, r.Key, err)
 	}
-	move := slices.IndexFunc(plan.Steps, func(s engine.Step) bool { return s.Kind == engine.StepMove })
-	if got := plan.Steps[move].Pre[0].TreeSHA; got != review.TreeSHA {
-		return Proposal{}, fmt.Errorf("%w: %s is %s, the review approved %s", ErrStagingChanged, review.StagedPath, got, review.TreeSHA)
+	if err := st.checkTree(plan); err != nil {
+		return Proposal{}, err
 	}
-	return Proposal{Plan: plan, Preview: Preview{
-		PlanID: plan.ID, Key: key, Name: r.Name,
+	return Proposal{Plan: plan, Preview: st.preview(plan.ID)}, nil
+}
+
+// stagedInstall is one review that passed every check, ready to be added to a
+// plan.
+type stagedInstall struct {
+	review      Review
+	links       []LinkChange
+	ids         []string
+	metaTargets []string
+	sharedWith  []string
+	store       string
+	old         *domain.LockEntry
+	entry       []byte
+	lockCreated bool
+}
+
+// stage checks that review can be installed, or reinstalled, in targets as
+// the machine is now, and makes its lock entry.
+func (p *Planner) stage(review Review, targets []string, reinstall bool) (stagedInstall, error) {
+	none := stagedInstall{}
+	r := review.Resolved
+	key := r.Key
+	if err := p.checkReview(review); err != nil {
+		return none, err
+	}
+	if reinstall && r.Site != "" {
+		// Doctor reinstalls GitHub entries only; a website never replaces one.
+		return none, fmt.Errorf("%w: a reinstall comes from GitHub, not from %s", ErrSourceMismatch, r.Site)
+	}
+	links, ids, metaTargets, sharedWith, err := p.links(key, targets)
+	if err != nil {
+		return none, err
+	}
+	st := stagedInstall{
+		review: review, links: links, ids: ids, metaTargets: metaTargets, sharedWith: sharedWith,
+		store: filepath.Join(p.d.Paths.StoreDir(), key),
+	}
+	if err := p.checkStore(); err != nil {
+		return none, err
+	}
+	if reinstall {
+		if st.old, err = p.replaced(r); err != nil {
+			return none, err
+		}
+	}
+	if err := p.checkFree(key, st.store, st.old != nil); err != nil {
+		return none, err
+	}
+	gone, err := p.missing(review.StagedPath)
+	if err != nil {
+		return none, err
+	}
+	if gone {
+		return none, fmt.Errorf("%w: %s is gone", ErrStagingChanged, review.StagedPath)
+	}
+	if st.lockCreated, err = p.missing(p.d.Paths.SkillsLockFile()); err != nil {
+		return none, err
+	}
+	if st.old != nil {
+		st.entry, err = reinstalledEntry(st.old.Raw, r, review.TreeSHA, p.d.Clock.Now())
+	} else {
+		st.entry, err = lockEntry(r, review.TreeSHA, p.d.Clock.Now())
+	}
+	if err != nil {
+		return none, err
+	}
+	return st, nil
+}
+
+// addTo adds the steps of st; Build reports a refused one.
+func (st stagedInstall) addTo(b *engine.Builder) {
+	_ = b.Move(st.review.StagedPath, st.store)
+	for _, l := range st.links {
+		_ = b.Link(l.Path, l.Target)
+	}
+	if st.old != nil {
+		_ = b.LockReplace(st.old.Name, st.old.Raw, st.entry)
+	} else {
+		_ = b.LockAdd(st.review.Resolved.Name, st.entry)
+	}
+}
+
+func (st stagedInstall) managed() domain.ManagedSkill {
+	return domain.ManagedSkill{Key: st.review.Resolved.Key, Targets: slices.Clone(st.ids)}
+}
+
+// checkTree refuses a plan whose move of st does not take the reviewed tree.
+func (st stagedInstall) checkTree(plan engine.Plan) error {
+	i := slices.IndexFunc(plan.Steps, func(s engine.Step) bool {
+		return s.Kind == engine.StepMove && s.Src == st.review.StagedPath
+	})
+	if got := plan.Steps[i].Pre[0].TreeSHA; got != st.review.TreeSHA {
+		return fmt.Errorf("%w: %s is %s, the review approved %s", ErrStagingChanged, st.review.StagedPath, got, st.review.TreeSHA)
+	}
+	return nil
+}
+
+func (st stagedInstall) preview(planID string) Preview {
+	r := st.review.Resolved
+	var replaced []byte
+	if st.old != nil {
+		replaced = slices.Clone(st.old.Raw)
+	}
+	return Preview{
+		PlanID: planID, Key: r.Key, Name: r.Name,
 		Source: r.Repo, SourceURL: r.SourceURL, Commit: r.Commit, SkillPath: r.SkillPath,
-		TreeSHA: review.TreeSHA, StagedPath: review.StagedPath, StorePath: store,
-		Targets: metaTargets, SharedWith: sharedWith, Links: links, LockEntry: entry, LockCreated: lockCreated,
+		TreeSHA: st.review.TreeSHA, StagedPath: st.review.StagedPath, StorePath: st.store,
+		Targets: st.metaTargets, SharedWith: st.sharedWith, Links: st.links, LockEntry: st.entry, LockCreated: st.lockCreated,
 		ReplacedEntry: replaced, FollowsDefaultBranch: r.Site == "", Site: r.Site,
-	}}, nil
+	}
 }
 
 // replaced is the lock entry a reinstall of r removes: the entry of r's key,

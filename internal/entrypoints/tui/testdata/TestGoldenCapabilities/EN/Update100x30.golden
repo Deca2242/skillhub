@@ -1,0 +1,27 @@
+skillhub   1 Skills (1)  2 Updates (1)  3 Install  4 Health   h history • c settings
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                  │
+│  What changes in behavior: alpha                                                                 │
+│    APPEARS    Uses network: collect.example.com  SKILL.md:9                                      │
+│    APPEARS    Runs commands: curl                SKILL.md:9                                      │
+│    APPEARS    Scripts                            run.sh                                          │
+│  Based on text rules; some things may go undetected.                                             │
+│                                                                                                  │
+│  Target: lock:alpha                                                                              │
+│  Candidate: 741492966c09fdc7                                                                     │
+│  From 9250eadb83 to commit 37295418a4 (tree 6d01889c79)                                          │
+│  Labels:    files that are not text, suspicious text                                             │
+│  View: installed → upstream                                                                      │
+│                                                                                                  │
+│  Files:                                                                                          │
+│    modified  SKILL.md                                                                            │
+│    added  run.sh                                                                                 │
+│                                                                                                  │
+│  --- a/SKILL.md                                                                                  │
+│  +++ b/SKILL.md                                                                                  │
+│  @@ -1,6 +1,10 @@                                                                                │
+│   ---                                                                                            │
+│  1–20 of 38                                                                                      │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+↑/↓ scroll • a apply this one • o skip this version • esc back                                      

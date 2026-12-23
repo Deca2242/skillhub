@@ -12,6 +12,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/app"
 	"github.com/Deca2242/skillhub/internal/graph/graphtest"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
 func setupSharedDirMachine(t *testing.T, linkRel, target string) *machine {
@@ -233,6 +234,54 @@ func TestSharedAgentDirOperations(t *testing.T) {
 		}
 	})
 
+	t.Run("batch install with kiro parent symlinked to claude creates one link per skill", func(t *testing.T) {
+		m := setupSharedDirMachine(t, ".kiro", ".claude")
+		m.gh.AddRepo("acme/batch", "main")
+		writeTree(t, filepath.Join(m.upstream, "skills", "one"), map[string]string{
+			"SKILL.md": "---\nname: one\ndescription: first\n---\nbody\n",
+		})
+		writeTree(t, filepath.Join(m.upstream, "skills", "two"), map[string]string{
+			"SKILL.md": "---\nname: two\ndescription: second\n---\nbody\n",
+		})
+		m.gh.Commit(t, "acme/batch", "main", m.upstream)
+		treeOne, err := treehash.Dir(filepath.Join(m.upstream, "skills", "one"))
+		must(t, err)
+		treeTwo, err := treehash.Dir(filepath.Join(m.upstream, "skills", "two"))
+		must(t, err)
+		foreign := filepath.Join(t.TempDir(), "foreign.json")
+		must(t, os.WriteFile(foreign, []byte(`{
+  "version": 3,
+  "skills": {
+    "one": {
+      "source": "acme/batch",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/acme/batch.git",
+      "skillPath": "skills/one/SKILL.md",
+      "skillFolderHash": "`+treeOne.SHA+`"
+    },
+    "two": {
+      "source": "acme/batch",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/acme/batch.git",
+      "skillPath": "skills/two/SKILL.md",
+      "skillFolderHash": "`+treeTwo.SHA+`"
+    }
+  }
+}`), 0o600))
+		shown := m.ok("skills", "install", "--from-lock", foreign, "--to", "claude-code", "--to", "kiro-cli", "--dry-run")
+		assertCount(t, strings.Count(shown.stdout, "crear el enlace "), 2, "batch link steps", shown.stdout)
+		if strings.Contains(shown.stdout, ".kiro/skills/") {
+			t.Errorf("batch install should prefer canonical .claude/skills:\n%s", shown.stdout)
+		}
+		m.ok("skills", "install", "--from-lock", foreign, "--to", "claude-code", "--to", "kiro-cli", "--yes", "--plan", planID(t, shown.stdout))
+		assertNoPendingV2(t, m)
+		m.approve("undo", "v2:install", "--to", m.lastV2().SnapshotID)
+		assertNoPendingV2(t, m)
+		if m.exists(".agents/skills/one") || m.exists(".agents/skills/two") {
+			t.Fatal("undo batch left skills behind")
+		}
+	})
+
 	t.Run("link refuses when already linked via shared kiro dir", func(t *testing.T) {
 		m := setupSharedDirMachine(t, ".kiro/skills", "../.claude/skills")
 		r := m.run("", "skills", "link", "alpha", "--to", "kiro-cli", "--dry-run")
@@ -331,6 +380,19 @@ func TestSharedAgentDirOperations(t *testing.T) {
 		m.ok("skills", "adopt-off", "--yes", "--plan", planID(t, shown.stdout))
 		assertNoPendingV2(t, m)
 		m.approve("undo", "v2:adopt-off", "--to", m.lastV2().SnapshotID)
+		assertNoPendingV2(t, m)
+	})
+
+	t.Run("copy to project with symlinked .claude refuses cleanly", func(t *testing.T) {
+		m := setupSharedDirMachine(t, ".gemini/skills", "../.claude/skills")
+		proj := t.TempDir()
+		must(t, os.MkdirAll(filepath.Join(proj, ".agents", "skills"), 0o755))
+		must(t, os.Symlink(".agents", filepath.Join(proj, ".claude")))
+		m.workDir = proj
+		r := m.run("", "skills", "copy", "alpha", "--from", "global", "--dry-run")
+		if r.code == 0 {
+			t.Fatalf("expected copy to refuse symlinked project .claude dir, got stdout:\n%s", r.stdout)
+		}
 		assertNoPendingV2(t, m)
 	})
 

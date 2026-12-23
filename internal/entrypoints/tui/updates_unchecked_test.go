@@ -119,7 +119,7 @@ func TestUpdatesViewShowsUncheckedSkills(t *testing.T) {
 		got := ansi.Strip(m.View().Content)
 		for _, want := range []string{
 			"ui-taste",
-			"sin seguimiento",
+			"no hay un lector de sitios web",
 			"manual-one",
 			"no revisable",
 			"gitlab-skill",
@@ -141,7 +141,7 @@ func TestUpdatesViewShowsUncheckedSkills(t *testing.T) {
 		for _, want := range []string{
 			"gamma",
 			"ui-taste",
-			"sin seguimiento",
+			"no hay un lector de sitios web",
 			"manual-one",
 			"no revisable",
 			"alpha",

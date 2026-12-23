@@ -8,4 +8,8 @@ skillhub   1 Skills (3)  2 Updates (2)  3 Install  4 Health   h hist • c set
 │ (h).                                                                         │
 │                                            [y] Yes  [n] No  [v] Show details │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-esc no                                                                          
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ What changes in each skill:                                                  │
+│   alpha: no changes detected (read the diff)                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+esc no • ↑/↓ scroll                                                             

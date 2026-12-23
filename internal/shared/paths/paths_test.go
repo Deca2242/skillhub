@@ -53,6 +53,7 @@ func TestLocations(t *testing.T) {
 				"ParkedDir":         filepath.Join(home, ".agents", ".skillhub", "disabled"),
 				"InstallStagingDir": filepath.Join(home, ".agents", ".skillhub", "staging"),
 				"SystemdUserDir":    filepath.Join(home, ".config", "systemd", "user"),
+				"LaunchAgentsDir":   filepath.Join(home, "Library", "LaunchAgents"),
 				"GentleAIStateFile": filepath.Join(home, ".gentle-ai", "state.json"),
 			},
 		},
@@ -78,6 +79,7 @@ func TestLocations(t *testing.T) {
 				"ParkedDir":         filepath.Join(home, ".agents", ".skillhub", "disabled"),
 				"InstallStagingDir": filepath.Join(home, ".agents", ".skillhub", "staging"),
 				"SystemdUserDir":    filepath.Join(cfg, "systemd", "user"),
+				"LaunchAgentsDir":   filepath.Join(home, "Library", "LaunchAgents"),
 				"GentleAIStateFile": filepath.Join(home, ".gentle-ai", "state.json"),
 			},
 		},
@@ -114,6 +116,7 @@ func TestLocations(t *testing.T) {
 				"ParkedDir":         p.ParkedDir(),
 				"InstallStagingDir": p.InstallStagingDir(),
 				"SystemdUserDir":    p.SystemdUserDir(),
+				"LaunchAgentsDir":   p.LaunchAgentsDir(),
 				"GentleAIStateFile": p.GentleAIStateFile(),
 			}
 			for key, want := range tt.want {

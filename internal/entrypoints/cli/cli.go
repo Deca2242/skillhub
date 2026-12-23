@@ -9,16 +9,19 @@ package cli
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/Deca2242/skillhub/internal/app"
 	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/critical"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 	"github.com/Deca2242/skillhub/internal/updates"
 )
@@ -48,6 +51,14 @@ type Env struct {
 	NewApp func() (*app.App, error)
 	// TUI runs the terminal UI and returns its exit code.
 	TUI func(stdout, stderr io.Writer) int
+	// Signals receives SIGINT and SIGTERM for this run; nil disables signal
+	// handling.
+	Signals <-chan os.Signal
+	// StopSignals stops delivering OS signals before entering the TUI.
+	StopSignals func()
+	// Exit terminates the process immediately on a second signal outside a
+	// critical section; defaults to os.Exit when Signals is non-nil.
+	Exit func(int)
 }
 
 // exitError carries an exit code; msg, when set, is printed to stderr.
@@ -72,11 +83,14 @@ func silent(code int) error { return &codeError{code: code} }
 
 // runner holds one run's state.
 type runner struct {
-	env    Env
-	ctx    context.Context
-	in     *bufio.Reader
-	app    *app.App
-	warned bool
+	env Env
+	// terminal is stdout before wrapping, for the TUI.
+	terminal io.Writer
+	ctx      context.Context
+	ctrl     *interruptController
+	in       *bufio.Reader
+	app      *app.App
+	warned   bool
 }
 
 // Run runs the command line args and returns the exit code.
@@ -84,7 +98,19 @@ func Run(args []string, env Env) int {
 	if env.Stdin == nil {
 		env.Stdin = strings.NewReader("")
 	}
-	r := &runner{env: env, ctx: context.Background(), in: bufio.NewReader(env.Stdin)}
+	// The TUI gets the real output: it needs to know it is a terminal.
+	terminal := env.Stdout
+	stopping := make(chan struct{})
+	env.Stdout, env.Stderr = guardOutput(env.Stdout, stopping), guardOutput(env.Stderr, stopping)
+	errOut := env.Stderr
+	if env.Signals != nil && errOut != nil {
+		errOut = &syncWriter{w: errOut}
+		env.Stderr = errOut
+	}
+	ctx, ctrl := newInterruptController(env.Signals, env.StopSignals, env.Exit, errOut, stopping)
+	defer ctrl.stop()
+	ctx = critical.With(ctx, ctrl)
+	r := &runner{env: env, terminal: terminal, ctx: ctx, ctrl: ctrl, in: bufio.NewReader(env.Stdin)}
 	root := r.root()
 	root.SetArgs(args)
 	if env.Stdin != nil {
@@ -98,6 +124,9 @@ func Run(args []string, env Env) int {
 	}
 	executedCmd, err := root.ExecuteC()
 	if err == nil {
+		if ctrl.wasCutShort() {
+			return ctrl.exitCode()
+		}
 		return exitOK
 	}
 	var ce *codeError
@@ -105,9 +134,15 @@ func Run(args []string, env Env) int {
 		if ce.msg != "" {
 			fmt.Fprintln(env.Stderr, text.CLIMsgErrorPrefix+ce.msg)
 		}
+		if ctrl.wasCutShort() {
+			return ctrl.exitCode()
+		}
 		return ce.code
 	}
 	fmt.Fprintln(env.Stderr, text.CLIMsgErrorPrefix+explainCmd(executedCmd, err))
+	if ctrl.wasCutShort() || (ctrl.signaled() && isInterruptedErr(err)) {
+		return ctrl.exitCode()
+	}
 	return exitError
 }
 
@@ -159,10 +194,16 @@ func explain(err error) string {
 			ids[i] = text.SafeLine(id)
 		}
 		return fmt.Sprintf(text.CLIMsgAmbiguous, text.SafeLine(amb.Ref)) + "\n  " + strings.Join(ids, "\n  ")
+	case errors.Is(err, context.Canceled), errors.Is(err, critical.ErrRefused):
+		return text.CLIMsgCanceled
+	case errors.Is(err, context.DeadlineExceeded):
+		return text.CLIMsgDeadlineExceeded
 	case errors.Is(err, updates.ErrInterrupted):
 		return text.CLIMsgInterruptedRefuse
 	case errors.Is(err, updates.ErrV2OperationPending):
 		return text.V2OperationPending
+	case errors.Is(err, app.ErrCloneUnsupported):
+		return text.CloneUnsupported
 	case errors.Is(err, ports.ErrStateLocked):
 		return text.CLIMsgStateLocked
 	default:
@@ -220,8 +261,14 @@ func (r *runner) warnUnread(errOut io.Writer, unread []app.ReadWarning) {
 
 // confirm asks a yes/no question on the terminal; anything but yes is no.
 func (r *runner) confirm(out io.Writer, question string) bool {
+	if r.ctx.Err() != nil {
+		return false
+	}
 	fmt.Fprint(out, question+text.CLIMsgConfirmYN)
-	line, _ := r.in.ReadString('\n') //nolint:errcheck // EOF is a no, like an empty answer.
+	line, err := readLineCancelable(r.ctx, r.in, r.env.Stdin)
+	if r.ctx.Err() != nil || (err != nil && !errors.Is(err, io.EOF)) {
+		return false
+	}
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "s", "si", "sí", "y", "yes":
 		return true
@@ -387,7 +434,11 @@ func (r *runner) tuiCmd() *cobra.Command {
 		Short: text.CLITuiShort,
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if code := r.env.TUI(cmd.OutOrStdout(), cmd.ErrOrStderr()); code != exitOK {
+			if err := r.ctx.Err(); err != nil {
+				return err
+			}
+			r.ctrl.disarm()
+			if code := r.env.TUI(cmp.Or(r.terminal, cmd.OutOrStdout()), cmd.ErrOrStderr()); code != exitOK {
 				return silent(code)
 			}
 			return nil

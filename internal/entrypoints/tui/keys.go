@@ -152,9 +152,9 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case modeDiff:
 		return m.handleDiffKey(k, msg)
 	case modeConfirmApply:
-		return m.handleConfirmApplyKey(k)
+		return m.handleConfirmApplyKey(k, msg)
 	case modeConfirmApplyAll:
-		return m.handleConfirmApplyAllKey(k)
+		return m.handleConfirmApplyAllKey(k, msg)
 	case modeConfirmUndo:
 		return m.handleConfirmUndoKey(k)
 	case modePrompt:
@@ -189,6 +189,14 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.handleCopyOriginKey(msg)
 	case modeCopy:
 		return m.handleCopyKey(msg)
+	case modeLockList:
+		return m.handleLockListKey(k)
+	case modeLockReview:
+		return m.handleLockReviewKey(k)
+	case modeLockContent:
+		return m.handleLockContentKey(k)
+	case modeLockTargets:
+		return m.handleLockTargetsKey(k)
 	}
 
 	switch k {

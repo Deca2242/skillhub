@@ -429,6 +429,15 @@ func TestRefusesArbitraryProviderSymlinkAndGitBoundaries(t *testing.T) {
 			want:   engine.ErrUnsupportedTree,
 		},
 		{
+			name: "nested folded .GIT inside skill folder",
+			setup: func(e *env) {
+				e.h.WriteFile(".codex/skills/nested-git-fold/SKILL.md", graphtest.SkillMD("nested-git-fold", "nested"))
+				e.h.Mkdir(".codex/skills/nested-git-fold/vendor/.GIT/objects")
+			},
+			target: "dir:.codex/skills/nested-git-fold",
+			want:   engine.ErrUnsupportedTree,
+		},
+		{
 			name:   "legacy bare key does not remove harness-only skill",
 			target: "brainstorming",
 			want:   remove.ErrNotFound,

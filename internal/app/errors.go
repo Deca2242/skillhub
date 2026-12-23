@@ -78,6 +78,8 @@ var (
 	ErrRateLimited        = errors.New("the GitHub rate limit is exhausted")
 	ErrNotAuthenticated   = errors.New("gh is not authenticated")
 	ErrGitHubUnavailable  = errors.New("GitHub could not be read")
+	ErrNoGitHubTool       = errors.New("neither gh nor curl is installed")
+	ErrBlobSHAMismatch    = errors.New("the blob content does not match its SHA")
 	ErrLockUnsupported    = errors.New("the skills lock has a version skillhub does not write")
 	ErrLockMalformed      = errors.New("the skills lock is malformed")
 	ErrStagingFailed      = errors.New("the install staging could not be read or emptied")
@@ -115,6 +117,7 @@ var refusals = []struct {
 }{
 	{ErrUnreadable, []error{ports.ErrScanIncomplete}},
 	{ErrPlanChanged, []error{engine.ErrPlanChanged}},
+	{ErrCloneUnsupported, []error{ErrCloneUnsupported}},
 	{ErrInvalidKey, []error{toggle.ErrInvalidKey, remove.ErrInvalidKey}},
 	{ErrNotFound, []error{toggle.ErrNotFound, remove.ErrNotFound}},
 	{ErrLinkedOutside, []error{toggle.ErrLinkedOutside}},
@@ -218,6 +221,20 @@ func (e *RefusalError) Error() string { return e.Err.Error() }
 // Unwrap lets errors.Is and errors.As reach both the kind and the cause.
 func (e *RefusalError) Unwrap() []error { return []error{e.Kind, e.Err} }
 
+// githubToolMissingError lets the GitHub adapter report that neither gh nor
+// curl could be started without importing the adapter here.
+type githubToolMissingError interface {
+	error
+	GitHubToolMissing() bool
+}
+
+// blobSHAMismatchError lets the GitHub adapter report a blob digest mismatch
+// without importing the adapter here.
+type blobSHAMismatchError interface {
+	error
+	BlobSHAMismatch() bool
+}
+
 // refusal wraps err in a *RefusalError when it is a known refusal, and
 // returns any other error, nil included, unchanged.
 func refusal(err error) error {
@@ -226,6 +243,18 @@ func refusal(err error) error {
 	}
 	if _, ok := errors.AsType[*RefusalError](err); ok {
 		return err
+	}
+	if tm, ok := errors.AsType[githubToolMissingError](err); ok && tm.GitHubToolMissing() {
+		return &RefusalError{
+			Kind: ErrNoGitHubTool,
+			Err:  err,
+		}
+	}
+	if bm, ok := errors.AsType[blobSHAMismatchError](err); ok && bm.BlobSHAMismatch() {
+		return &RefusalError{
+			Kind: ErrBlobSHAMismatch,
+			Err:  err,
+		}
 	}
 	for _, r := range refusals {
 		for _, c := range r.causes {

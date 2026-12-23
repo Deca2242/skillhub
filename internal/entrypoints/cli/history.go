@@ -9,6 +9,7 @@ import (
 
 	"github.com/Deca2242/skillhub/internal/app"
 	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/updates"
 )
 
@@ -35,11 +36,33 @@ func (r *runner) historyCmd() *cobra.Command {
 				fmt.Fprint(out, text.CLIMsgNoHistory)
 				return nil
 			}
+			// The sites only decorate the lines: an unreadable lock must not
+			// hide the history.
+			sites, _ := a.WebSkills() //nolint:errcheck
+			// An install of several skills (--from-lock) names them: the
+			// journal line only names the operation.
+			var installs []domain.HistoryEntry
+			for _, e := range entries {
+				if e.Target == "v2:"+string(app.ActionInstall) {
+					installs = append(installs, e)
+				}
+			}
+			ops := a.Operations(r.ctx, installs)
 			tw := table(out)
 			fmt.Fprint(tw, text.CLIHdrHistory)
 			for _, e := range entries {
+				from, to := shortSHA(e.FromSHA), shortSHA(e.ToSHA)
+				// A website has no commits, and an edited skill of one records
+				// the lock's digest; the site stands for both versions.
+				if host, web := sites[e.Target]; web || isWebDigest(e.FromSHA) {
+					from, to = orNone(""), text.WebSiteName(host)
+				}
+				detail := text.SafeLine(e.Detail)
+				if keys := ops[e.SnapshotID].Keys; len(keys) > 1 && strings.HasPrefix(e.Target, "v2:") {
+					detail = text.SkillsNamed(keys) + "; " + detail
+				}
 				fmt.Fprintf(tw, text.CLIFmtHistory, formatTime(e.At), text.HistoryAction(e.Action), text.SafeLine(e.Target),
-					shortSHA(e.FromSHA), shortSHA(e.ToSHA), orNone(text.SafeLine(e.SnapshotID)), orNone(text.SafeLine(e.Detail)))
+					from, to, orNone(text.SafeLine(e.SnapshotID)), orNone(detail))
 			}
 			return tw.Flush()
 		},
@@ -197,3 +220,7 @@ func (r *runner) recoverCmd() *cobra.Command {
 	c.Flags().BoolVar(&dryRun, "dry-run", false, text.CLIFlagDryRun)
 	return c
 }
+
+// isWebDigest reports a wellKnownDigest, which only a website skill records,
+// even one that has left the lock.
+func isWebDigest(sha string) bool { return strings.HasPrefix(sha, "sha256:") }

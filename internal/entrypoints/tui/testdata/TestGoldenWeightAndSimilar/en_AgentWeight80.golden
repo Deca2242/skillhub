@@ -1,0 +1,30 @@
+skillhub   1 Skills (21)  2 Updates  3 Install  4 Health (26)   h hist • c set
+╭──────────────────────────────────────────────────────────────────────────────╮
+│
+│  Which agent do you want to see?
+│  Shows only the skills that agent sees.
+│
+│    All agents
+│    Antigravity (1) · always unknown
+│    Antigravity CLI (1) · always unknown
+│  > Claude Code (14) · always ≈ 170
+│    Codex (18) · always ≈ <CODEX>
+│    Cursor (13) · always unknown
+│    Devin for Terminal (0 · no skills) · always ≈ 0
+│    Droid (13) · always unknown
+│    Gemini CLI (13) · always ≈ 160
+│    GitHub Copilot (13) · always unknown
+│    Junie (0 · no skills) · always ≈ 0
+│    Kilo Code (13) · always unknown
+│    Kiro CLI (0 · no skills) · always ≈ 0
+│    OpenCode (18) · always ≈ 210
+│  1–14 of 16
+│
+│  62 known agents: not detected on this machine.
+│
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Claude Code
+│   Always loaded: ≈ 170 (estimated) · skills: 14
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ choose • enter view • m compare • esc back

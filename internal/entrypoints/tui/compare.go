@@ -68,7 +68,7 @@ func (m *Model) compareAgentsLines(boxW int) []string {
 
 func (m *Model) compareMaxScroll() int {
 	lines := m.compareAgentsLines(max(20, m.width))
-	maxH := max(6, m.height-6)
+	maxH := m.boxRoom()
 	if len(lines) <= maxH {
 		return 0
 	}
@@ -84,7 +84,7 @@ func (m *Model) renderCompareAgents(boxW int) string {
 	innerW := max(20, boxW-6)
 	lines := m.compareAgentsLines(boxW)
 
-	maxH := max(6, m.height-6)
+	maxH := m.boxRoom()
 	if len(lines) <= maxH {
 		return m.styles.box.Width(boxW).Render(strings.Join(lines, "\n"))
 	}
@@ -269,7 +269,7 @@ func (m *Model) handleCompareSkillsLoaded(msg compareSkillsLoadedMsg) {
 		return
 	}
 	if msg.err != nil {
-		m.status = text.SafeLine(msg.err.Error())
+		m.setStatus(statusError, ExplainError(msg.err))
 		return
 	}
 	m.skillComp = msg.comp
@@ -302,7 +302,7 @@ func (m *Model) handleCompareSkillsKey(k string) (tea.Model, tea.Cmd) {
 func (m *Model) skillCompMaxScroll() int {
 	innerW := max(20, max(20, m.width)-6)
 	lines := m.buildSkillCompareLines(innerW)
-	maxH := max(6, m.height-6)
+	maxH := m.boxRoom()
 	if len(lines) <= maxH {
 		return 0
 	}
@@ -318,7 +318,7 @@ func (m *Model) renderCompareSkills(boxW int) string {
 	innerW := max(20, boxW-6)
 	lines := m.buildSkillCompareLines(innerW)
 
-	maxH := max(6, m.height-6)
+	maxH := m.boxRoom()
 	if len(lines) <= maxH {
 		return m.styles.box.Width(boxW).Render(strings.Join(lines, "\n"))
 	}

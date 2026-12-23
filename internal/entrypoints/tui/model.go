@@ -67,6 +67,11 @@ const (
 	// modeAIConfirm shows the notice of the AI summary, the size of a batch,
 	// or both, before anything is sent (ai.go).
 	modeAIConfirm
+	// The steps of installing another machine's lock (lockinstall.go).
+	modeLockList
+	modeLockReview
+	modeLockContent
+	modeLockTargets
 )
 
 // Model is the Bubble Tea v2 model for skillhub's terminal UI.
@@ -117,6 +122,12 @@ type Model struct {
 	// stops of the themed list. filterSig is what the filters last kept, to start
 	// a new view on its first skill.
 	insights         map[string]app.SkillInsight
+	weights          app.ContextWeights
+	weightsLoaded    bool
+	similar          []app.SimilarPair
+	similarByID      map[string][]app.SimilarPair
+	sortByWeight     bool
+	similarFilter    bool
 	skillsAsList     bool
 	foldedThemes     map[themeSection]bool
 	themeEntries     []themeEntry
@@ -180,15 +191,21 @@ type Model struct {
 	// last is the operation z undoes.
 	last lastOp
 
-	candidates  []domain.UpdateCandidate
-	lastCheck   time.Time
-	unchecked   []app.UncheckedSkill
+	candidates []domain.UpdateCandidate
+	lastCheck  time.Time
+	unchecked  []app.UncheckedSkill
+	// webSites are the hosts of the website skills, by id; checkErrors are
+	// what the last check run here failed with, by target.
+	webSites    map[string]string
+	checkErrors map[string]error
 	updateRows  []UpdateRow
 	updatesList listCursor
 	updatesTop  int
 
 	activeCandidate domain.UpdateCandidate
 	activeReview    app.ReviewDiff
+	activeCaps      *app.ReviewCapabilities
+	activeCapsErr   error
 	diffView        DiffView
 	diffViewport    viewport.Model
 	detailViewport  viewport.Model
@@ -197,7 +214,12 @@ type Model struct {
 	diffReady       bool
 	diffRequired    bool
 
-	applyAllPlan ApplyAllPlan
+	applyAllPlan        ApplyAllPlan
+	applyAllView        viewport.Model
+	applyAllSeq         int
+	applyAllAsked       asked
+	applyAllCapsLoading bool
+	applyAllCaps        []applyAllCapEntry
 
 	history     []domain.HistoryEntry
 	historyRows []HistoryRow
@@ -249,7 +271,12 @@ type Model struct {
 	catalogTop     int
 	catalogPage    int
 
+	// stop is set while a run handles signals (signal.go).
+	stop *stopper
+
 	v2 manage
+	// lock is the install of another machine's lock (lockinstall.go).
+	lock lockFlow
 }
 
 type viewModeScreen = Screen
@@ -283,6 +310,7 @@ func NewModel(a *app.App) *Model {
 		intervalInput:  ii,
 		catalogInput:   newCatalogInput(),
 		diffViewport:   vp,
+		applyAllView:   viewport.New(viewport.WithWidth(94), viewport.WithHeight(16)),
 		detailViewport: viewport.New(),
 		v2:             newManage(),
 		health:         -1,
@@ -357,6 +385,7 @@ func (m *Model) requestQuit() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.cancelAllInFlight()
+	m.abandonLock()
 	if m.mode == modePlan && m.v2.plan.Request.Action == app.ActionCopy {
 		// The staged files of a copy plan nobody approved go with the program;
 		// there is no later moment to remove them, and a failure here is only
@@ -403,6 +432,11 @@ func (m *Model) cancelInFlightOnEsc() bool {
 		m.ask()
 		m.busy = false
 		cancelled = true
+		if m.lock.preparing && m.screen == ScreenInstall {
+			// Back to the list, as it was marked.
+			m.mode = modeLockList
+		}
+		m.lock.preparing = false
 	}
 	if m.catalogCancel != nil {
 		m.cancelCatalog()
@@ -449,6 +483,13 @@ func (m *Model) handleReloadKey(k string) tea.Cmd {
 
 // Update handles Bubble Tea messages and user input.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if m.stop != nil {
+		return m.stop.update(m, msg)
+	}
+	return m.updateUI(msg)
+}
+
+func (m *Model) updateUI(msg tea.Msg) (tea.Model, tea.Cmd) {
 	previousMode, previousStatus := m.mode, m.status
 	wasSpinning := m.isSpinning()
 	defer func() {
@@ -459,6 +500,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if previousMode == modeInstallReview && m.mode == modeInstallReview && previousStatus != m.status {
 			m.layoutInstallReview()
+		}
+		if previousMode == modeDiff && m.mode == modeDiff && previousStatus != m.status {
+			m.layoutDiff()
+		}
+		if previousMode == modeConfirmApplyAll && m.mode == modeConfirmApplyAll && previousStatus != m.status {
+			m.layoutApplyAll()
+		}
+		if previousMode == modePlan && m.mode == modePlan && previousStatus != m.status {
+			m.layoutPlan()
 		}
 	}()
 	if tick, ok := msg.(spinner.TickMsg); ok {
@@ -489,6 +539,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
+		if m.sortByWeight {
+			m.refreshSkillsDisplay()
+		}
 		m.resizeComponents()
 		return m, nil
 
@@ -541,11 +594,16 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case diffLoadedMsg:
 		return m.handleDiffLoaded(msg), nil
 
+	case applyAllCapsLoadedMsg:
+		m.handleApplyAllCapsLoaded(msg)
+		return m, nil
+
 	case applyFinishedMsg:
 		return m.handleApplyFinished(msg)
 
 	case applyAllFinishedMsg:
 		m.finishWrite()
+		m.clearApplyAllCaps()
 		if m.mode == modeConfirmApplyAll {
 			m.mode = modeNormal
 		}
@@ -666,6 +724,10 @@ func (m *Model) handleDataLoaded(msg dataLoadedMsg) *Model {
 	}
 	m.skills = msg.skills
 	m.insights = msg.insights
+	m.weights = msg.weights
+	m.weightsLoaded = msg.weightsLoaded
+	m.similar = msg.similar
+	m.similarByID = indexSimilarPairs(msg.similar)
 	m.insightsProblem = msg.insightsProblem
 	m.unreadData = msg.unread
 	m.ignored = msg.ignored
@@ -678,6 +740,7 @@ func (m *Model) handleDataLoaded(msg dataLoadedMsg) *Model {
 	m.candidates = msg.candidates
 	m.lastCheck = msg.lastCheck
 	m.unchecked = msg.unchecked
+	m.webSites = msg.webSites
 	m.history = msg.history
 	m.operations = msg.operations
 	m.settings = msg.settings
@@ -782,6 +845,14 @@ func (m *Model) View() tea.View {
 		body = m.renderCopyOrigin(boxW)
 	case modeCopy:
 		body = m.renderCopy(boxW)
+	case modeLockList:
+		body = m.renderLockList(boxW)
+	case modeLockReview:
+		body = m.renderLockReview(boxW)
+	case modeLockContent:
+		body = m.renderLockContent(boxW)
+	case modeLockTargets:
+		body = m.renderLockTargets(boxW)
 	default:
 		body = m.renderActiveScreen()
 	}

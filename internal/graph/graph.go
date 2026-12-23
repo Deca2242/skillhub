@@ -39,6 +39,7 @@ type DirLister interface {
 // FileReader reads files and modes; the FileOps adapter satisfies it.
 type FileReader interface {
 	ReadFile(path string) ([]byte, error)
+	ReadRegularFile(path string, limit int64) ([]byte, error)
 	// Mode does not follow a final symlink.
 	Mode(path string) (iofs.FileMode, error)
 	Exists(path string) (bool, error)

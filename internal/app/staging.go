@@ -60,6 +60,13 @@ func (a *App) tidyAfter(p Proposal) error {
 	switch {
 	case p.Request.Action == ActionInstall || p.Request.Action == ActionReinstall:
 		return a.tidyStaging()
+	case p.Request.Action == ActionInstallBatch:
+		if file := a.batchMarkerFile(p.Request.Lock.Token); file != "" {
+			if err := a.removeStaged(file); err != nil {
+				return err
+			}
+		}
+		return a.tidyStaging()
 	case p.Request.Action == ActionRestoreMissing:
 		// The restore copied the reviewed folder; the reviewed copy goes.
 		if mr := p.Request.Missing; mr != nil && !mr.FromGlobal {

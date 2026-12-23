@@ -130,18 +130,6 @@ func copyFromProjectTree(t *testing.T, tree fsadapter.ProjectTree, dstDir string
 	})
 }
 
-func openFDs(t *testing.T) []string {
-	t.Helper()
-	entries, err := os.ReadDir("/proc/self/fd")
-	mustNoErr(t, "readdir /proc/self/fd", err)
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		names = append(names, entry.Name())
-	}
-	slices.Sort(names)
-	return names
-}
-
 func TestProjectTreeAdapterDirectCopyAndHashParity(t *testing.T) {
 	tests := []struct {
 		name  string

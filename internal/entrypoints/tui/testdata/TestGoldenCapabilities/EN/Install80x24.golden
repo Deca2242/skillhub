@@ -1,0 +1,23 @@
+skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h hist • c set
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Step 2 of 4: review what it brings
+│ Install tidy?
+│ It comes from acme/tools. Review its files below; then you choose which
+│ agents it is available in.
+│ Nothing is installed until you confirm the plan.
+│ Risk: ◆ review. Brings suspicious text or web addresses worth reading first.
+│ What it brings: brings files that are not text, asks for new permissions for
+│ the agent and brings web addresses or text worth reviewing.
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│
+│  What this skill brings
+│    BRINGS     Uses network: example.com          SKILL.md:7
+│    BRINGS     Runs commands: curl                SKILL.md:7
+│    BRINGS     Scripts                            run.sh
+│  Based on text rules; some things may go undetected.
+│
+│  1–6 of 37
+│
+╰──────────────────────────────────────────────────────────────────────────────╯
+enter choose the agents • ↑/↓ scroll the review • esc cancel

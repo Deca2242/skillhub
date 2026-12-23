@@ -33,6 +33,8 @@ type stager struct {
 	s    *Service
 	ctx  context.Context
 	repo string
+	// blobs serves the content of the upstream nodes; nil means GitHub.
+	blobs staging.Blobs
 	// folder is the installed skill folder, or the clone root; installed is
 	// its tree, with paths relative to it.
 	folder    string
@@ -50,7 +52,11 @@ func (st stager) stage(c *domain.UpdateCandidate, nodes []treehash.Node) error {
 	files := st.s.d.Files
 	dir := filepath.Join(st.s.d.Paths.StagingDir(), c.ID)
 	discard := func() { _ = files.RemoveTree(dir) } //nolint:errcheck // staging is a disposable cache.
-	stager := staging.Stager{Files: files, Blobs: st.s.d.GitHub, HashDir: st.s.d.HashDir}
+	blobs := st.blobs
+	if blobs == nil {
+		blobs = st.s.d.GitHub
+	}
+	stager := staging.Stager{Files: files, Blobs: blobs, HashDir: st.s.d.HashDir}
 	staged, err := stager.Stage(st.ctx, staging.Request{
 		Repo: st.repo, Dir: dir, Nodes: nodes, SHA: c.ToSHA,
 		Reuse: st.folder, ReuseNodes: st.installed.Nodes,

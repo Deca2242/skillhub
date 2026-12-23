@@ -41,7 +41,13 @@ func (r *runner) skillsShowCmd() *cobra.Command {
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), buildSkillShowJSON(a, res, activity))
 			}
-			out := text.SkillShow(buildSkillShowData(a, res, activity))
+			data := buildSkillShowData(a, res, activity)
+			sites, err := a.WebSkills()
+			if err != nil {
+				return err
+			}
+			data.WebSite = sites[data.Skill.ID]
+			out := text.SkillShow(data)
 			_, err = fmt.Fprint(cmd.OutOrStdout(), out)
 			return err
 		},

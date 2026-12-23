@@ -39,7 +39,7 @@ Use “{{.CommandPath}} <command> --help” for help on a command.{{end}}
 	bind("CLICompletionShellDesc", &CLICompletionShellDesc, "Generate the autocompletion script for %s")
 	bind("CLICompletionNoDesc", &CLICompletionNoDesc, "disable descriptions in the suggestions")
 
-	bind("CLIInstallExample", &CLIInstallExample, "  skillhub skills install owner/repo@skill --dry-run\n  skillhub skills install https://site.example@skill --to claude-code")
+	bind("CLIInstallExample", &CLIInstallExample, "  skillhub skills install owner/repo@skill --dry-run\n  skillhub skills install https://site.example@skill --to claude-code\n  skillhub skills install --from-lock ~/copy/.skill-lock.json --dry-run")
 	bind("CLIFixExample", &CLIFixExample, "  skillhub doctor fix broken_link:.claude/skills/ghost --dry-run\n  skillhub doctor fix <finding> --repair adopt --canonical <path>")
 	// Examples and prefixes that are the same in both languages.
 	bindDerived("CLIUndoExample", &CLIUndoExample, func() string {
@@ -60,19 +60,21 @@ approve. With no arguments, in a terminal, it opens the terminal interface.`)
 	bind("CLIScanShort", &CLIScanShort, "List the installed skills")
 	bind("CLIScanLong", &CLIScanLong, "Lists the installed skills. If it cannot read a folder, it shows the others and says so on the error output (“Could not read …”); the --json output does not change.")
 	bind("CLICheckShort", &CLICheckShort, "Check for updates; it never applies anything")
-	bind("CLICheckLong", &CLICheckLong, "Detects upstream changes, prepares the updates and labels them. It never applies or recovers anything. A skill whose folder no longer exists in the source repository is up to date, with that problem, and does not count as a failure. A skill installed from a website (/.well-known/agent-skills/) is not reviewed yet: it is marked as “web source” and does not count as a failure either. If it cannot read a folder, it reviews the others and says so on the error output (“Could not read …”); with --json it adds unread and omits it when empty.")
+	bind("CLICheckLong", &CLICheckLong, "Detects upstream changes, prepares the updates and labels them. It never applies or recovers anything. A skill whose folder no longer exists in the source repository is up to date, with that problem, and does not count as a failure. A skill installed from a website (/.well-known/agent-skills/) is reviewed against that website's index; if it cannot be reviewed, it says why and does not count as a failure either. If it cannot read a folder, it reviews the others and says so on the error output (“Could not read …”); with --json it adds unread and omits it when empty.")
 	bind("CLIUpdatesShort", &CLIUpdatesShort, "List, show, apply or skip updates")
 	bind("CLIListShort", &CLIListShort, "List the pending and blocked updates")
-	bind("CLIShowShort", &CLIShowShort, "Show an update: its labels, its files and its diff")
-	bind("CLIShowLong", &CLIShowLong, "Shows an update: its labels, its files and its diff.\n\n"+
+	bind("CLIShowShort", &CLIShowShort, "Show an update: its capabilities, its labels, its files and its diff")
+	bind("CLIShowLong", &CLIShowLong, "Shows an update: first which behavioral capabilities change, "+
+		"then its labels, its files and its diff.\n\n"+
 		"If you edited the skill, it shows two diffs: your changes (from the registered version to the installed one) and "+
 		"the author's (from the registered version to upstream). If the registered version is no longer in "+
 		"upstream, it shows only the diff from the installed version to upstream and says so. Applying replaces your "+
 		"changes with the author's version.\n\n"+
 		"With --json, each diff goes in its own field: installed_to_upstream, registered_to_installed and "+
-		"registered_to_upstream; the one that does not apply is null.")
+		"registered_to_upstream; the one that does not apply is null. It also adds capabilities and unanalyzed.")
 	bind("CLIApplyShort", &CLIApplyShort, "Apply updates after your confirmation")
-	bind("CLIApplyLong", &CLIApplyLong, "Shows what it is going to apply and asks for confirmation; the confirmation is valid only for the candidates shown. --yes approves the candidates that are pending at the moment it runs, without showing them to you first. Without a terminal and without --yes, it refuses.")
+	bind("CLIApplyLong", &CLIApplyLong, "Shows what it is going to apply, what changes in behavior (or one line per skill with --all) and asks for confirmation; the confirmation is valid only for the candidates shown. --yes approves the candidates that are pending at the moment it runs, without showing them to you first. Without a terminal and without --yes, it refuses. If you press ctrl+c or close the terminal during a write, that skill finishes or rolls back, and with --all the next one does not start.")
+	bind("CLIInstallCapabilitiesNote", &CLIInstallCapabilitiesNote, "Before the diff it shows “What this skill brings”, listing capabilities detected by rules over the text.")
 	bind("CLISkipShort", &CLISkipShort, "Skip the pending version until the author publishes another")
 	bind("CLIHistoryShort", &CLIHistoryShort, "Show what was applied, undone, skipped or recovered")
 	bind("CLIUndoShort", &CLIUndoShort, "Undo an applied update")

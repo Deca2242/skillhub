@@ -15,17 +15,23 @@ import (
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
 
+// sortWeight is the only value of skills list --sort.
+const sortWeight = "weight"
+
 // skillsListCmd is skills list: every skill with what it is for, plain or
 // grouped by theme (docs/design-v3.md 5.6). It only reads.
 func (r *runner) skillsListCmd() *cobra.Command {
 	var byTheme bool
-	var theme string
+	var theme, sortBy string
 	c := &cobra.Command{
-		Use: text.SkillsListUse, Short: text.SkillsListShort, Long: text.SkillsListLong,
+		Use: text.SkillsListUse, Short: text.SkillsListShort, Long: text.SkillsListLong + "\n\n" + text.SkillsListSortLong,
 		Args: exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if theme != "" && !slices.Contains(app.ThemeIDs(), theme) {
 				return fail("%s", text.UnknownTheme(theme, app.ThemeIDs()))
+			}
+			if cmd.Flags().Changed("sort") && sortBy != sortWeight {
+				return failText(text.UnknownSort(sortBy))
 			}
 			a, err := r.facade(cmd.ErrOrStderr(), true)
 			if err != nil {
@@ -35,6 +41,16 @@ func (r *runner) skillsListCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if sortBy == sortWeight {
+				// The same skills as the plain list, with the weights of the
+				// dashboard, whose warnings include what inv could not read.
+				_, snap, err := r.dashboard(cmd)
+				if err != nil {
+					return err
+				}
+				r.warnInsights(cmd.ErrOrStderr(), a)
+				return writeSkillsByWeight(cmd.OutOrStdout(), a, inv.Skills, snap.Weights.Skills, byTheme, theme)
+			}
 			r.warnUnread(cmd.ErrOrStderr(), inv.Unread)
 			r.warnInsights(cmd.ErrOrStderr(), a)
 			return writeSkillsList(cmd.OutOrStdout(), a, inv.Skills, byTheme, theme)
@@ -42,6 +58,8 @@ func (r *runner) skillsListCmd() *cobra.Command {
 	}
 	c.Flags().BoolVar(&byTheme, "by-theme", false, text.FlagByTheme)
 	c.Flags().StringVar(&theme, "theme", "", text.FlagTheme)
+	c.Flags().StringVar(&sortBy, "sort", "", text.FlagSort)
+	_ = c.RegisterFlagCompletionFunc("sort", cobra.FixedCompletions([]string{sortWeight}, cobra.ShellCompDirectiveNoFileComp))
 	_ = c.RegisterFlagCompletionFunc("theme", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return app.ThemeIDs(), cobra.ShellCompDirectiveNoFileComp
 	})

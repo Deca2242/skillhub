@@ -14,7 +14,7 @@ It is a terminal app, with an interactive interface and a command line. With it 
 
 - see your skills and filter them by agent;
 - find broken links and duplicate copies, and fix them;
-- review the updates published on GitHub and apply only the ones you approve;
+- review the updates published on GitHub or websites and apply only the ones you approve;
 - install, enable, disable, link and remove skills, with the plan in view and the option to undo.
 
 skillhub never changes your skills on its own: neither the update check nor the background review
@@ -126,6 +126,9 @@ help with `--help`.
 | Find and fix broken links and duplicates | tab **4 Health**: `enter` shows how to fix it | `skillhub doctor` and `skillhub doctor fix` |
 | Search skills on skills.sh, the public catalog | `3 Install`: popular by theme (`t`) and search with `/` | `skillhub skills search` and `skillhub skills popular [--theme theme]` |
 | Bring skills from another project or from your global ones into this project | tab **3 Install**, inside a project: `p` asks for the origin, you mark skills or whole themes and `enter` shows the plan | `skillhub project copy --from <path\|global>` |
+| Bring global skills from another machine's `npx skills` lock | tab **3 Install**: type the lock path in the source field | `skillhub skills install --from-lock <path>` |
+| See how much context your skills load (estimated) | tab **1 Skills**: `y` sorts by weight; `g` shows each agent's total | `skillhub skills list --sort weight` and `skillhub skills weight` |
+| Spot global skills with a similar purpose | tab **1 Skills**: `f` filters similar ones; the panel explains why | `skillhub skills similar` |
 | See what was done and undo it | `h` opens the History; `z` undoes the last thing | `skillhub history` and `skillhub undo` |
 | Get a notice when there are updates | `c` opens the Settings, which say whether it is on | `skillhub background enable` (optional) |
 
@@ -204,23 +207,25 @@ skillhub skills summarize --all                                # every skill wit
 ### Example: review an update before applying it
 
 ```bash
-skillhub check                  # looks for updates on GitHub; applies nothing
+skillhub check                  # looks for updates on GitHub and websites; applies nothing
 skillhub updates list           # the pending and the blocked ones
-skillhub updates show <skill>   # its risk labels, its files and its diff
+skillhub updates show <skill>   # its capabilities, risk labels, files and diff
 ```
 
 Up to here no skill has changed: `check` prepares each update in a folder of skillhub's own and saves
 what it found in its state. The diff is the lines that change. The risk labels warn, for example, that
 an update “touches scripts”, asks for “new permissions” or brings “suspicious text”; they inform, but
 they do not decide. If the update convinces you, `skillhub updates apply <skill>` shows what it is
-going to apply and asks for confirmation, and `skillhub undo <skill>` undoes it. `check` needs `gh`
-with a signed-in session.
+going to apply and asks for confirmation, and `skillhub undo <skill>` undoes it. With a signed-in
+`gh` session, `check` gets a much higher GitHub limit and access to private repositories; without
+`gh` or without a session, public repositories are checked through `curl` (limited to 60 requests
+per hour). Website skills are always checked through `curl`.
 
 ## Compatibility and limits
 
-**Status.** Version 1 (view and update) and version 2 (manage the skills of all agents from a single
-place) are finished. Version 3 is a public beta: skills grouped by theme, popular skills by theme and an
-English interface. skillhub is developed and tested on Linux.
+**Status.** Versions 1, 2 and 3 are finished; version 4 adds behavioral capabilities before the diff,
+context weight, similar-skill hints, global installs from another machine's lock, website updates and
+clean interruption. skillhub is developed and tested on Linux.
 
 | System | Architecture | Release binary |
 |---|---|---|
@@ -266,7 +271,7 @@ updates:
 
 | Source | How it recognizes it | Updates |
 |---|---|---|
-| Installed with `npx skills` or with skillhub | An entry in the `npx skills` lock: the file where `npx skills` records what it installed, `~/.agents/.skill-lock.json` (or `$XDG_STATE_HOME/skills/.skill-lock.json`) | Checked on GitHub. The ones installed from a website are not checked yet |
+| Installed with `npx skills` or with skillhub | An entry in the `npx skills` lock: the file where `npx skills` records what it installed, `~/.agents/.skill-lock.json` (or `$XDG_STATE_HOME/skills/.skill-lock.json`) | Checked on GitHub. The ones installed from a website are checked against that website |
 | Cloned with git | A folder with `.git` and a GitHub remote | Checked on GitHub and applied only if the clone is clean and can advance without merging (fast-forward); otherwise the update stays blocked and the clone is not touched. A clone that does not follow a remote branch is not checked |
 | No source | Any other folder with a `SKILL.md` | There is nothing to compare it with |
 
@@ -275,9 +280,9 @@ The other features use these tools:
 
 | Tool | What for |
 |---|---|
-| `gh`, with a signed-in session (`gh auth login`) | Checking updates and installing or reinstalling from GitHub; every GitHub query goes through `gh` |
+| `gh`, with a signed-in session (`gh auth login`) | Recommended for checking updates and installing or reinstalling from GitHub (much higher limit and private repositories); without `gh` or without a session, public repositories fall back to `curl` |
 | `git` | Recognizing, checking and updating the skills you cloned with git |
-| `curl` | Searching skills.sh and installing from a website |
+| `curl` | Searching skills.sh, installing from a website, checking website skills, and public GitHub repositories when `gh` is missing or has no session (no credentials, 60 requests/hour, redirects restricted to `https://api.github.com/`, git blob SHA verified) |
 | `systemctl --user` (systemd) | The background review |
 | `notify-send` | Desktop notifications |
 
@@ -365,6 +370,18 @@ already completed. With no pending operation, it deletes the incomplete leftover
 that were not finished and the copy of an install that was cut off. `skillhub recover --dry-run` says
 what it would do.
 
+### Interrupting skillhub (`ctrl+c`, `SIGTERM` or closing the terminal)
+
+- **Read, check or preparation:** the first signal cancels immediately and exits with `130` (`SIGINT`),
+  `143` (`SIGTERM`) or `129` (`SIGHUP`, when the terminal closes); a second `ctrl+c` or `SIGTERM` exits
+  right away.
+- **Confirmation prompt:** the first signal counts as “no”; a second exits right away.
+- **Write in progress:** the first signal prints “finishing the change…” and lets it finish or roll back
+  within a 3-minute deadline (after which it fails and rolls back). A second signal repeats the notice.
+  `updates apply --all` finishes the current skill and skips the rest. `SIGKILL` still needs `recover`.
+- **Terminal interface:** `SIGTERM` and closing the terminal do the same: the write finishes or rolls back
+  and the app exits on its own. During a write, `q` and `ctrl+c` do not exit: they tell you to wait.
+
 ### Do not use `npx skills` at the same time
 
 `npx skills add`, `update` and `remove` rewrite the `npx skills` lock with no protection at all, and
@@ -386,7 +403,7 @@ skillhub scan [--json]                      lists the installed skills
 skillhub check [--if-due] [--notify] [--exit-code] [--json]
                                             checks for updates; never applies anything
 skillhub updates list [--json]              pending and blocked updates
-skillhub updates show <skill> [--json]      labels, files and diff of an update
+skillhub updates show <skill> [--json]      capabilities, labels, files and diff of an update
 skillhub updates apply <skill>... | --all [--yes] [--dry-run]
                                             applies updates after your confirmation
 skillhub updates skip <skill> [--dry-run]   skips that version until the author publishes another
@@ -402,10 +419,15 @@ skillhub background enable [--dry-run]      turns on the background review
 skillhub background disable [--dry-run]     turns it off and deletes its systemd units
 
 skillhub skills list [--by-theme] [--theme <id>]       the skills, with what each one is for; by theme if you want
+skillhub skills list --sort weight                     the skills, by the context they load (estimated)
+skillhub skills weight [--agent <id>] [--json]         how much context your skills load in each agent (estimated)
+skillhub skills similar [--json]                       pairs of skills with a similar purpose; it only informs
 skillhub skills show <skill> [--json]                  what it is for, theme, status, agents that see it, source and activity
 skillhub skills themes <skill> (--set <themes> | --auto)  corrects the themes of a skill, or goes back to the automatic ones
 skillhub skills summarize (<skill> | --all) [--yes]    optional: asks the AI you configured for the “what it is for” line
 skillhub skills install <source> [--to <agent>...]     installs from GitHub or a website after reviewing it
+skillhub skills install --from-lock <path> [--skill <name>]... [--to <agent>]... [--recorded] [--dry-run] [--yes --plan <id>] [--json]
+                                                       installs the skills of another machine's global lock
 skillhub skills remove <skill> [--allow-provider]      removes an independent skill (or a provider one with --allow-provider)
 skillhub skills disable <skill>                        disables it in all its managed destinations
 skillhub skills enable <skill>                         enables it with the links it had
@@ -467,15 +489,25 @@ removes the whole root folder of the clone reversibly, warning which skills it i
 
 `0` success and `2` error or refusal. `check --exit-code` ends with `1` when there are pending updates;
 without that option, having them is still a success. `updates apply` ends with `2` if any update was
-rejected or failed.
+rejected or failed. `skills install --from-lock` ends with `2` if any chosen skill was left out.
+Cutting a read, check or preparation short with `ctrl+c`, `SIGTERM` or by closing the terminal exits with
+`130`, `143` or `129` (if a single write finished, it returns its own exit code).
 
 ### Updates in detail
 
 - **The confirmation only covers what was shown.** `updates apply` shows the `id` of each candidate, the
-  version it leads to and its risk labels, and asks for confirmation. If a check replaced a candidate in
-  the meantime, it is rejected and has to be reviewed again. `--yes` approves the candidates that are
-  pending at the moment it runs, without showing them to you first. Without a terminal and without
-  `--yes`, `apply` refuses.
+  version it leads to, its risk labels and what changes in behavior (for `--all`, one summary line per
+  skill with what appears), and asks for confirmation. If a check replaced a candidate in the meantime,
+  it is rejected and has to be reviewed again. `--yes` approves the candidates that are pending at the
+  moment it runs, without showing them to you first. Without a terminal and without `--yes`, `apply`
+  refuses.
+- **What changes in behavior.** Before the diff in `updates show` (and in `updates apply` and
+  `skills install`), skillhub lists behavioral capabilities detected by rules over the text: network,
+  commands, scripts, executables, sensitive paths, credentials, allowed tools and sensitive
+  instructions, plus unread files and a single `Mentions:` line. It comes from text rules and may miss
+  things: “No capability changes detected” never means a skill is safe, so read the diff.
+  `updates show --json` appends `capabilities` and `unanalyzed` without changing existing fields (or
+  sets `capabilities` to `null` and adds `capabilities_error` if analysis failed).
 - **A skill you edited by hand** is reviewed with two diffs: your changes (from the registered version to
   the installed one) and the author's (from the registered version to the one in the source repository).
   `updates show` shows them in two sections and, with `--json`, in the fields `registered_to_installed`
@@ -519,14 +551,14 @@ does not read the store directly sees it through a symbolic link.
   `github.com/o/r/tree/ref/path`. Also from a website that publishes its skills at
   `/.well-known/agent-skills/`, as `npx skills add <url>` does: `https://site@skill`, for example
   `skillhub skills install https://uizze.sh@ui-taste` (without `@skill`, the site must publish only one).
-  Before the plan it shows the complete review of the prepared copy: files, risk labels and diff against
-  an empty folder. Every install carries the label “new permissions”, because the whole skill is new on
+  Before the plan it shows the complete review of the prepared copy: what the skill brings (detected
+  capabilities), files, risk labels and diff against an empty folder. Every install carries the label “new permissions”, because the whole skill is new on
   this machine. Without `--to`, the destinations are the detected agents that are proposed; it is a
   proposal you approve with the plan, never an automatic permission. The identifier of an install ends
   in `@<milliseconds>`: it is the time recorded by its lock entry, and with it `--yes --plan` calculates
   exactly the same plan again. While there is a pending operation, install refuses before writing
   anything and asks for `skillhub recover`. GitHub errors (a repository or a ref that does not exist,
-  the rate limit, gh with no session or no network) are explained in plain words.
+  the rate limit with the local retry time, gh with no session, neither gh nor curl installed, or no network) are explained in plain words.
 - **The prepared copy** for the review lives in `~/.agents/.skillhub/staging/` only while it is in use:
   if the plan is not applied (`--dry-run`, a refusal, a changed plan or a confirmation that does not
   arrive), it is deleted, and also when the install is undone, so the home stays as it was. If skillhub
@@ -534,6 +566,31 @@ does not read the store directly sees it through a symbolic link.
   in `staging/` belongs to no one: `skillhub recover` deletes it and says it removed incomplete
   leftovers, and the next install deletes it too. While there is a pending operation, `staging/` is not
   touched.
+- **Your global skills on another machine.** Bring the global lock of `npx skills` from the other
+  computer (`~/.agents/.skill-lock.json`) and run
+  `skillhub skills install --from-lock ~/copy/.skill-lock.json --dry-run`. That lock is **not trusted**:
+  it must be a regular file of at most 1 MiB, 200 entries and version 3; its URLs and entries are never
+  copied, and every skill is downloaded and reviewed again. skillhub lists each entry with its source and
+  what happens to it here (installable, already installed, different source, disabled, pins a ref, not
+  installable and why). Without `--skill`, the GitHub skills missing here are chosen; website ones are
+  installed only if you ask with `--skill <name>`. The review shows, for each skill, its version, whether it is
+  the same as on the other machine or changed since, its risk and what it brings, and the agents it will
+  reach; with `--dry-run` it also shows all the content that would be installed. One
+  confirmation covers the whole batch (at most 25), `history`, `undo` and `recover` treat it as one
+  operation, and without a terminal it needs `--yes --plan <id>`. `--recorded` installs the recorded
+  version when the lock keeps the commit (a lock written by `npx skills` may not); the lock
+  chooses that commit and it may come from a fork, so read the content. If some skills cannot be
+  prepared, they are listed with the reason, the others go on and the command ends with `2`; if none can,
+  nothing changes. `--json` writes the list, what was prepared, what failed (with a stable code), the plan
+  and its identifier; it needs `--dry-run` or `--yes --plan <id>`.
+- **The same in the TUI.** In Install (3), type the path of that lock in the source field: only what
+  starts with `/`, `~/`, `./` or `../` is read as a lock; anything else is a source, as before. The
+  list comes with the same marks as the command; `space` marks or unmarks an installable row (at most
+  25), the focused row says why it cannot be installed, and `v` switches between the current version
+  and the recorded one. `enter` prepares (`esc` cancels). The review shows each skill's version,
+  comparison, risk and capabilities, `enter` shows its whole content, `i` chooses the agents, and one
+  confirmation installs the batch. `z` undoes it whole, and History says how many skills and which.
+  Leaving the steps or quitting deletes the prepared copies.
 - **Installing from a website.** The source is shown as “website uizze.sh (not GitHub)”. skillhub looks
   for the index where `npx skills` 1.9.0 looks for it: `/.well-known/agent-skills/index.json` and then
   `/.well-known/skills/index.json`; if the URL has a path, only under that path, never at the root of
@@ -544,8 +601,11 @@ does not read the store directly sees it through a symbolic link.
   500 files, 8 MiB per file and 32 MiB in total. The review, the labels, the diff, the plan, the approval
   tied to the plan, the undo and `recover` are the same as for GitHub. The lock entry is the one
   `npx skills` 1.9.0 writes (`sourceType: "well-known"`, `sourceBaseUrl` and `wellKnownDigest`, with no
-  `ref`). Updates of a skill from a website are not checked yet: `skillhub check` shows it as “web
-  source: the update review will come later”, and it does not count as a failure.
+  `ref`). `skillhub check` also checks these skills against their website; reviewing, applying, skipping,
+  undoing and `recover` work as for GitHub. A website publishes no commits, so skillhub shows the
+  website instead and you approve exactly the content shown. A skill you edited shows one diff, from
+  your folder to what the website publishes. A skill whose lock entry lacks a valid digest or the
+  website address cannot be checked and says so; removing it and installing it again fixes that.
 - **Empty folders of its own.** No operation leaves `~/.agents/.skillhub/disabled` or `~/.agents/.skillhub`
   empty: when you enable the last disabled skill, for example, they are removed. A folder that is not
   skillhub's, or that has something in it, is never removed, and if you turned one of those folders into
@@ -605,6 +665,19 @@ does not read the store directly sees it through a symbolic link.
 - **Linked dotfiles.** If a configuration directory, such as `~/.claude`, is a symbolic link (for
   example, managed with stow), the links that `link`, `install` and the repairs create are relative to
   its real path, as `npx skills` writes them, and therefore they resolve.
+
+### Context weight and similar skills
+
+- **Context weight** (`skills list --sort weight`, `skills weight [--agent <id>] [--json]`): estimates
+  what each agent always loads from your global skills (`tokens ≈ characters / 4`, always marked `≈`).
+  It uses documented rules for Claude Code, Codex and Gemini CLI, and the general rule (marked
+  “unconfirmed”) for the rest. Ignored skills count (and are noted), project skills appear in a separate
+  subtotal, and provider skills are not measured. Agents are not added together, nor are full `SKILL.md`
+  files. An unknown weight is `null` in JSON, never `0`.
+- **Similar skills** (`skills similar [--json]`): lists pairs of global skills whose name and
+  description are about the same thing and that some agent sees at once, with the shared words. It is
+  information only and never proposes removing anything. Because it relies on text rules, it would
+  rather miss pairs (especially across languages) than raise false alarms.
 
 ### Search skills.sh
 
@@ -681,8 +754,11 @@ skillhub from. Nothing is copied until you approve the plan.
   manages them and which surface to go to, and when they belong to a confirmed provider they allow removing
   them with `e`, showing an explicit warning before confirming (for plugins or provider skills installed as
   a Git clone, it removes the whole folder of the clone reversibly, saying which skills it includes). `/`
-  searches, `f` filters by status (all, enabled, disabled, with problems, with update, ignored) and `g`
-  shows only what an agent sees (“What Claude Code sees”). Below 100 columns, the panel goes under the list.
+  searches, `f` filters by status (all, enabled, disabled, with problems, with update, ignored, similar)
+  and `g` shows only what an agent sees (“What Claude Code sees”), along with its estimated
+  always-loaded weight. `y` toggles sorting by estimated context weight, and when a global skill
+  overlaps another the panel shows “Similar to: …” with the reason. Below 100 columns, the panel goes
+  under the list.
 - **Skills by theme:** the Skills tab opens grouped by theme, without you having to classify anything. The
   global ones come first (“── Global (14) ──”) and then, inside a project, its own (“── Current project (3)
   ──”), each section with its own themes; the number counts skills, so one with two themes counts once, and
@@ -723,7 +799,7 @@ skillhub from. Nothing is copied until you approve the plan.
   agent-browser — 2 hours ago — can be undone [u]”) and `u` undoes that operation.
 - **Updates:** each update carries a risk indicator with its consequence: `● low` (changes only text,
   that is, the instructions the agent reads), `▲ medium` (scripts, binaries or an edit of yours) and
-  `◆ review` (execute permissions or suspicious text). `enter` shows the changes, `a` applies this
+  `◆ review` (execute permissions or suspicious text). `enter` shows the capabilities and changes, `a` applies this
   one, `o` skips this version and `t` applies all of them, one by one and without the ones modified by
   you or the blocked ones.
 - **Install:** it shows the popular skills of skills.sh when you open the tab. Press `t` to see the Top
@@ -764,7 +840,8 @@ They are in `~/.config/skillhub/settings.toml` (or under `XDG_CONFIG_HOME`). The
 
 ### Background review
 
-The background review looks for updates with the app closed, prepares them and notifies you with a
+The background review looks for updates with the app closed, on GitHub and on the websites your
+skills were installed from, prepares them and notifies you with a
 desktop notification when a new update appears, when a check starts failing or when there is an
 interrupted operation. A list of pending updates with no changes is not announced again. It never
 applies anything.

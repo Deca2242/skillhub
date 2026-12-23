@@ -548,10 +548,11 @@ func stable(mc *machine, s string) []byte {
 // observed once (UX3: what each skill admits costs about a second a load).
 func TestGoldenUX2Screens(t *testing.T) {
 	for _, width := range []int{80, 100} {
+		// Outside the subtests, so that each golden can be updated alone.
 		u := openSized(t, setupGoldenFixture(t), width, 30)
+		pressRun(u, "2")
+		pressRun(u, "down")
 		t.Run(fmt.Sprintf("Updates%d", width), func(t *testing.T) {
-			pressRun(u, "2")
-			pressRun(u, "down")
 			teatest.RequireEqualOutput(t, []byte(screen(u)))
 		})
 		t.Run(fmt.Sprintf("ApplyAll%d", width), func(t *testing.T) {

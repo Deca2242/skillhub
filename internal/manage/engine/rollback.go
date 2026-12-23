@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/Deca2242/skillhub/internal/shared/critical"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
@@ -336,11 +337,11 @@ func (e *Engine) Recover(ctx context.Context) (RecoverResult, error) {
 	if err != nil {
 		return RecoverResult{}, fmt.Errorf("take the state lock: %w", err)
 	}
-	res, err := e.recover()
+	res, err := e.recover(ctx)
 	return res, errors.Join(err, release())
 }
 
-func (e *Engine) recover() (RecoverResult, error) {
+func (e *Engine) recover(ctx context.Context) (RecoverResult, error) {
 	rec, pending, err := e.PendingRecord()
 	if err != nil || !pending {
 		return RecoverResult{}, err
@@ -357,6 +358,11 @@ func (e *Engine) recover() (RecoverResult, error) {
 	if err != nil {
 		return res, err
 	}
+	_, done, err := critical.Enter(ctx)
+	if err != nil {
+		return res, err
+	}
+	defer done()
 	if committed {
 		res.Committed = true
 		if err := e.refuseBadLinks(rec.Plan); err != nil {

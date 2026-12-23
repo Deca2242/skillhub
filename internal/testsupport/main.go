@@ -33,6 +33,7 @@ const (
 var blockedTools = []string{
 	"gh", "git", "npx", "claude", "gentle-ai", "notify-send", "systemctl", "orca",
 	"npm", "node", "curl", "wget", "systemd-run", "xdg-open",
+	"launchctl", "osascript",
 }
 
 // realTools lists blocked tools a build tag lets through: realgit for git,

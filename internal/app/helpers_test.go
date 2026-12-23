@@ -41,10 +41,11 @@ type fixture struct {
 	state    *statefile.Store
 	settings *settings.Store
 	app      *app.App
+	deps     app.Deps
 	upstream string
 }
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t *testing.T, opts ...func(*app.Deps)) *fixture {
 	t.Helper()
 	home := testsupport.NewHome(t)
 	f := &fixture{
@@ -57,13 +58,18 @@ func newFixture(t *testing.T) *fixture {
 	f.gh.AddRepo(repo, "main")
 	p := home.Paths()
 	files := fsadapter.NewFileOps(p.Guard())
-	a, err := app.New(app.Deps{
+	deps := app.Deps{
 		Paths:  p,
 		Agents: []domain.AgentProfile{{ID: "claude-code", GlobalDir: ".claude/skills"}},
 		Files:  files, Dirs: fsadapter.NewScanner(p.Guard()), Lock: skillslock.New(p, files),
 		State: f.state, Insights: f.state, Settings: f.settings, GitHub: f.gh, Git: f.git,
 		Notifier: f.notifier, Background: f.bg, Clock: f.clock,
-	})
+	}
+	for _, o := range opts {
+		o(&deps)
+	}
+	f.deps = deps
+	a, err := app.New(deps)
 	if err != nil {
 		t.Fatalf("app.New: %v", err)
 	}
@@ -211,4 +217,18 @@ func (f *fixture) homeTree() map[string]string {
 // githubRemote is a clone status the inventory takes as a GitHub clone.
 var githubRemote = ports.CloneStatus{
 	Remote: "https://github.com/acme/other.git", Branch: "main", Upstream: "origin/main", Head: "abc123", Clean: true,
+}
+
+// rebuild builds another App over the fixture's home and state.
+func (f *fixture) rebuild(opts ...func(*app.Deps)) *app.App {
+	f.t.Helper()
+	d := f.deps
+	for _, o := range opts {
+		o(&d)
+	}
+	a, err := app.New(d)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return a
 }

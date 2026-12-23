@@ -1,0 +1,20 @@
+skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)
+Paso 4 de 4: confirma
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ ¿Instalar 3 skills?
+│ Se instalan: go-testing-pro, tui-design, zz-old.
+│ Quedarán disponibles en Antigravity, Antigravity CLI, Claude Code, Codex,
+│ Cursor, Devin for Terminal, Droid, Gemini CLI, GitHub Copilot, Junie, Kilo
+│ Code, Kiro CLI, OpenCode, Pi y Qwen Code.
+│ No cambia ninguna otra skill. Se deshace con z enseguida, o desde el
+│ Historial (h).
+│ Después, recarga las skills en esos agentes.
+│                                             [s] Sí  [n] No  [v] Ver detalles
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Riesgo y capacidades del lote:
+│   go-testing-pro: ◆ revisar
+│   tui-design: ◆ revisar
+│   zz-old: ◆ revisar
+╰──────────────────────────────────────────────────────────────────────────────╯
+esc no • ↑/↓ desplazar el detalle

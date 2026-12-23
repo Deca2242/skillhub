@@ -280,7 +280,6 @@ func (s *Service) cloneBlockReason(ctx context.Context, root string, st ports.Cl
 // clonePlan is a revalidated apply of a clone.
 type clonePlan struct {
 	s         *Service
-	ctx       context.Context
 	candidate domain.UpdateCandidate
 	root      string
 	meta      cloneMeta
@@ -291,6 +290,9 @@ type clonePlan struct {
 // branch, upstream and origin, still clean, and that the staged copy is
 // whole (docs/design.md section 7, step 6).
 func (s *Service) revalidateClone(ctx context.Context, c domain.UpdateCandidate, a Approval) (clonePlan, error) {
+	if s.d.CloneRefusal != nil {
+		return clonePlan{}, rejected(s.d.CloneRefusal, "%s", c.Target)
+	}
 	if err := checkApproval(c, a); err != nil {
 		return clonePlan{}, err
 	}
@@ -333,7 +335,7 @@ func (s *Service) revalidateClone(ctx context.Context, c domain.UpdateCandidate,
 	if err := s.checkStagedAttributes(c, root); err != nil {
 		return clonePlan{}, err
 	}
-	return clonePlan{s: s, ctx: ctx, candidate: c, root: root, meta: meta.Clone}, nil
+	return clonePlan{s: s, candidate: c, root: root, meta: meta.Clone}, nil
 }
 
 func (p clonePlan) target() domain.UpdateCandidate { return p.candidate }
@@ -352,15 +354,15 @@ func (p clonePlan) snapshot(id string, now time.Time) (snapshotRecord, error) {
 
 // change fetches the approved commit, checks that HEAD is its ancestor and
 // fast-forwards (step 8), then verifies the clone (step 9).
-func (p clonePlan) change(time.Time) error {
+func (p clonePlan) change(ctx context.Context, _ time.Time) error {
 	git, c := p.s.d.Git, p.candidate
-	if err := git.Fetch(p.ctx, p.root, c.ToCommit); err != nil {
+	if err := git.Fetch(ctx, p.root, c.ToCommit); err != nil {
 		return fmt.Errorf("fetch %s: %w", c.ToCommit, err)
 	}
 	// The fetched commit must be the reviewed tree, whose attributes the
 	// revalidation checked; and the clone must still carry no attribute of
 	// its own that transforms a checkout.
-	fetched, err := git.TreeSHA(p.ctx, p.root, c.ToCommit)
+	fetched, err := git.TreeSHA(ctx, p.root, c.ToCommit)
 	if err != nil {
 		return fmt.Errorf("tree of %s: %w", c.ToCommit, err)
 	}
@@ -370,24 +372,27 @@ func (p clonePlan) change(time.Time) error {
 	if err := p.s.checkInfoAttributes(p.root); err != nil {
 		return err
 	}
-	ok, err := git.IsAncestor(p.ctx, p.root, p.meta.Head, c.ToCommit)
+	ok, err := git.IsAncestor(ctx, p.root, p.meta.Head, c.ToCommit)
 	if err != nil {
 		return fmt.Errorf("ancestry of %s: %w", c.ToCommit, err)
 	}
 	if !ok {
 		return fmt.Errorf("%w: %s is not an ancestor of %s", ErrNotFastForward, p.meta.Head, c.ToCommit)
 	}
-	if err := git.FastForward(p.ctx, p.root, c.ToCommit); err != nil {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := git.FastForward(ctx, p.root, c.ToCommit); err != nil {
 		return fmt.Errorf("fast-forward to %s: %w", c.ToCommit, err)
 	}
-	status, err := git.Describe(p.ctx, p.root)
+	status, err := git.Describe(ctx, p.root)
 	if err != nil {
 		return fmt.Errorf("%w: describe %s: %w", ErrVerifyFailed, p.root, err)
 	}
 	if status.Head != c.ToCommit || !status.Clean || status.Branch != p.meta.Branch {
 		return fmt.Errorf("%w: %s is %+v, want a clean %s at %s", ErrVerifyFailed, p.root, status, p.meta.Branch, c.ToCommit)
 	}
-	tree, err := git.TreeSHA(p.ctx, p.root, status.Head)
+	tree, err := git.TreeSHA(ctx, p.root, status.Head)
 	if err != nil {
 		return fmt.Errorf("%w: tree of HEAD: %w", ErrVerifyFailed, err)
 	}

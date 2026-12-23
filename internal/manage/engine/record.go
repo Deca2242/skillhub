@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Deca2242/skillhub/internal/shared/critical"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
@@ -129,6 +130,8 @@ func decodeRecord(data []byte) (Record, error) {
 type Run struct {
 	e       *Engine
 	rec     Record
+	ctx     context.Context
+	done    func()
 	release func() error
 }
 
@@ -146,7 +149,7 @@ func (e *Engine) Begin(ctx context.Context, p Plan) (*Run, error) {
 	if err != nil {
 		return nil, fmt.Errorf("take the state lock: %w", err)
 	}
-	run, err := e.begin(p)
+	run, err := e.begin(ctx, p)
 	if err != nil {
 		return nil, errors.Join(err, release())
 	}
@@ -154,7 +157,7 @@ func (e *Engine) Begin(ctx context.Context, p Plan) (*Run, error) {
 	return run, nil
 }
 
-func (e *Engine) begin(p Plan) (*Run, error) {
+func (e *Engine) begin(ctx context.Context, p Plan) (*Run, error) {
 	if err := p.verifyAndCheckProjectScope(e, "begin"); err != nil {
 		return nil, err
 	}
@@ -171,6 +174,17 @@ func (e *Engine) begin(p Plan) (*Run, error) {
 	if err := e.Check(p); err != nil {
 		return nil, err
 	}
+	// Enter the critical section right before the first write (clearRestore).
+	critCtx, done, err := critical.Enter(ctx)
+	if err != nil {
+		return nil, err
+	}
+	started := false
+	defer func() {
+		if !started {
+			done()
+		}
+	}()
 	if err := e.clearRestore(); err != nil {
 		return nil, err
 	}
@@ -189,7 +203,8 @@ func (e *Engine) begin(p Plan) (*Run, error) {
 		}
 		return nil, errors.Join(err, e.removeOwn(e.SnapshotDir(snap.SnapshotID)))
 	}
-	return &Run{e: e, rec: rec}, nil
+	started = true
+	return &Run{e: e, rec: rec, ctx: critCtx, done: done}, nil
 }
 
 // Record returns the operation's record as it is on disk.
@@ -206,15 +221,21 @@ func (r *Run) StepDone(i int) error {
 	return r.stepDone(i, nil)
 }
 
-// Release releases the state lock. The record stays until Execute closes the
-// operation or Recover resolves it.
+// Release releases the state lock and exits the critical section. The record
+// stays until Execute closes the operation or Recover resolves it.
 func (r *Run) Release() error {
-	if r.release == nil {
-		return nil
+	var err error
+	if r.release != nil {
+		release := r.release
+		r.release = nil
+		err = release()
 	}
-	release := r.release
-	r.release = nil
-	return release()
+	if r.done != nil {
+		done := r.done
+		r.done = nil
+		done()
+	}
+	return err
 }
 
 // Orphan is a version 2 snapshot directory nothing points to: incomplete (an

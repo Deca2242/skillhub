@@ -45,7 +45,7 @@ func (m *Model) handleSkillDocumentLoaded(msg skillDocumentLoadedMsg) {
 		return
 	}
 	if msg.err != nil {
-		m.status = text.SafeLine(msg.err.Error())
+		m.setStatus(statusError, ExplainError(msg.err))
 		return
 	}
 	m.docView = msg.doc
@@ -84,7 +84,7 @@ func (m *Model) docWrappedLines(boxW int) []string {
 
 func (m *Model) docMaxScroll() int {
 	lines := m.docWrappedLines(max(20, m.width))
-	maxH := max(6, m.height-6)
+	maxH := m.boxRoom()
 	if len(lines) <= maxH {
 		return 0
 	}
@@ -100,7 +100,7 @@ func (m *Model) renderSkillDocument(boxW int) string {
 	innerW := max(20, boxW-6)
 	lines := m.docWrappedLines(boxW)
 
-	maxH := max(6, m.height-6)
+	maxH := m.boxRoom()
 	if len(lines) <= maxH {
 		return m.styles.box.Width(boxW).Render(strings.Join(lines, "\n"))
 	}

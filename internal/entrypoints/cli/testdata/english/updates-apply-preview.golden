@@ -1,6 +1,10 @@
 $ skillhub updates apply alpha --dry-run
 This will be applied:
   lock:alpha  candidate 6cd3ba644d114da5  version 512425b (tree 2495943)  labels: text only
+
+What changes in behavior: lock:alpha
+No capability changes detected. That does not mean it is safe: read the diff.
+Based on text rules; some things may go undetected.
 Simulation: nothing was changed.
 --- stderr ---
 --- exit 0 ---

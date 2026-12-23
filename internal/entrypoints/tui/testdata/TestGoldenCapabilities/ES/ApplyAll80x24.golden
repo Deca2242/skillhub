@@ -1,0 +1,14 @@
+skillhub   1 Skills (2)  2 Actualizar (2)  3 Instalar  4 Salud   h hist • c ajus
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ ¿Aplicar todas las actualizaciones?                                          │
+│ Se aplican de a una: alpha y beta.                                           │
+│ Antes de cada una se guarda la versión actual; se deshace cada una desde el  │
+│ Historial (h).                                                               │
+│                                             [s] Sí  [n] No  [v] Ver detalles │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Qué cambia en cada skill:                                                    │
+│   alpha: APARECE Usa la red: api.example.com, Ejecuta comandos: curl         │
+│   beta: sin cambios detectados (lee el diff)                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+esc no • ↑/↓ desplazar                                                          

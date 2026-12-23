@@ -320,7 +320,7 @@ func TestTheHeaderOfTheScopeShowsAtItsFirstStops(t *testing.T) {
 	if strings.Contains(screen(m), "── Globales (") {
 		t.Fatalf("the list does not scroll:\n%s", screen(m))
 	}
-	for range 5 {
+	for range 6 {
 		pressRun(m, "f") // around every state but one, to a list that scrolls
 	}
 	pressRun(m, "end")

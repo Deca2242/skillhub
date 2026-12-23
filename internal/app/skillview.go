@@ -1023,6 +1023,12 @@ type DashboardSnapshot struct {
 	// Insights are the themes, technologies and purpose line of every skill
 	// above, the ignored ones included, by skill id.
 	Insights map[string]SkillInsight
+	// Weights holds per-skill and per-agent context-weight estimates computed
+	// from the already-loaded data above.
+	Weights ContextWeights
+	// Similar holds overlapping pairs of active global skills seen together
+	// by at least one detected agent. Ignored skills are excluded.
+	Similar []SimilarPair
 }
 
 // LoadDashboard gathers all read-only data for the TUI dashboard using at most
@@ -1163,6 +1169,16 @@ func (a *App) LoadDashboard(ctx context.Context) (DashboardSnapshot, error) {
 		return DashboardSnapshot{}, err
 	}
 	snap.Parked = parked
+	snap.Weights = ComputeWeights(WeightInput{
+		Skills:        snap.Skills,
+		Ignored:       snap.Ignored,
+		ProjectSkills: snap.ProjectSkills,
+		Sightings:     snap.Sightings,
+		Agents:        snap.DetectedAgents.Detected,
+		Profiles:      a.d.Agents,
+		Unread:        snap.Unread,
+	})
+	snap.Similar = FindSimilar(snap.Skills, snap.Sightings)
 	return snap, nil
 }
 

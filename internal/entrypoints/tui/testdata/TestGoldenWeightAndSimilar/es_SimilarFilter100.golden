@@ -1,0 +1,30 @@
+skillhub   1 Skills (21)  2 Actualizar  3 Instalar  4 Salud (26)   h historial • c ajustes
+21 skills · 17 activas · 4 desactivadas · 0 con actualización · 15 con problemas
+Visibles: 19 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
+╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
+│ Skills · parecidas (2)                    ││ pg-audit
+│ ── Globales (2) ──                        ││ Para qué sirve: Audits PostgreSQL database queries,
+│ ▾ Datos e IA (2)                          ││ indexes, schemas, and slow SQL performance
+│   ⚠ pg-audit  Audits PostgreSQL database… ││ bottlenecks
+│   ⚠ pg-check  Checks PostgreSQL database… ││ Temas: Datos e IA, Seguridad · Tecnologías: sql
+│ ▾ Seguridad (1)                           ││
+│   ⚠ pg-audit  Audits PostgreSQL database… ││ Se parece a: pg-check. Motivo: ambas hablan de pg,
+│                                           ││ database, indexes.
+│                                           ││ Instalación manual: skillhub no la gestiona ni la
+│                                           ││ actualiza.
+│                                           ││ Recomendado: [e] Eliminar
+│                                           ││
+│                                           ││ En skillhub: activa
+│                                           ││ Disponible en: Claude Code, Codex, Cursor, Droid,
+│                                           ││ Gemini CLI, GitHub Copilot, Kilo Code, OpenCode y
+│                                           ││ Pi
+│                                           ││   Codex, Gemini CLI, OpenCode y Pi: directamente,
+│                                           ││ sin enlace
+│                                           ││   Claude Code: por un enlace
+│                                           ││   Cursor, Droid, GitHub Copilot, Kilo Code y
+│                                           ││ OpenCode: indeterminado (carpeta o enlaces sin
+│                                           ││ verificar)
+│                                           ││ Origen: copiada a mano, sin origen registrado
+╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
+d desactivar • e eliminar • l elegir agentes • enter ver todo • v ver SKILL.md • x ignorar • /
+buscar • f filtrar • g ver por agente • w ver como lista • y peso • ? ayuda • q salir

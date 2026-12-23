@@ -14,7 +14,7 @@ import (
 // The command skillhub project copy.
 var (
 	ProjectShort = "Gestiona las skills del proyecto actual"
-	CopyUse      = "copy"
+	CopyUse      = "copy --from <ruta|global> [--theme <id>]... [--skill <nombre>]... [--dry-run] [--yes --plan <id>]"
 	CopyShort    = "Copia skills de otro proyecto o de tus skills globales al proyecto actual"
 	CopyLong     = "Copia skills al proyecto actual (la carpeta desde la que ejecutas el comando), desde otro proyecto o desde tus skills globales.\n\n" +
 		"Con --skill y --theme eliges qué copiar: --theme copia todas las skills de ese tema (los ids están al final de esta ayuda), y --skill, una por nombre; se pueden repetir y combinar. " +

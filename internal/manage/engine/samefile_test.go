@@ -118,3 +118,21 @@ func TestEngineRefusesReplacingCanonicalFolderViaLinkedParent(t *testing.T) {
 		must(t, err)
 	})
 }
+
+func TestCloneWalkRejectsFoldedNestedGit(t *testing.T) {
+	for _, name := range []string{".GIT", ".Git", ".g\u200cit", "\ufeff.git"} {
+		t.Run(name, func(t *testing.T) {
+			e, _ := newEnv(t)
+			cloneDir := e.home.Path(".agents/skills/myclone")
+			e.home.Mkdir(".agents/skills/myclone/.git/objects")
+			e.home.WriteFile(".agents/skills/myclone/SKILL.md", "---\nname: myclone\n---\n")
+			e.home.Mkdir(".agents/skills/myclone/sub/" + name)
+
+			b := e.engine().NewBuilder(engine.Meta{Action: "remove", Targets: []string{}})
+			err := b.RemoveClone(cloneDir)
+			if !errors.Is(err, engine.ErrUnsupportedTree) {
+				t.Fatalf("RemoveClone with nested %q = %v, want ErrUnsupportedTree", name, err)
+			}
+		})
+	}
+}

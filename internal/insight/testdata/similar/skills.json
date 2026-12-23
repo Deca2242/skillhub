@@ -1,0 +1,134 @@
+[
+  {
+    "id": "bubbletea-code-review",
+    "name": "bubbletea-code-review",
+    "description": "Reviews BubbleTea TUI code for proper Elm architecture, model/update/view patterns, and Lipgloss styling. Use when reviewing terminal UI code using charmbracelet/bubbletea or charm.land/bubbletea/v2.",
+    "synthetic": false
+  },
+  {
+    "id": "codebase-design",
+    "name": "codebase-design",
+    "description": "Shared vocabulary for designing deep modules. Use when the user wants to design or improve a module's interface, find deepening opportunities, decide where a seam goes, make code more testable or AI-navigable, or when another skill needs the deep-module vocabulary.",
+    "synthetic": false
+  },
+  {
+    "id": "go-release",
+    "name": "go-release",
+    "description": "Use when the user cuts, plans, or reviews a Go release — a version tag, semver, breaking-change detection, a v2 module path, deprecating an API, go.mod hygiene before tagging, a changelog, or shipping binaries with GoReleaser. Also use when an exported API change to a published module needs a patch, minor, or major decision. Not for general Go code (use go), CLI construction (use cobra-viper), or design-doc review (use go-spec-reviewer).",
+    "synthetic": false
+  },
+  {
+    "id": "golang-benchmark",
+    "name": "golang-benchmark",
+    "description": "Golang benchmarking, profiling, and performance measurement. Use when writing, running, or comparing Go benchmarks, profiling hot paths with pprof, interpreting CPU/memory/trace profiles, analyzing results with benchstat, setting up CI benchmark regression detection, or investigating production performance with Prometheus runtime metrics. Also use when the developer needs deep analysis on a specific performance indicator - this skill provides the measurement methodology, while `samber/cc-skills-golang@golang-performance` provides the optimization patterns.",
+    "synthetic": false
+  },
+  {
+    "id": "golang-code-style",
+    "name": "golang-code-style",
+    "description": "Golang code style conventions — line length and breaking, variable declarations, control flow clarity, when comments help vs hurt. Use when writing or reviewing Go code, asking about style or clarity, or establishing project coding standards. Not for naming conventions (→ See `samber/cc-skills-golang@golang-naming` skill), linter configuration (→ See `samber/cc-skills-golang@golang-lint` skill), or doc comments (→ See `samber/cc-skills-golang@golang-documentation` skill).",
+    "synthetic": false
+  },
+  {
+    "id": "golang-concurrency",
+    "name": "golang-concurrency",
+    "description": "Golang concurrency design — goroutine lifecycle and leak prevention, channels and `select`, channel ownership and direction, `sync.Mutex`/`RWMutex`/`sync.Map`/`sync.Once`/atomics, `errgroup`, `singleflight`, worker pools, and fan-out/fan-in pipelines. Use when writing or reviewing concurrent Go code, when choosing between channels and mutexes, when protecting a shared map or counter, or when a goroutine has no clear exit. Not for defensive coding unrelated to concurrency such as nil panics, slice aliasing, or numeric overflow (→ See `samber/cc-skills-golang@golang-safety` skill), and not for debugging a specific hung, crashing, or racing program after the fact (→ See `samber/cc-skills-golang@golang-troubleshooting` skill).",
+    "synthetic": false
+  },
+  {
+    "id": "golang-error-handling",
+    "name": "golang-error-handling",
+    "description": "Idiomatic Golang error handling — creation, wrapping with %w, errors.Is/As, errors.Join, custom error types, sentinel errors, panic/recover, the single handling rule, structured logging with slog, HTTP request logging middleware, and samber/oops for production errors. Built to make logs usable at scale with log aggregation 3rd-party tools. Apply when creating, wrapping, inspecting, or logging errors in Go code. For samber/oops specifics → See `samber/cc-skills-golang@golang-samber-oops` skill; for slog handler ecosystem → See `samber/cc-skills-golang@golang-samber-slog` skill.",
+    "synthetic": false
+  },
+  {
+    "id": "golang-modernize",
+    "name": "golang-modernize",
+    "description": "Modernize Golang code to use recent language features, standard library improvements, and idiomatic patterns. Use when reviewing Go code with old-style patterns, when encountering a deprecation warning, or when the user asks for modernization, a Go version upgrade (e.g. to Go 1.27), or a CI/tooling refresh. Not for structural refactors, extracting functions, or moving code between packages (→ See `samber/cc-skills-golang@golang-refactoring` skill).",
+    "synthetic": false
+  },
+  {
+    "id": "golang-performance",
+    "name": "golang-performance",
+    "description": "Golang performance optimization patterns and methodology - if X bottleneck, then apply Y. Covers allocation reduction, CPU efficiency, memory layout, GC tuning, pooling, caching, and hot-path optimization. Use when profiling or benchmarks have identified a bottleneck and you need the right optimization pattern to fix it. Also use when performing performance code review to suggest improvements or benchmarks that could help identify quick performance gains. Not for measurement methodology (→ See `samber/cc-skills-golang@golang-benchmark` skill) or debugging workflow (→ See `samber/cc-skills-golang@golang-troubleshooting` skill).",
+    "synthetic": false
+  },
+  {
+    "id": "golang-safety",
+    "name": "golang-safety",
+    "description": "Defensive Golang coding against accidental bugs — nil panics, typed-nil interfaces, `append` backing-array aliasing, silent int64-to-int32 truncation, float `==` comparison, `defer` inside loops, defensive copies of slices and maps, and usable zero values. Use when a Go program panics on a nil map write or nil pointer dereference, when reviewing code for nil-safety, numeric conversion overflow, or resource lifecycle, or when designing a type whose zero value must be safe. Not for designing concurrent access with goroutines, channels, or sync primitives (→ See `samber/cc-skills-golang@golang-concurrency` skill), not for exploitable vulnerabilities such as injection, weak crypto, or leaked secrets (→ See `samber/cc-skills-golang@golang-security` skill), and not for debugging an already-failing program (→ See `samber/cc-skills-golang@golang-troubleshooting` skill).",
+    "synthetic": false
+  },
+  {
+    "id": "golang-security",
+    "name": "golang-security",
+    "description": "Security best practices and vulnerability prevention for Golang — injection (SQL, command, XSS), cryptography, path traversal, SSRF and HTTP security headers, cookies, secrets management, memory safety, PII in logs, STRIDE/DREAD threat modeling, plus `gosec` SAST, race detection, and fuzz testing. Apply when writing, reviewing, or auditing Go code for security, or when touching crypto, file or network I/O, secrets, user input, or authentication. Not for non-exploitable defensive bugs such as nil panics or slice aliasing (→ See `samber/cc-skills-golang@golang-safety` skill), dependency vulnerability scanning with govulncheck (→ See `samber/cc-skills-golang@golang-dependency-management` skill), or wiring security scanners into CI pipelines (→ See `samber/cc-skills-golang@golang-continuous-integration` skill).",
+    "synthetic": false
+  },
+  {
+    "id": "golang-spf13-cobra",
+    "name": "golang-spf13-cobra",
+    "description": "Golang CLI command tree library using spf13/cobra — cobra.Command, RunE vs Run, PersistentPreRunE hook chain, Args validators (NoArgs, ExactArgs, MatchAll, custom), persistent vs local flags, command groups, ValidArgsFunction, RegisterFlagCompletionFunc, ShellCompDirective, usage/help template customization, man-page and markdown doc generation, and testing with SetArgs/SetOut/SetErr. Apply when using or adopting spf13/cobra, or when the codebase imports `github.com/spf13/cobra`. For configuration layering alongside cobra, see the `samber/cc-skills-golang@golang-spf13-viper` skill. For general CLI architecture (project layout, exit codes, signal handling, I/O patterns), see `samber/cc-skills-golang@golang-cli`.",
+    "synthetic": false
+  },
+  {
+    "id": "golang-structs-interfaces",
+    "name": "golang-structs-interfaces",
+    "description": "Golang struct and interface design patterns — composition, embedding, type assertions, type switches, interface segregation, dependency injection via interfaces, struct field tags, and pointer vs value receivers. Use this skill when designing Go types, defining or implementing interfaces, embedding structs or interfaces, writing type assertions or type switches, adding struct field tags for JSON/YAML/DB serialization, or choosing between pointer and value receivers. Also use when the user asks about \"accept interfaces, return structs\", compile-time interface checks, or composing small interfaces into larger ones.",
+    "synthetic": false
+  },
+  {
+    "id": "tui-design",
+    "name": "tui-design",
+    "description": "Use this skill when designing terminal user interfaces, creating TUI layouts, choosing TUI color schemes, implementing keyboard navigation, building terminal dashboards, or working with any TUI framework. Activates on mentions of TUI design, terminal UI, Ratatui layout, Ink components, Textual widgets, Bubbletea views, terminal color palette, keybinding design, panel layout, split panes, terminal dashboard, box-drawing characters, sparklines, progress bars, modal dialogs, focus management, or terminal accessibility.",
+    "synthetic": false
+  },
+  {
+    "id": "performance-optimization",
+    "name": "performance-optimization",
+    "description": "Optimizes application performance across CPU, memory, caching, and allocations. Use when profiling reveals bottlenecks, slow hot paths, or high latency and you need practical optimization patterns for backend or frontend services.",
+    "synthetic": true
+  },
+  {
+    "id": "module-architecture",
+    "name": "module-architecture",
+    "description": "Design deep modules and clean module interfaces. Use when improving a module's interface, choosing seam placement, evaluating deepening opportunities, or making a module testable and navigable.",
+    "synthetic": true
+  },
+  {
+    "id": "generic-alpha",
+    "name": "generic-alpha",
+    "description": "Use this skill when working with code. Helps the user apply tools and follow guidelines for writing daily code with clear outcomes.",
+    "synthetic": true
+  },
+  {
+    "id": "generic-beta",
+    "name": "generic-beta",
+    "description": "Use this skill when working with code. Helps the user apply tools and create scripts for reading legacy code and small notes.",
+    "synthetic": true
+  },
+  {
+    "id": "optimizacion-consultas-es",
+    "name": "optimizacion-consultas-es",
+    "description": "Guía para optimización de consultas SQL, índices compuestos y planes de ejecución lentos. No usar para copias de seguridad ni migraciones destructivas.",
+    "synthetic": true
+  },
+  {
+    "id": "diseno-bases-datos-es",
+    "name": "diseno-bases-datos-es",
+    "description": "Modelado de esquemas relacionales, normalización, claves foráneas y migraciones versionadas. No es para ajuste fino de consultas en caliente.",
+    "synthetic": true
+  },
+  {
+    "id": "markdown-slides",
+    "name": "markdown-slides",
+    "description": "Builds slide decks and speaker notes from markdown outlines. Use when preparing conference talks, workshops, or visual presentations.",
+    "synthetic": true
+  },
+  {
+    "id": "docker-compose-local",
+    "name": "docker-compose-local",
+    "description": "Configures local Docker Compose stacks, persistent volumes, bridge networks, and health checks. Use when orchestrating containers local to development.",
+    "synthetic": true
+  }
+]

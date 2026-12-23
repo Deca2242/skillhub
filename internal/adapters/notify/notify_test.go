@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -167,5 +168,46 @@ func TestNotifyAppliesDefaultTimeoutWhenContextHasNoDeadline(t *testing.T) {
 	}
 	if len(rec.has) != 2 || !rec.has[1] || !rec.deadlines[1].Equal(explicit) {
 		t.Fatalf("expected explicit deadline %v preserved, got %v (has=%v)", explicit, rec.deadlines[1], rec.has[1])
+	}
+}
+
+func TestAppleScriptPassesTheTextsOnlyAsArguments(t *testing.T) {
+	for name, texts := range map[string][2]string{
+		"plain":    {"Actualizaciones", "Hay 2 skills"},
+		"quotes":   {`a "b" 'c'`, `" & (do shell script "id") & "`},
+		"newlines": {"a\nb", "c\r\nd"},
+		"slashes":  {`a\b/c`, `\" \\`},
+		"dashes":   {"-e", "--x"},
+		"one dash": {"-", "-l AppleScript"},
+		"empty":    {"", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runner := fakes.NewProcessRunner()
+			want := ports.Command{Name: "osascript", Args: []string{
+				"-e", "on run argv",
+				"-e", "display notification (item 2 of argv) with title (item 1 of argv)",
+				"-e", "end run",
+				"--", texts[0], texts[1],
+			}}
+			runner.Expect(want, ports.Result{}, nil)
+			if err := NewAppleScript(runner).Notify(context.Background(), texts[0], texts[1]); err != nil {
+				t.Fatalf("Notify() = %v", err)
+			}
+			got := runner.Commands()
+			if len(got) != 1 || !reflect.DeepEqual(got[0].Args, want.Args) {
+				t.Errorf("commands = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestAppleScriptReportsFailures(t *testing.T) {
+	runner := fakes.NewProcessRunner()
+	runner.Expect(ports.Command{Name: "osascript", Args: []string{
+		"-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", "--", "t", "b",
+	}}, ports.Result{ExitCode: 1, Stderr: []byte("not allowed")}, nil)
+	err := NewAppleScript(runner).Notify(context.Background(), "t", "b")
+	if err == nil || !strings.Contains(err.Error(), "not allowed") {
+		t.Fatalf("Notify() = %v, want the osascript failure", err)
 	}
 }

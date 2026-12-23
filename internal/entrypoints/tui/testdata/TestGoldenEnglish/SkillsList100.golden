@@ -27,4 +27,4 @@ Visible: 19 · no agent: 2 (4 disabled visible, 2 enabled with no agent)
 │ ⚠ web-quality-audit      broken link ││ [enter] See all
 ╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
 o disable for real • e remove • enter see all • v view SKILL.md • x ignore • / search • f filter • g
-view by agent • w view by themes • ? help • q quit
+view by agent • w view by themes • y weight • ? help • q quit

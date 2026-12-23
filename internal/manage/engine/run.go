@@ -103,6 +103,9 @@ func (r *Run) Execute() (Outcome, error) {
 	lockBatch := isGlobalLockBatch(r.rec.Plan)
 	lockSHA := r.rec.Plan.LockSHA
 	for i := r.rec.LastCompleted + 1; i < len(steps); i++ {
+		if err := r.ctxErr(); err != nil {
+			return Outcome{}, r.rollback(snap, err)
+		}
 		var beforeLock *view
 		if lockBatch && steps[i].Kind == StepLockAdd {
 			v := e.newPlanViewOf(r.rec.Plan)
@@ -170,6 +173,9 @@ func (r *Run) Execute() (Outcome, error) {
 	if err := e.verify(r.rec.Plan); err != nil {
 		return Outcome{}, r.rollback(snap, err)
 	}
+	if err := r.ctxErr(); err != nil {
+		return Outcome{}, r.rollback(snap, err)
+	}
 	committed, err := e.closeCommitted(r.rec, snap)
 	if err != nil {
 		if errors.Is(err, errNotCommitted) {
@@ -216,9 +222,17 @@ func (e *Engine) stop(rec Record, fe *ForeignStateError) error {
 	return errors.Join(fe, e.writeRecord(rec))
 }
 
+func (r *Run) ctxErr() error {
+	if r.ctx == nil {
+		return nil
+	}
+	return r.ctx.Err()
+}
+
 // rollback undoes what ran after cause, closes the operation as failed and
 // returns cause. When the rollback cannot finish, the record stays for
-// Recover, with a diagnostic when the reason is foreign state.
+// Recover, with a diagnostic when the reason is foreign state. It only touches
+// local files and takes no context, so an expired deadline cannot stop it.
 func (r *Run) rollback(snap Snapshot, cause error) error {
 	e := r.e
 	// The record on disk may be one step ahead of r.rec: a progress update

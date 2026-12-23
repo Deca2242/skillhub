@@ -83,7 +83,7 @@ func (r *runner) settingsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			s, err := a.SetSetting(args[0], args[1], dryRun)
+			s, err := a.SetSettingContext(r.ctx, args[0], args[1], dryRun)
 			switch {
 			case errors.Is(err, app.ErrUnknownSetting):
 				return fail(text.CLIMsgUnknownSetting, text.SafeLine(args[0]))
@@ -197,7 +197,7 @@ func (r *runner) backgroundCmd() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if enableDry {
-				fmt.Fprintf(out, text.CLIFmtBgEnablePlan, a.Paths().SystemdUserDir(), r.env.Executable)
+				fmt.Fprintf(out, text.CLIFmtBgEnablePlan, a.BackgroundDir(), r.env.Executable)
 				fmt.Fprint(out, text.CLIMsgDryRun)
 				return nil
 			}

@@ -110,6 +110,8 @@ var refusalKinds = map[string]error{
 	"ErrRefNotFound":        app.ErrRefNotFound,
 	"ErrRateLimited":        app.ErrRateLimited,
 	"ErrNotAuthenticated":   app.ErrNotAuthenticated,
+	"ErrNoGitHubTool":       app.ErrNoGitHubTool,
+	"ErrBlobSHAMismatch":    app.ErrBlobSHAMismatch,
 	"ErrGitHubUnavailable":  app.ErrGitHubUnavailable,
 	"ErrLockUnsupported":    app.ErrLockUnsupported,
 	"ErrLockMalformed":      app.ErrLockMalformed,

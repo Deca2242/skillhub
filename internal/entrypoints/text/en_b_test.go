@@ -97,7 +97,7 @@ func TestEnglishCLITextsOfGroupB(t *testing.T) {
 	if got, want := CLIFlagJSON, "JSON output"; got != want {
 		t.Errorf("CLIFlagJSON = %q, want %q", got, want)
 	}
-	if got, want := InstallUse, "install <source> [--to <agent>...] [--dry-run] [--yes --plan <id>]"; got != want {
+	if got, want := InstallUse, "install (<source> | --from-lock <path>) [--to <agent>...] [--dry-run] [--yes --plan <id>]"; got != want {
 		t.Errorf("InstallUse = %q, want %q", got, want)
 	}
 	if got, want := TUIMsgConfirmApplyPrompt, "Apply this update? (y/n)"; got != want {
@@ -144,7 +144,7 @@ func TestSpanishOfGroupBIsUnchangedAndComesBack(t *testing.T) {
 	if want := "«alpha» ya está desactivada"; msg != want {
 		t.Errorf("Refusal = %q, want %q", msg, want)
 	}
-	if got, want := InstallUse, "install <origen> [--to <harness>...] [--dry-run] [--yes --plan <id>]"; got != want {
+	if got, want := InstallUse, "install (<origen> | --from-lock <ruta>) [--to <harness>...] [--dry-run] [--yes --plan <id>]"; got != want {
 		t.Errorf("InstallUse = %q, want %q", got, want)
 	}
 	useSpanish(t)

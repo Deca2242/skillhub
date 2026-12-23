@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Deca2242/skillhub/internal/shared/paths"
@@ -24,11 +25,17 @@ const (
 	defaultTreeTimeout    = 2 * defaultRequestTimeout
 )
 
-// Client implements ports.GitHubPort over gh api.
+// Client implements ports.GitHubPort over gh api, falling back to curl without
+// credentials only when gh is missing or has no signed-in session.
 type Client struct {
 	runner ports.ProcessRunner
 	paths  paths.Paths
 	cache  *etagCache
+
+	curlMu         sync.Mutex
+	useCurl        bool
+	rateLimitUntil time.Time
+	lastRateLimit  *RateLimitError
 }
 
 // New creates a Client that invokes gh via runner and caches ETags at
@@ -186,7 +193,7 @@ func (c *Client) Blob(ctx context.Context, repo, sha string) ([]byte, error) {
 		return nil, fmt.Errorf("github: invalid blob sha %q: %w", sha, ports.ErrRefNotFound)
 	}
 	endpoint := "repos/" + repo + "/git/blobs/" + sha
-	body, err := c.get(ctx, endpoint, "", false)
+	body, viaCurl, err := c.getWithMode(ctx, endpoint, "", false)
 	if err != nil {
 		return nil, c.disambiguateNotFound(ctx, repo, err)
 	}
@@ -204,10 +211,67 @@ func (c *Client) Blob(ctx context.Context, repo, sha string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("github: decode base64 blob %s/%s: %w", repo, sha, err)
 	}
+	if viaCurl {
+		want := strings.ToLower(sha)
+		if got := gitBlobSHA(decoded); got != want {
+			return nil, &BlobSHAMismatchError{Repo: repo, Want: want, Got: got}
+		}
+	}
 	return decoded, nil
 }
 
 func (c *Client) get(ctx context.Context, endpoint, accept string, isRepoRoot bool) ([]byte, error) {
+	body, _, err := c.getWithMode(ctx, endpoint, accept, isRepoRoot)
+	return body, err
+}
+
+func (c *Client) getWithMode(ctx context.Context, endpoint, accept string, isRepoRoot bool) ([]byte, bool, error) {
+	if c.shouldUseCurl() {
+		body, _, err := c.getCurl(ctx, endpoint, accept, isRepoRoot)
+		switch {
+		case isUnauthRateLimit(err):
+			// Clear useCurl so the next call tries gh again in case the user
+			// ran "gh auth login" while the app stayed open.
+			c.recordUnauthRateLimit(err)
+		case shouldReprobeGH(err):
+			c.disableCurl()
+		}
+		return body, true, err
+	}
+
+	body, ghNoSessionErr, fallback, err := c.getGH(ctx, endpoint, accept, isRepoRoot)
+	if !fallback {
+		if err == nil || !errors.Is(err, context.Canceled) {
+			c.clearRateLimit()
+		}
+		return body, false, err
+	}
+
+	if cached := c.activeRateLimit(); cached != nil {
+		return nil, true, cached
+	}
+
+	curlBody, started, curlErr := c.getCurl(ctx, endpoint, accept, isRepoRoot)
+	if started {
+		switch {
+		case isUnauthRateLimit(curlErr):
+			c.recordUnauthRateLimit(curlErr)
+		case shouldReprobeGH(curlErr):
+			c.disableCurl()
+		default:
+			c.enableCurl()
+		}
+		return curlBody, true, curlErr
+	}
+	if ghNoSessionErr != nil {
+		// gh is installed without a session and curl could not start: keep the
+		// session error rather than claiming gh is missing.
+		return nil, true, fmt.Errorf("%w (%s)", ghNoSessionErr, curlErr)
+	}
+	return nil, true, curlErr
+}
+
+func (c *Client) getGH(ctx context.Context, endpoint, accept string, isRepoRoot bool) (body []byte, ghNoSessionErr error, fallback bool, err error) {
 	args := []string{"api", "-i"}
 	if accept != "" {
 		args = append(args, "-H", "Accept: "+accept)
@@ -229,28 +293,34 @@ func (c *Client) get(ctx context.Context, endpoint, accept string, isRepoRoot bo
 		defer cancel()
 	}
 
-	res, err := c.runner.Run(ctx, ports.Command{
+	res, runErr := c.runner.Run(ctx, ports.Command{
 		Name: "gh",
 		Args: args,
 		Dir:  c.paths.Home(),
 	})
-	if err != nil {
-		return nil, fmt.Errorf("gh api %s: %w", endpoint, err)
+	if runErr != nil {
+		if isToolMissing(runErr) {
+			return nil, nil, true, nil
+		}
+		return nil, nil, false, fmt.Errorf("gh api %s: %w", endpoint, runErr)
 	}
 
 	resp, hasHTTP := parseHTTPResponse(res.Stdout)
 	if hasHTTP && resp.status == 304 {
 		if cacheable && hasCached {
-			return append([]byte(nil), cached.Body...), nil
+			return append([]byte(nil), cached.Body...), nil, false, nil
 		}
-		return nil, fmt.Errorf("gh api %s: unexpected HTTP 304 without cached entry", endpoint)
+		return nil, nil, false, fmt.Errorf("gh api %s: unexpected HTTP 304 without cached entry", endpoint)
 	}
 
 	if res.ExitCode != 0 {
 		if hasHTTP && resp.status >= 400 {
-			return nil, mapHTTPError(endpoint, resp, res.Stderr, isRepoRoot)
+			return nil, nil, false, mapHTTPError(endpoint, resp, res.Stderr, isRepoRoot)
 		}
-		return nil, mapCLIError(endpoint, res.Stderr, res.ExitCode)
+		if !hasHTTP && isNoSessionCLI(strings.ToLower(string(res.Stderr))) {
+			return nil, mapCLIError(endpoint, res.Stderr, res.ExitCode), true, nil
+		}
+		return nil, nil, false, mapCLIError(endpoint, res.Stderr, res.ExitCode)
 	}
 
 	if hasHTTP {
@@ -258,11 +328,11 @@ func (c *Client) get(ctx context.Context, endpoint, accept string, isRepoRoot bo
 			if cacheable && resp.etag != "" {
 				_ = c.cache.set(endpoint, resp.etag, resp.body)
 			}
-			return resp.body, nil
+			return resp.body, nil, false, nil
 		}
-		return nil, mapHTTPError(endpoint, resp, res.Stderr, isRepoRoot)
+		return nil, nil, false, mapHTTPError(endpoint, resp, res.Stderr, isRepoRoot)
 	}
-	return res.Stdout, nil
+	return res.Stdout, nil, false, nil
 }
 
 func (c *Client) disambiguateNotFound(ctx context.Context, repo string, err error) error {
@@ -413,37 +483,75 @@ func parseHeaders(headerBlock []byte) (int, map[string]string, bool) {
 }
 
 func mapHTTPError(endpoint string, resp httpResponse, stderr []byte, isRepoRoot bool) error {
+	return mapHTTPErrorFor(endpoint, resp, stderr, isRepoRoot, false)
+}
+
+func mapHTTPErrorFor(endpoint string, resp httpResponse, stderr []byte, isRepoRoot, unauthenticated bool) error {
+	source := "gh api"
+	if unauthenticated {
+		source = "curl"
+	}
 	combined := strings.ToLower(string(resp.body) + " " + string(stderr))
 	switch resp.status {
 	case 401:
-		return fmt.Errorf("gh api %s (HTTP 401): %w", endpoint, ports.ErrNotAuthenticated)
+		return fmt.Errorf("%s %s (HTTP 401): %w", source, endpoint, ports.ErrNotAuthenticated)
 	case 429:
-		return fmt.Errorf("gh api %s (HTTP 429): %w", endpoint, ports.ErrRateLimited)
+		baseErr := fmt.Errorf("%s %s (HTTP 429): %w", source, endpoint, ports.ErrRateLimited)
+		if !unauthenticated {
+			return baseErr
+		}
+		var resetAt time.Time
+		if resp.headers["x-ratelimit-remaining"] == "0" {
+			resetAt = parseRateLimitReset(resp.headers)
+		}
+		return &RateLimitError{
+			ResetAt:         resetAt,
+			RetryAfter:      parseRetryAfter(resp.headers),
+			Unauthenticated: true,
+			Err:             baseErr,
+		}
 	case 403:
 		if resp.headers["x-ratelimit-remaining"] == "0" ||
 			resp.headers["retry-after"] != "" ||
 			strings.Contains(combined, "rate limit") {
-			return fmt.Errorf("gh api %s (HTTP 403): %w", endpoint, ports.ErrRateLimited)
+			baseErr := fmt.Errorf("%s %s (HTTP 403): %w", source, endpoint, ports.ErrRateLimited)
+			if !unauthenticated {
+				return baseErr
+			}
+			var resetAt time.Time
+			if resp.headers["x-ratelimit-remaining"] == "0" {
+				resetAt = parseRateLimitReset(resp.headers)
+			}
+			return &RateLimitError{
+				ResetAt:         resetAt,
+				RetryAfter:      parseRetryAfter(resp.headers),
+				Unauthenticated: true,
+				Err:             baseErr,
+			}
 		}
 		if isAuthMessage(combined) {
-			return fmt.Errorf("gh api %s (HTTP 403): %w", endpoint, ports.ErrNotAuthenticated)
+			return fmt.Errorf("%s %s (HTTP 403): %w", source, endpoint, ports.ErrNotAuthenticated)
 		}
-		return fmt.Errorf("gh api %s: HTTP 403: %s", endpoint, strings.TrimSpace(string(stderr)))
+		return fmt.Errorf("%s %s: HTTP 403: %s", source, endpoint, strings.TrimSpace(string(stderr)))
 	case 404:
 		if isRepoRoot {
-			return fmt.Errorf("gh api %s (HTTP 404): %w", endpoint, ports.ErrRepoNotFound)
+			baseErr := fmt.Errorf("%s %s (HTTP 404): %w", source, endpoint, ports.ErrRepoNotFound)
+			if unauthenticated {
+				return &UnauthNotFoundError{Err: baseErr}
+			}
+			return baseErr
 		}
-		return fmt.Errorf("gh api %s (HTTP 404): %w", endpoint, ports.ErrRefNotFound)
+		return fmt.Errorf("%s %s (HTTP 404): %w", source, endpoint, ports.ErrRefNotFound)
 	case 422:
 		// A tree SHA GitHub cannot read is a tree the repository no longer
 		// holds, the same as a 404.
 		if strings.Contains(string(resp.body), "No commit found") || strings.Contains(string(stderr), "No commit found") ||
 			strings.Contains(endpoint, "/git/trees/") {
-			return fmt.Errorf("gh api %s (HTTP 422): %w", endpoint, ports.ErrRefNotFound)
+			return fmt.Errorf("%s %s (HTTP 422): %w", source, endpoint, ports.ErrRefNotFound)
 		}
-		return fmt.Errorf("gh api %s: HTTP 422: %s", endpoint, strings.TrimSpace(string(stderr)))
+		return fmt.Errorf("%s %s: HTTP 422: %s", source, endpoint, strings.TrimSpace(string(stderr)))
 	default:
-		return fmt.Errorf("gh api %s: HTTP %d: %s", endpoint, resp.status, strings.TrimSpace(string(stderr)))
+		return fmt.Errorf("%s %s: HTTP %d: %s", source, endpoint, resp.status, strings.TrimSpace(string(stderr)))
 	}
 }
 

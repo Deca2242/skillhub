@@ -51,16 +51,16 @@ func init() {
 	bind("TUIMsgDiffEmpty", &TUIMsgDiffEmpty, "(no text differences)")
 
 	bind("TUIMsgErrStateLocked", &TUIMsgErrStateLocked, "Another skillhub process is working; try again in a moment.")
-	bind("TUIMsgErrInterrupted", &TUIMsgErrInterrupted, "There is an interrupted operation; recover it before continuing.")
-	bind("TUIMsgErrInstalledChanged", &TUIMsgErrInstalledChanged, "Approval rejected: the installed folder changed.")
-	bind("TUIMsgErrStagedChanged", &TUIMsgErrStagedChanged, "Approval rejected: the prepared copy changed.")
-	bind("TUIMsgErrCandidateReplaced", &TUIMsgErrCandidateReplaced, "Approval rejected: the candidate changed during the review.")
-	bind("TUIMsgErrRejected", &TUIMsgErrRejected, "Approval rejected.")
+	bind("TUIMsgErrInterrupted", &TUIMsgErrInterrupted, "There is an interrupted operation; press ctrl+r or f5 (or reopen skillhub) to recover it before continuing.")
+	bind("TUIMsgErrInstalledChanged", &TUIMsgErrInstalledChanged, "Approval rejected: the installed folder changed. Press r to check again.")
+	bind("TUIMsgErrStagedChanged", &TUIMsgErrStagedChanged, "Approval rejected: the prepared copy changed. Press r to check again.")
+	bind("TUIMsgErrCandidateReplaced", &TUIMsgErrCandidateReplaced, "Approval rejected: the candidate changed during the review. Press r to check again.")
+	bind("TUIMsgErrRejected", &TUIMsgErrRejected, "Approval rejected. Press r to check again.")
 	bind("TUIMsgErrNothingToUndo", &TUIMsgErrNothingToUndo, "There is no apply to undo.")
 	bind("TUIMsgErrSnapshotNotFound", &TUIMsgErrSnapshotNotFound, "That snapshot does not exist.")
 	bind("TUIMsgErrAmbiguous", &TUIMsgErrAmbiguous, "“%s” matches several skills: %s")
 	bind("TUIMsgErrUnknownSetting", &TUIMsgErrUnknownSetting, "Unknown setting.")
-	bind("TUIMsgErrGeneric", &TUIMsgErrGeneric, "An unexpected error occurred while running the operation.")
+	bind("TUIMsgErrGeneric", &TUIMsgErrGeneric, "An unexpected error occurred while running the operation. Try again or check the details in the CLI.")
 
 	bind("TUIMsgIgnoreComma", &TUIMsgIgnoreComma, "A name with a comma cannot be ignored from here; add it in settings.toml.")
 

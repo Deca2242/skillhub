@@ -42,7 +42,11 @@ type machine struct {
 	settings *settings.Store
 	proc     string
 	app      *app.App
+	// deps is what app was built from, to build it again with other rules.
+	deps     app.Deps
 	upstream string
+	// workDir is where the app runs, for relative paths.
+	workDir string
 }
 
 func newMachine(t *testing.T) *machine {
@@ -78,13 +82,15 @@ func newMachineDirs(t *testing.T, wrap func(ports.SkillDirScanner) ports.SkillDi
 	if wrap != nil {
 		dirs = wrap(dirs)
 	}
-	m.app, err = app.New(app.Deps{
+	m.deps = app.Deps{
 		Paths: p, Agents: agents, Files: files, Dirs: dirs,
 		Lock: lock, ManagedLock: lock, Links: fsadapter.NewLinkOps(p.Guard()),
 		State: m.state, Settings: m.settings, GitHub: m.gh, Git: m.git,
 		Notifier: fakes.NewNotifier(), Background: fakes.NewBackgroundService(), Clock: m.clock,
-		ProcDir: m.proc,
-	})
+		ProcDir:         m.proc,
+		ReadForeignLock: func(path string) (domain.SkillsLock, error) { return skillslock.ReadForeign(files, path) },
+	}
+	m.app, err = app.New(m.deps)
 	must(t, err)
 	return m
 }

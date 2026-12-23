@@ -139,6 +139,8 @@ type Deps struct {
 	Clock  ports.Clock
 	// Git works inside the clones; required with Clones.
 	Git ports.GitPort
+	// Web reads website skills; nil leaves them unchecked.
+	Web WebOrigin
 	// Clones lists the git clones to check, such as the inventory finds them;
 	// nil checks no clone.
 	Clones func(ctx context.Context) ([]Clone, error)
@@ -148,6 +150,9 @@ type Deps struct {
 	ClonesPartial func(ctx context.Context) ([]Clone, []ports.Unreadable, error)
 	// HashDir hashes a folder on disk; nil means treehash.Dir.
 	HashDir func(dir string) (treehash.Tree, error)
+	// CloneRefusal, when set, is why clones are not written on this system:
+	// they are checked and staged, but Apply and Undo refuse them with it.
+	CloneRefusal error
 }
 
 // Clone is a git clone found in a skills directory.

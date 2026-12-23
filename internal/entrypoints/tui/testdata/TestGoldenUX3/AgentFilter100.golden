@@ -5,23 +5,26 @@ skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)   h historial �
 │  Muestra solo las skills que ese agente ve.
 │
 │  > Todos los agentes
-│    Antigravity (1)
-│    Antigravity CLI (1)
-│    Claude Code (9)
-│    Codex (13)
-│    Cursor (8)
-│    Devin for Terminal (0 · sin skills)
-│    Droid (8)
-│    Gemini CLI (8)
-│    GitHub Copilot (8)
-│    Junie (0 · sin skills)
-│    Kilo Code (8)
-│    Kiro CLI (0 · sin skills)
-│    OpenCode (13)
-│    Pi (12)
-│    Qwen Code (0 · sin skills)
+│    Antigravity (1) · siempre desconocido
+│    Antigravity CLI (1) · siempre desconocido
+│    Claude Code (9) · siempre ≈ 49
+│    Codex (13) · siempre ≈ <CODEX>
+│    Cursor (8) · siempre desconocido
+│    Devin for Terminal (0 · sin skills) · siempre ≈ 0
+│    Droid (8) · siempre desconocido
+│    Gemini CLI (8) · siempre ≈ 45
+│    GitHub Copilot (8) · siempre desconocido
+│    Junie (0 · sin skills) · siempre ≈ 0
+│    Kilo Code (8) · siempre desconocido
+│    Kiro CLI (0 · sin skills) · siempre ≈ 0
+│    OpenCode (13) · siempre ≈ 87
+│  1–14 de 16
 │
 │  62 agentes conocidos: no detectados en este equipo.
 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Estimación por agente (tokens ≈ caracteres / 4). No se suman agentes ni SKILL.md completos;
+│ proveedores no se miden.
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ elegir • enter ver • m comparar • esc volver

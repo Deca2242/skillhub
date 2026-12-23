@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -14,7 +15,8 @@ import (
 type UncheckedReason string
 
 const (
-	// UncheckedWebSource is a skill installed from a website's well-known index.
+	// UncheckedWebSource is a skill installed from a website's well-known index,
+	// in an app without a web client (Deps.Web) to check it.
 	UncheckedWebSource UncheckedReason = "web_source"
 	// UncheckedUntrackedOrigin is a lock entry or git clone whose source is not
 	// a tracked GitHub repository.
@@ -23,6 +25,12 @@ const (
 	UncheckedNoOrigin UncheckedReason = "no_origin"
 	// UncheckedCheckFailed is a skill whose last update check failed.
 	UncheckedCheckFailed UncheckedReason = "check_failed"
+	// UncheckedNoWebDigest is a website skill whose lock entry records no
+	// valid digest, so no published version can be compared with it.
+	UncheckedNoWebDigest UncheckedReason = "no_web_digest"
+	// UncheckedNoWebSite is a website skill whose lock entry records no
+	// website address.
+	UncheckedNoWebSite UncheckedReason = "no_web_site"
 )
 
 // UncheckedSkill is one active skill that cannot be checked or failed its
@@ -63,14 +71,14 @@ func (a *App) uncheckedFrom(skills []domain.Skill, lock domain.SkillsLock, st do
 		if s.State == domain.StateDisabled || s.State == domain.StateMissing {
 			continue
 		}
-		if item, ok := classifyUnchecked(s, lockByID, st.Results[a.cloneTarget(s)]); ok {
+		if item, ok := a.classifyUnchecked(s, lockByID, st.Results[a.cloneTarget(s)]); ok {
 			out = append(out, item)
 		}
 	}
 	return out
 }
 
-func classifyUnchecked(
+func (a *App) classifyUnchecked(
 	s domain.Skill,
 	lockByID map[string]domain.LockEntry,
 	lastResult domain.TargetResult,
@@ -80,11 +88,7 @@ func classifyUnchecked(
 		return UncheckedSkill{ID: s.ID, Name: s.Name, Reason: UncheckedNoOrigin}, true
 	case domain.OriginLock:
 		if e, ok := lockByID[s.ID]; ok {
-			if checkable, web := updates.LockEntryCheckable(e); !checkable {
-				reason := UncheckedUntrackedOrigin
-				if web {
-					reason = UncheckedWebSource
-				}
+			if reason := a.lockUncheckable(e); reason != "" {
 				return UncheckedSkill{ID: s.ID, Name: s.Name, Reason: reason}, true
 			}
 		}
@@ -103,4 +107,24 @@ func classifyUnchecked(
 		}, true
 	}
 	return UncheckedSkill{}, false
+}
+
+// lockUncheckable says why the update check leaves a lock entry out, or "".
+func (a *App) lockUncheckable(e domain.LockEntry) UncheckedReason {
+	checkable, web := updates.LockEntryCheckable(e)
+	switch {
+	case checkable:
+		return ""
+	case !web:
+		return UncheckedUntrackedOrigin
+	case a.d.Web == nil:
+		return UncheckedWebSource
+	}
+	switch err := updates.WebEligible(e); {
+	case errors.Is(err, updates.ErrNoWebDigest):
+		return UncheckedNoWebDigest
+	case errors.Is(err, updates.ErrNoWebSite):
+		return UncheckedNoWebSite
+	}
+	return ""
 }

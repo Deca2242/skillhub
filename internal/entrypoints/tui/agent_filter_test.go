@@ -115,7 +115,9 @@ func TestGoldenAgentFilter(t *testing.T) {
 			a := mc.newApp()
 			m := openSized(t, a, width, 30)
 			pressRun(m, "g")
-			teatest.RequireEqualOutput(t, stable(mc, screen(m)))
+			// Codex's estimate depends on the temp home path length.
+			got := codexEstimateRE.ReplaceAllString(screen(m), "${1}<CODEX>")
+			teatest.RequireEqualOutput(t, stable(mc, got))
 		})
 	}
 }

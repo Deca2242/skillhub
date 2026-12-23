@@ -8,8 +8,10 @@ Usage:
 Inspection:
   list        List the skills with what each one does, and optionally by theme
   show        Show the detail of a skill: what it is for, theme, state, agents, source and activity
+  similar     Show the skills whose declared purpose is alike
   summarize   Summarize with AI what a skill is for, or all of them (optional)
   themes      Correct the themes of a skill, or go back to the automatic themes
+  weight      Estimate how much context your skills load in each agent
 
 Catalog:
   popular     List the most installed skills on skills.sh, by theme

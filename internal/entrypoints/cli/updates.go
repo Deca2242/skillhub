@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -71,7 +72,11 @@ func (r *runner) listCmd() *cobra.Command {
 				if c.State == domain.CandidateBlocked {
 					state += ": " + text.BlockReason(c.BlockReason)
 				}
-				fmt.Fprintf(tw, text.CLIFmtUpdateRow, text.SafeLine(c.Target), c.ID, shortSHA(c.ToCommit), state, labelNames(c.Labels))
+				version := shortSHA(c.ToCommit)
+				if c.Web != nil {
+					version = text.WebSiteName(webHost(c))
+				}
+				fmt.Fprintf(tw, text.CLIFmtUpdateRow, text.SafeLine(c.Target), c.ID, version, state, labelNames(c.Labels))
 			}
 			return tw.Flush()
 		},
@@ -101,19 +106,46 @@ func (r *runner) showCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			var capReview *app.ReviewCapabilities
+			var capErr error
+			if rc, err := a.CapabilitiesForReview(r.ctx, c.ID); err != nil {
+				if isInterruptedErr(err) {
+					return err
+				}
+				capErr = err
+			} else {
+				capReview = &rc
+			}
 			out := cmd.OutOrStdout()
 			if asJSON {
-				return writeJSON(out, newShowJSON(c, review))
+				return writeJSON(out, newShowJSON(c, review, capReview, capErr))
 			}
-			fmt.Fprintf(out, text.CLIFmtShowHeader, text.SafeLine(c.Target), c.ID, shortSHA(c.FromSHA), shortSHA(c.ToCommit),
-				shortSHA(c.ToSHA), text.CandidateState(c.State), labelNames(c.Labels))
+			if c.Web != nil {
+				// An edited folder records the lock's digest as FromSHA; the
+				// diff starts at the installed tree.
+				fmt.Fprint(out, text.WebShowHeader(text.SafeLine(c.Target), c.ID, shortSHA(c.InstalledSHAAtStage), webHost(c),
+					shortSHA(c.ToSHA), text.CandidateState(c.State), labelNames(c.Labels)))
+				fmt.Fprintln(out, text.WebNoCommits())
+			} else {
+				fmt.Fprintf(out, text.CLIFmtShowHeader, text.SafeLine(c.Target), c.ID, shortSHA(c.FromSHA), shortSHA(c.ToCommit),
+					shortSHA(c.ToSHA), text.CandidateState(c.State), labelNames(c.Labels))
+			}
 			if c.State == domain.CandidateBlocked {
 				fmt.Fprintf(out, text.CLIFmtShowBlocked, text.BlockReason(c.BlockReason))
 			}
-			if review.LocallyModified || isLocallyModified(c) {
+			if c.Web == nil && (review.LocallyModified || isLocallyModified(c)) {
 				fmt.Fprint(out, text.CLIMsgShowLocal)
 			}
+			fmt.Fprintln(out)
+			if capErr != nil {
+				fmt.Fprint(out, text.CapabilityBlock(text.CapabilitiesErrorLines(c.Target, capErr)))
+			} else {
+				fmt.Fprint(out, text.CapabilityBlock(text.CapabilityReviewLines(*capReview)))
+			}
 			switch {
+			case c.Web != nil && (review.LocallyModified || isLocallyModified(c)):
+				fmt.Fprint(out, text.WebShowLocal())
+				return writeDiffs(out, fmt.Sprintf(text.CLIFmtShowSection, text.WebInstalledSection()), review.Installed)
 			case review.Split():
 				if err := writeDiffs(out, fmt.Sprintf(text.CLIFmtShowSection, text.CLIMsgShowUser), review.User); err != nil {
 					return err
@@ -156,14 +188,17 @@ func writeDiffs(out io.Writer, header string, diffs []app.FileDiff) error {
 
 // showJSON is what updates show --json prints: the candidate and its
 // review, each diff in its own field; a diff the review does not have is
-// null.
+// null. capabilities and unanalyzed are appended after all existing fields.
 type showJSON struct {
-	Candidate             domain.UpdateCandidate `json:"candidate"`
-	LocallyModified       bool                   `json:"locally_modified"`
-	RegisteredAvailable   bool                   `json:"registered_available"`
-	InstalledToUpstream   []fileDiffJSON         `json:"installed_to_upstream"`
-	RegisteredToInstalled []fileDiffJSON         `json:"registered_to_installed"`
-	RegisteredToUpstream  []fileDiffJSON         `json:"registered_to_upstream"`
+	Candidate             domain.UpdateCandidate  `json:"candidate"`
+	LocallyModified       bool                    `json:"locally_modified"`
+	RegisteredAvailable   bool                    `json:"registered_available"`
+	InstalledToUpstream   []fileDiffJSON          `json:"installed_to_upstream"`
+	RegisteredToInstalled []fileDiffJSON          `json:"registered_to_installed"`
+	RegisteredToUpstream  []fileDiffJSON          `json:"registered_to_upstream"`
+	Capabilities          *app.ReviewCapabilities `json:"capabilities"`
+	Unanalyzed            []string                `json:"unanalyzed"`
+	CapabilitiesError     string                  `json:"capabilities_error,omitempty"`
 }
 
 // fileDiffJSON is one file of a diff in updates show --json.
@@ -174,8 +209,17 @@ type fileDiffJSON struct {
 	Binary  bool                  `json:"binary"`
 }
 
-func newShowJSON(c domain.UpdateCandidate, r app.ReviewDiff) showJSON {
-	s := showJSON{Candidate: c, LocallyModified: r.LocallyModified, RegisteredAvailable: r.RegisteredAvailable}
+func newShowJSON(c domain.UpdateCandidate, r app.ReviewDiff, capReview *app.ReviewCapabilities, capErr error) showJSON {
+	s := showJSON{
+		Candidate:           c,
+		LocallyModified:     r.LocallyModified,
+		RegisteredAvailable: r.RegisteredAvailable,
+		Capabilities:        capReview,
+		Unanalyzed:          flattenUnanalyzed(capReview),
+	}
+	if capErr != nil {
+		s.CapabilitiesError = capErr.Error()
+	}
 	if r.Split() {
 		s.RegisteredToInstalled = fileDiffsJSON(r.User)
 		s.RegisteredToUpstream = fileDiffsJSON(r.Author)
@@ -224,12 +268,22 @@ func (r *runner) applyCmd() *cobra.Command {
 			}
 			fmt.Fprint(out, text.CLIMsgPlanHeader)
 			tw := table(out)
+			web := false
 			for _, c := range plan {
+				if c.Web != nil {
+					web = true
+					fmt.Fprint(tw, text.WebPlanRow(text.SafeLine(c.Target), c.ID, webHost(c), shortSHA(c.ToSHA), labelNames(c.Labels)))
+					continue
+				}
 				fmt.Fprintf(tw, text.CLIFmtPlanRow, text.SafeLine(c.Target), c.ID, shortSHA(c.ToCommit), shortSHA(c.ToSHA), labelNames(c.Labels))
 			}
 			if err := tw.Flush(); err != nil {
 				return err
 			}
+			if web {
+				fmt.Fprintln(out, text.WebNoCommits())
+			}
+			r.printApplyCapabilities(out, a, plan, all)
 			if dryRun {
 				fmt.Fprint(out, text.CLIMsgDryRun)
 				return nil
@@ -254,6 +308,9 @@ func (r *runner) applyCmd() *cobra.Command {
 				for _, ap := range approvals {
 					res, _ := a.Apply(r.ctx, ap) //nolint:errcheck // the error is res.Err, reported per target.
 					results = append(results, res)
+					if isInterruptedErr(res.Err) {
+						break
+					}
 				}
 			}
 			return reportApply(out, plan, results)
@@ -326,9 +383,10 @@ func containsCandidate(cs []domain.UpdateCandidate, id string) bool {
 }
 
 // reportApply prints the result of each target; any rejection or failure
-// makes the exit code 2.
+// makes the exit code 2, except an interruption which returns context.Canceled.
 func reportApply(out io.Writer, plan []domain.UpdateCandidate, results []updates.ApplyResult) error {
 	failed := false
+	canceled := false
 	for i, res := range results {
 		target := res.Target
 		if target == "" && i < len(plan) {
@@ -339,14 +397,30 @@ func reportApply(out io.Writer, plan []domain.UpdateCandidate, results []updates
 		case updates.OutcomeApplied:
 			fmt.Fprintf(out, text.CLIFmtApplied, target, res.SnapshotID)
 		case updates.OutcomeRejected:
+			if isInterruptedErr(res.Err) {
+				canceled = true
+				fmt.Fprintf(out, text.CLIFmtNotAppliedInterrupted, target, text.Safe(explain(res.Err)))
+				continue
+			}
 			failed = true
 			fmt.Fprintf(out, text.CLIFmtRejected, target, text.Safe(explain(res.Err)))
 		case updates.OutcomeExcluded:
 			fmt.Fprintf(out, text.CLIFmtExcluded, target)
 		default:
+			if isInterruptedErr(res.Err) {
+				canceled = true
+				fmt.Fprintf(out, text.CLIFmtNotAppliedInterrupted, target, text.Safe(explain(res.Err)))
+				continue
+			}
 			failed = true
 			fmt.Fprintf(out, text.CLIFmtFailed, target, text.Safe(explain(res.Err)))
 		}
+	}
+	if canceled {
+		for i := len(results); i < len(plan); i++ {
+			fmt.Fprintf(out, text.CLIFmtNotAppliedInterrupted, text.SafeLine(plan[i].Target), text.Safe(text.CLIMsgCanceled))
+		}
+		return context.Canceled
 	}
 	if failed {
 		return failText(text.CLIMsgSomeNotApplied)
@@ -375,17 +449,28 @@ func (r *runner) skipCmd() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if dryRun {
-				fmt.Fprintf(out, text.CLIFmtSkipPlan, shortSHA(c.ToCommit), text.SafeLine(c.Target))
+				if c.Web != nil {
+					fmt.Fprint(out, text.WebSkipPlan(webHost(c), text.SafeLine(c.Target)))
+				} else {
+					fmt.Fprintf(out, text.CLIFmtSkipPlan, shortSHA(c.ToCommit), text.SafeLine(c.Target))
+				}
 				fmt.Fprint(out, text.CLIMsgDryRun)
 				return nil
 			}
 			if err := a.Skip(r.ctx, updates.Approval{CandidateID: c.ID, ToSHA: c.ToSHA}); err != nil {
 				return err
 			}
-			fmt.Fprintf(out, text.CLIFmtSkipped, shortSHA(c.ToCommit), text.SafeLine(c.Target))
+			if c.Web != nil {
+				fmt.Fprint(out, text.WebSkipped(webHost(c), text.SafeLine(c.Target)))
+			} else {
+				fmt.Fprintf(out, text.CLIFmtSkipped, shortSHA(c.ToCommit), text.SafeLine(c.Target))
+			}
 			return nil
 		},
 	}
 	c.Flags().BoolVar(&dryRun, "dry-run", false, text.CLIFlagDryRun)
 	return c
 }
+
+// webHost is the website of a candidate from one.
+func webHost(c domain.UpdateCandidate) string { return text.WebHost(c.Web.SourceURL) }

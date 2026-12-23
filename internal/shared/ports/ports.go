@@ -91,10 +91,38 @@ type FileOps interface {
 	Rename(oldPath, newPath string) error
 }
 
+// Refusals of FileContent.ReadRegularFile.
+var (
+	ErrNotRegular   = errors.New("not a regular file")
+	ErrFileTooLarge = errors.New("the file is larger than the limit")
+)
+
+// Refusals of reading the skills lock of another machine, which is not
+// trusted.
+var (
+	// ErrForeignLockNotRegular reports a path that leads to no regular file.
+	ErrForeignLockNotRegular = errors.New("foreign skills lock is not a regular file")
+	// ErrForeignLockTooLarge reports a lock over the size limit.
+	ErrForeignLockTooLarge = errors.New("foreign skills lock exceeds size limit")
+	// ErrForeignLockVersion reports a version other than the number 3.
+	ErrForeignLockVersion = errors.New("foreign skills lock version is not 3")
+	// ErrForeignLockTooManyEntries reports a lock over the entry limit.
+	ErrForeignLockTooManyEntries = errors.New("foreign skills lock exceeds entry limit")
+	// ErrForeignLockDuplicateKey reports duplicate JSON object keys.
+	ErrForeignLockDuplicateKey = errors.New("foreign skills lock has duplicate JSON keys")
+	// ErrForeignLockMalformed reports invalid JSON or another structure.
+	ErrForeignLockMalformed = errors.New("foreign skills lock is malformed")
+)
+
 // FileContent reads and atomically writes whole files.
 type FileContent interface {
 	// ReadFile returns the content of a file.
 	ReadFile(path string) ([]byte, error)
+	// ReadRegularFile returns the content of a regular file of at most limit
+	// bytes. It never follows a link in the last component and never waits on
+	// a pipe or a device: those fail with ErrNotRegular, a longer file with
+	// ErrFileTooLarge.
+	ReadRegularFile(path string, limit int64) ([]byte, error)
 	// WriteFileAtomic writes data to a temporary file in the same directory
 	// and renames it over path, creating missing parents.
 	WriteFileAtomic(path string, data []byte, perm fs.FileMode) error
@@ -141,8 +169,12 @@ var (
 
 // LockEntryUpdate is what an apply writes into a lock entry.
 type LockEntryUpdate struct {
-	// FolderHash becomes skillFolderHash.
+	// FolderHash becomes skillFolderHash for a GitHub entry.
 	FolderHash string
+	// WebDigest becomes wellKnownDigest for a well-known entry.
+	WebDigest string
+	// SourceURL becomes sourceUrl for a well-known entry.
+	SourceURL string
 	// UpdatedAt becomes updatedAt.
 	UpdatedAt time.Time
 	// Commit is the applied commit. It is written only when the entry
@@ -158,7 +190,8 @@ type SkillsLockStore interface {
 	// with no entries.
 	Read() (domain.SkillsLock, error)
 	// UpdateEntry rewrites skillFolderHash, updatedAt and, when the entry
-	// already has one, commit of the entry name; nothing else changes.
+	// already has one, commit of a GitHub entry; or wellKnownDigest,
+	// sourceUrl and updatedAt of a well-known entry; nothing else changes.
 	UpdateEntry(name string, update LockEntryUpdate) error
 	// RestoreEntry puts back the exact JSON of an entry saved in a snapshot
 	// (domain.Snapshot.LockEntryBefore), so the entry is byte-identical to

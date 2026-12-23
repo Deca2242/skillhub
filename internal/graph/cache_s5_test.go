@@ -24,6 +24,10 @@ type countingFileReader struct {
 	skillRead map[string]int
 }
 
+func (c *countingFileReader) ReadRegularFile(path string, limit int64) ([]byte, error) {
+	return c.inner.ReadRegularFile(path, limit)
+}
+
 func (c *countingFileReader) ReadFile(path string) ([]byte, error) {
 	if filepath.Base(path) == "SKILL.md" {
 		c.skillRead[filepath.Clean(path)]++

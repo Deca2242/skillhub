@@ -49,14 +49,23 @@ func (ap approval) check() error {
 }
 
 // token is the identifier the user approves. An install's plan covers the
-// time its lock entry records, fixed when it was first planned; the token
+// time its lock entries record, fixed when it was first planned; the token
 // carries it, in Unix milliseconds, so that --yes --plan in another process
 // plans exactly the same install again.
 func token(p app.Proposal) string {
-	if p.Request.Install != nil && p.PlanID != "" {
-		return p.PlanID + "@" + strconv.FormatInt(p.Request.Install.At.UnixMilli(), 10)
+	var at time.Time
+	switch {
+	case p.Request.Install != nil:
+		at = p.Request.Install.At
+	case p.Request.Lock != nil:
+		at = p.Request.Lock.At
+	default:
+		return p.PlanID
 	}
-	return p.PlanID
+	if p.PlanID == "" {
+		return ""
+	}
+	return p.PlanID + "@" + strconv.FormatInt(at.UnixMilli(), 10)
 }
 
 // splitToken splits a token into the plan identifier and, for an install,
@@ -198,6 +207,8 @@ func (r *runner) skillsCmd() *cobra.Command {
 	c.AddCommand(
 		withGroup(text.CLIGroupInspectionID, r.skillsListCmd()),
 		withGroup(text.CLIGroupInspectionID, r.skillsShowCmd()),
+		withGroup(text.CLIGroupInspectionID, r.skillsWeightCmd()),
+		withGroup(text.CLIGroupInspectionID, r.skillsSimilarCmd()),
 		withGroup(text.CLIGroupInspectionID, r.skillsThemesCmd()),
 		withGroup(text.CLIGroupInspectionID, r.skillsSummarizeCmd()),
 		withGroup(text.CLIGroupCatalogID, r.searchCmd()),
@@ -288,10 +299,23 @@ func (r *runner) adoptOffCmd() *cobra.Command {
 func (r *runner) installCmd() *cobra.Command {
 	var ap approval
 	var targets []string
+	var li lockInstall
 	c := &cobra.Command{
-		Use: text.InstallUse, Short: text.InstallShort, Long: text.InstallLong,
-		Example: text.CLIInstallExample, Args: exactArgs(1),
+		Use: text.InstallUse, Short: text.InstallShort, Long: text.InstallLong + "\n\n" + text.CLIInstallCapabilitiesNote + "\n\n" + text.InstallLockLong,
+		Example: text.CLIInstallExample,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("from-lock") {
+				return nil
+			}
+			return exactArgs(1)(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := li.check(ap, args, cmd.Flags().Changed); err != nil {
+				return err
+			}
+			if cmd.Flags().Changed("from-lock") {
+				return r.installFromLock(cmd, ap, li, targets)
+			}
 			if err := ap.check(); err != nil {
 				return err
 			}
@@ -304,6 +328,10 @@ func (r *runner) installCmd() *cobra.Command {
 	}
 	c.Flags().StringSliceVar(&targets, "to", nil, text.FlagTargets)
 	_ = c.RegisterFlagCompletionFunc("to", r.completeHarnesses(true))
+	c.Flags().StringVar(&li.path, "from-lock", "", text.FlagFromLock)
+	c.Flags().StringArrayVar(&li.skills, "skill", nil, text.FlagSkill)
+	c.Flags().BoolVar(&li.recorded, "recorded", false, text.FlagRecorded)
+	c.Flags().BoolVar(&li.json, "json", false, text.CLIFlagJSON)
 	ap.flags(c)
 	return c
 }
@@ -337,6 +365,7 @@ func (r *runner) reviewed(cmd *cobra.Command, a *app.App, ap approval, action ap
 	if err != nil {
 		return err
 	}
+	r.printInstallCapabilities(cmd.OutOrStdout(), a, rev)
 	fmt.Fprint(cmd.OutOrStdout(), text.InstallReview(rev, diffs))
 	var p app.Proposal
 	switch _, at, ok := splitToken(ap.plan); {
@@ -572,12 +601,20 @@ func (r *runner) undoV2(cmd *cobra.Command, ap approval, target, snapshot string
 // and whether a version 1 operation is still pending after it.
 func (r *runner) recoverV2(out io.Writer, a *app.App, rec app.Recovery, err error) error {
 	if err != nil && !rec.V2.Resolved {
+		if isInterruptedErr(err) {
+			return err
+		}
 		if msg, ok := text.Refusal(err, app.Request{}); ok {
 			return fail("%s", msg)
 		}
 		return fail("%s", text.RecoverFailed(err))
 	}
 	fmt.Fprint(out, text.Recovery(rec.V2))
+	// An operation of several skills says which ones; a single one stays as
+	// it was.
+	if op, operr := a.Operation(r.ctx, rec.V2.SnapshotID); operr == nil && op.Action == string(app.ActionInstall) && len(op.Keys) > 1 {
+		fmt.Fprint(out, text.RecoveredSkills(op.Keys))
+	}
 	if _, ok, ierr := a.Interrupted(); ierr == nil && ok {
 		fmt.Fprint(out, text.V1StillPending)
 	}
@@ -651,6 +688,7 @@ func (r *runner) reviewedMissing(cmd *cobra.Command, a *app.App, ap approval, na
 	if err != nil {
 		return err
 	}
+	r.printInstallCapabilities(cmd.OutOrStdout(), a, rev.Revision)
 	fmt.Fprint(cmd.OutOrStdout(), text.InstallReview(rev.Revision, diffs))
 	p, err := a.PlanRestoreMissing(r.ctx, name, rev.Revision)
 	if err != nil {

@@ -86,7 +86,8 @@ func (m *machine) newApp() *app.App {
 		Lock: lock, ManagedLock: lock, Links: fsadapter.NewLinkOps(m.p.Guard()),
 		State: statefile.New(m.p), Insights: statefile.New(m.p), Settings: settings.New(m.p), GitHub: m.gh, Git: git,
 		Notifier: fakes.NewNotifier(), Background: fakes.NewBackgroundService(), Clock: m.clock,
-		ProcDir: m.proc,
+		ProcDir:         m.proc,
+		ReadForeignLock: func(path string) (domain.SkillsLock, error) { return skillslock.ReadForeign(files, path) },
 	}
 	if m.deps != nil {
 		m.deps(&d)

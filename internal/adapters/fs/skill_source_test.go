@@ -15,6 +15,18 @@ import (
 	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
+// newSourceOps builds the adapter under test; the Linux tests swap it to run
+// stageSharedTests through the confinement macOS uses.
+var newSourceOps = fsadapter.NewSourceOps
+
+var stageSharedTests = map[string]func(*testing.T){
+	"npx rules":      TestStageCopiesWithTheRulesOfNpx,
+	"internal links": TestStageCopiesInternalLinksAsRealFiles,
+	"escaping links": TestStageRejectsEscapingLinks,
+	"refusals":       TestStageRefusesWhatItCannotKeep,
+	"linked source":  TestStageAcceptsASourceThatIsALink,
+}
+
 type srcWorld struct {
 	t    *testing.T
 	root string
@@ -26,7 +38,7 @@ type srcWorld struct {
 func newSrcWorld(t *testing.T) *srcWorld {
 	t.Helper()
 	root := t.TempDir()
-	w := &srcWorld{t: t, root: root, src: filepath.Join(root, "src", "alpha"), dst: filepath.Join(root, "stage", "alpha"), ops: fsadapter.NewSourceOps(paths.NewGuard(""))}
+	w := &srcWorld{t: t, root: root, src: filepath.Join(root, "src", "alpha"), dst: filepath.Join(root, "stage", "alpha"), ops: newSourceOps(paths.NewGuard(""))}
 	must(t, os.MkdirAll(w.src, 0o755))
 	must(t, os.MkdirAll(filepath.Dir(w.dst), 0o755))
 	w.file("SKILL.md", "---\nname: alpha\n---\n# Alpha\n", 0o644)
@@ -253,13 +265,6 @@ func TestStageRefusesWhatItCannotKeep(t *testing.T) {
 		w.file("SKILL.md", "12345", 0o644)
 		w.file("b", "12345", 0o644)
 		if _, err := w.stage(); err != nil {
-			t.Fatalf("got %v", err)
-		}
-	})
-	t.Run("no openat2", func(t *testing.T) {
-		w := newSrcWorld(t)
-		w.ops = fsadapter.NewSourceOpsWithHooks(paths.NewGuard(""), fsadapter.SourceHooks{Openat2: func(int, string, *unix.OpenHow) (int, error) { return -1, unix.ENOSYS }})
-		if _, err := w.stage(); !errors.Is(err, fsadapter.ErrNoOpenat2) {
 			t.Fatalf("got %v", err)
 		}
 	})

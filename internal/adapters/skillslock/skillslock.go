@@ -71,14 +71,20 @@ const (
 	defaultPerm fs.FileMode = 0o644
 )
 
-// Lock keys.
+// Lock keys and source types.
 const (
-	keyVersion    = "version"
-	keySkills     = "skills"
-	keyRef        = "ref"
-	keyCommit     = "commit"
-	keyFolderHash = "skillFolderHash"
-	keyUpdatedAt  = "updatedAt"
+	keyVersion          = "version"
+	keySkills           = "skills"
+	keySourceType       = "sourceType"
+	keySourceURL        = "sourceUrl"
+	keySourceBaseURL    = "sourceBaseUrl"
+	keyWellKnownDigest  = "wellKnownDigest"
+	keyRef              = "ref"
+	keyCommit           = "commit"
+	keyFolderHash       = "skillFolderHash"
+	keyUpdatedAt        = "updatedAt"
+	sourceTypeGitHub    = "github"
+	sourceTypeWellKnown = "well-known"
 )
 
 // Store is the global lock of npx skills.
@@ -130,28 +136,83 @@ func (s *Store) Read() (domain.SkillsLock, error) {
 
 // UpdateEntry implements ports.SkillsLockStore.
 func (s *Store) UpdateEntry(name string, update ports.LockEntryUpdate) error {
-	if update.FolderHash == "" || update.UpdatedAt.IsZero() {
+	if update.UpdatedAt.IsZero() {
+		return fmt.Errorf("update %s: %w: time is required", name, ErrInvalidUpdate)
+	}
+	isWeb := update.WebDigest != "" || update.SourceURL != ""
+	isGitHub := update.FolderHash != "" || update.Commit != ""
+	if isWeb {
+		if isGitHub {
+			return fmt.Errorf("update %s: %w: cannot mix GitHub and web fields", name, ErrInvalidUpdate)
+		}
+		if update.WebDigest == "" || update.SourceURL == "" {
+			return fmt.Errorf("update %s: %w: web digest and source URL are required", name, ErrInvalidUpdate)
+		}
+		return s.rewrite(name, func(entry *orderedjson.Value) (*orderedjson.Value, error) {
+			return applyWebUpdate(name, entry, update)
+		})
+	}
+	if update.FolderHash == "" {
 		return fmt.Errorf("update %s: %w: folder hash and time are required", name, ErrInvalidUpdate)
 	}
 	return s.rewrite(name, func(entry *orderedjson.Value) (*orderedjson.Value, error) {
-		_, hasCommit := entry.Get(keyCommit)
-		if hasCommit && update.Commit == "" {
-			return nil, fmt.Errorf("update %s: %w: the entry has a commit and the update has none", name, ErrInvalidUpdate)
-		}
-		// Set keeps each existing key in its place. ref and installedAt are
-		// never touched; commit is written only when the entry has one.
-		err := errors.Join(
-			entry.Set(keyFolderHash, orderedjson.String(update.FolderHash)),
-			entry.Set(keyUpdatedAt, orderedjson.String(update.UpdatedAt.UTC().Format(timeLayout))),
-		)
-		if err == nil && hasCommit {
-			err = entry.Set(keyCommit, orderedjson.String(update.Commit))
-		}
-		if err != nil {
-			return nil, fmt.Errorf("update %s: %w", name, err)
-		}
-		return entry, nil
+		return applyGitHubUpdate(name, entry, update)
 	})
+}
+
+func applyWebUpdate(name string, entry *orderedjson.Value, update ports.LockEntryUpdate) (*orderedjson.Value, error) {
+	st, ok := entry.Get(keySourceType)
+	if !ok {
+		return nil, fmt.Errorf("update %s: %w: entry has no sourceType, cannot apply web update", name, ErrInvalidUpdate)
+	}
+	sourceType, _ := st.Text()
+	if sourceType != sourceTypeWellKnown {
+		return nil, fmt.Errorf("update %s: %w: entry is %q, cannot apply web update", name, ErrInvalidUpdate, sourceType)
+	}
+	if fh, ok := entry.Get(keyFolderHash); ok {
+		if text, _ := fh.Text(); text != "" {
+			return nil, fmt.Errorf("update %s: %w: well-known entry has a non-empty skillFolderHash", name, ErrInvalidUpdate)
+		}
+	}
+	// Set keeps each existing key in its place. skillFolderHash,
+	// sourceBaseUrl, ref and installedAt are never touched.
+	err := errors.Join(
+		entry.Set(keyWellKnownDigest, orderedjson.String(update.WebDigest)),
+		entry.Set(keySourceURL, orderedjson.String(update.SourceURL)),
+		entry.Set(keyUpdatedAt, orderedjson.String(update.UpdatedAt.UTC().Format(timeLayout))),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("update %s: %w", name, err)
+	}
+	return entry, nil
+}
+
+func applyGitHubUpdate(name string, entry *orderedjson.Value, update ports.LockEntryUpdate) (*orderedjson.Value, error) {
+	if st, ok := entry.Get(keySourceType); ok {
+		if sourceType, _ := st.Text(); sourceType != "" && sourceType != sourceTypeGitHub {
+			return nil, fmt.Errorf("update %s: %w: entry is %q, cannot apply GitHub update", name, ErrInvalidUpdate, sourceType)
+		}
+	}
+	if _, hasWebDigest := entry.Get(keyWellKnownDigest); hasWebDigest {
+		return nil, fmt.Errorf("update %s: %w: entry has wellKnownDigest, cannot apply GitHub update", name, ErrInvalidUpdate)
+	}
+	_, hasCommit := entry.Get(keyCommit)
+	if hasCommit && update.Commit == "" {
+		return nil, fmt.Errorf("update %s: %w: the entry has a commit and the update has none", name, ErrInvalidUpdate)
+	}
+	// Set keeps each existing key in its place. ref and installedAt are
+	// never touched; commit is written only when the entry has one.
+	err := errors.Join(
+		entry.Set(keyFolderHash, orderedjson.String(update.FolderHash)),
+		entry.Set(keyUpdatedAt, orderedjson.String(update.UpdatedAt.UTC().Format(timeLayout))),
+	)
+	if err == nil && hasCommit {
+		err = entry.Set(keyCommit, orderedjson.String(update.Commit))
+	}
+	if err != nil {
+		return nil, fmt.Errorf("update %s: %w", name, err)
+	}
+	return entry, nil
 }
 
 // RestoreEntry implements ports.SkillsLockStore. The entry must still be in
@@ -403,8 +464,10 @@ func decodeEntry(name string, v *orderedjson.Value) (domain.LockEntry, error) {
 		dst *string
 	}{
 		{"source", &e.Source},
-		{"sourceType", &e.SourceType},
-		{"sourceUrl", &e.SourceURL},
+		{keySourceType, &e.SourceType},
+		{keySourceURL, &e.SourceURL},
+		{keySourceBaseURL, &e.SourceBaseURL},
+		{keyWellKnownDigest, &e.WellKnownDigest},
 		{"skillPath", &e.SkillPath},
 		{keyFolderHash, &e.SkillFolderHash},
 		{keyRef, &e.Ref},

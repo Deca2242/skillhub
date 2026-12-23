@@ -108,7 +108,7 @@ func TestTheFooterShowsTheKeysOfTheRow(t *testing.T) {
 	mc := newMachine(t)
 	m := openSized(t, mc.newApp(), 200, 40)
 	selectSkill(t, m, "agent-browser")
-	want := "d desactivar • e eliminar • l elegir agentes • enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por agente • w ver como lista • ? ayuda • q salir"
+	want := "d desactivar • e eliminar • l elegir agentes • enter ver todo • v ver SKILL.md • x ignorar • / buscar • f filtrar • g ver por agente • w ver como lista • y peso • ? ayuda • q salir"
 	lines := strings.Split(screen(m), "\n")
 	if got := strings.TrimSpace(lines[len(lines)-1]); got != want {
 		t.Errorf("footer = %q, want %q", got, want)

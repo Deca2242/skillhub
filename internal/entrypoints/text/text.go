@@ -11,6 +11,10 @@ import "github.com/Deca2242/skillhub/internal/shared/domain"
 // The CLI prints it as is and the TUI as a sentence.
 var V2OperationPending = "hay una operación de gestión de skills sin terminar; ejecuta «skillhub recover»"
 
+// CloneUnsupported explains app.ErrCloneUnsupported, which only macOS
+// returns. The CLI prints it as is and the TUI as a sentence.
+var CloneUnsupported = "en macOS todavía no se hacen cambios en clones de git (aplicar, desactivar, eliminar, activar ni deshacer); no se cambió nada. Revisarlos y verlos sí funciona"
+
 // lookup returns the name of v, or its code escaped with SafeLine when v is
 // unknown, so a value added later is still shown without acting on the terminal.
 func lookup[T ~string](table map[T]string, v T) string {

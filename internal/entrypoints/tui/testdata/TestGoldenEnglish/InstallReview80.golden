@@ -10,6 +10,10 @@ skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h hist • c set
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │
+│  What this skill brings
+│  No capabilities detected. That does not mean it is safe: read the diff.
+│  Based on text rules; some things may go undetected.
+│
 │  Review of tidy (acme/tools@tidy, commit e8bd0c158cb3, tree 2688a31c65ff)
 │  Labels: new permissions
 │  Every install carries the label “new permissions”: the whole skill is new
@@ -19,11 +23,7 @@ skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h hist • c set
 │    SKILL.md    added 100644
 │  Frontmatter: description, name
 │
-│  SKILL.md
-│  --- a/SKILL.md
-│  +++ b/SKILL.md
-│  @@ -0,0 +1,6 @@
-│  +---
+│  1–13 of 25
 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 enter choose the agents • ↑/↓ scroll the review • esc cancel

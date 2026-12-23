@@ -51,8 +51,12 @@ type machine struct {
 	state func(ports.StateStore) ports.StateStore
 	// dirs, when set, wraps the directory scanner the App gets.
 	dirs func(ports.SkillDirScanner) ports.SkillDirScanner
+	// links, when set, wraps the links the App gets.
+	links func(ports.LinkOps) ports.LinkOps
 	// web, when set, is the App's Web port: websites read through it.
 	web ports.HTTPSFetcher
+	// workDir is where the command runs, for relative paths.
+	workDir string
 }
 
 func newMachine(t *testing.T) *machine {
@@ -96,12 +100,17 @@ func (m *machine) newApp() (*app.App, error) {
 	if m.dirs != nil {
 		dirs = m.dirs(dirs)
 	}
+	var links ports.LinkOps = fsadapter.NewLinkOps(m.p.Guard())
+	if m.links != nil {
+		links = m.links(links)
+	}
 	return app.New(app.Deps{
 		Paths: m.p, Agents: agents, Files: files, Dirs: dirs,
-		Lock: lock, ManagedLock: lock, Links: fsadapter.NewLinkOps(m.p.Guard()),
+		Lock: lock, ManagedLock: lock, Links: links,
 		State: state, Settings: settings.New(m.p), GitHub: m.gh, Git: m.git,
 		Notifier: fakes.NewNotifier(), Background: fakes.NewBackgroundService(), Clock: m.clock,
-		ProcDir: m.proc, Web: m.web,
+		ProcDir: m.proc, Web: m.web, ProjectDir: m.workDir,
+		ReadForeignLock: func(path string) (domain.SkillsLock, error) { return skillslock.ReadForeign(files, path) },
 	})
 }
 

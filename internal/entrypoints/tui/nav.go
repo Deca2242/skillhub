@@ -266,6 +266,9 @@ func (m *Model) keeps(f text.SkillFilter, r SkillRow) bool {
 	if r.Ignored != (f == text.FilterIgnored) {
 		return false
 	}
+	if m.similarFilter {
+		return m.hasSimilar(r.ID)
+	}
 	switch f {
 	case text.FilterActive:
 		return !m.disabledRow(r)
@@ -316,9 +319,19 @@ func (m *Model) counts() text.SkillCounts {
 	return c
 }
 
-// nextFilter moves f to the next state filter.
+// nextFilter moves f to the next state filter, including the similar-skills
+// filter after FilterIgnored so every existing filter keeps its position.
 func (m *Model) nextFilter() {
-	m.stateFilter = m.stateFilter.Next()
+	switch {
+	case m.similarFilter:
+		m.similarFilter = false
+		m.stateFilter = text.FilterAll
+	case m.stateFilter == text.FilterIgnored:
+		m.stateFilter = text.FilterAll
+		m.similarFilter = true
+	default:
+		m.stateFilter = m.stateFilter.Next()
+	}
 	m.skillsList.SetCursor(0)
 	m.refreshSkillsTable()
 }
@@ -457,15 +470,27 @@ func (m *Model) renderAgentFilter(boxW int) string {
 			items = append(items, text.TUIAgentFilterAll)
 			continue
 		}
-		items = append(items, text.TUIAgentFilterItem(m.agentDisplayName(id), counts[id]))
+		aw, ok := m.agentWeightOf(id)
+		items = append(items, text.TUIAgentFilterItem(m.agentDisplayName(id), counts[id])+text.TUIAgentFilterWeightSuffix(aw, ok))
 	}
 	intro := text.TUIAgentFilterHint
 	if m.compareFirst != "" {
 		intro += "\n" + m.styles.selected.Render(text.TUICompareFirstMarked(m.agentDisplayName(m.compareFirst)))
 	}
+	selectedID := ""
+	if cursor >= 0 && cursor < len(agents) {
+		selectedID = agents[cursor]
+	}
+	inner := max(10, boxW-m.styles.frame.GetHorizontalFrameSize())
+	var weightLines []string
+	for _, l := range m.agentWeightLines(selectedID) {
+		weightLines = append(weightLines, fitLines(l, inner)...)
+	}
+	weightFrame := m.styles.frame.Width(boxW).Render(strings.Join(weightLines, "\n"))
 	rows := strings.Split(strings.TrimSuffix(PresentChoices(items, cursor), "\n"), "\n")
-	return m.renderChoiceBox(boxW, m.styles.title.Render(text.TUIAgentFilterQuestion), intro,
-		m.styles.muted.Render(text.TUIAgentFilterUndetected(undetected)), rows, cursor, 0)
+	choices := m.renderChoiceBox(boxW, m.styles.title.Render(text.TUIAgentFilterQuestion), intro,
+		m.styles.muted.Render(text.TUIAgentFilterUndetected(undetected)), rows, cursor, lipgloss.Height(weightFrame))
+	return lipgloss.JoinVertical(lipgloss.Left, choices, weightFrame)
 }
 
 // helpLines are the lines of the help: one per screen, so that a letter
@@ -509,9 +534,8 @@ func (m *Model) layoutHelp() {
 	boxW := max(20, m.width)
 	inner := max(10, boxW-4) // the frame's border and padding
 	wrapped := m.styles.plain.Width(inner).Render(strings.Join(m.helpLines(), "\n"))
-	footer := lipgloss.Height(m.renderFooter())
-	// header, frame border, and the footer
-	room := m.height - 1 - 2 - footer
+	// header (including any unread banner), frame border, and the footer
+	room := m.bodyHeight() - 2
 	m.v2.helpScroll = lipgloss.Height(wrapped) > room
 	if !m.v2.helpScroll {
 		return
@@ -540,8 +564,10 @@ func (m *Model) renderFooter() string {
 		if m.v2.plan.Missing != nil && m.v2.plan.Missing.NeedsApproval {
 			keys = text.TUIConfirmFooterWarn
 		}
-	case modeConfirmApply, modeConfirmApplyAll, modeConfirmUndo, modeAIConfirm:
+	case modeConfirmApply, modeConfirmUndo, modeAIConfirm:
 		keys = text.TUIConfirmFooterShort
+	case modeConfirmApplyAll:
+		keys = text.TUIScrollConfirmFooter
 	case modeNormal, modeFilter, modeEditInterval:
 		keys = m.screenKeys()
 	case modeCatalogSearch:
@@ -549,7 +575,7 @@ func (m *Model) renderFooter() string {
 	case modeSkillDetail:
 		keys = text.TUIKeysSkillDetail
 		if m.selectedProj != nil {
-			keys = "enter/esc volver"
+			keys = text.TUIKeysSkillDetailBack
 		} else if _, _, ok := m.homonymPair(m.selectedSk.ID); ok {
 			keys = text.TUIKeysSkillDetailCompare
 		}
@@ -574,6 +600,14 @@ func (m *Model) renderFooter() string {
 		keys = text.TUICopyKeys(true)
 	case modeCopy:
 		keys = text.TUICopyKeys(false)
+	case modeLockList:
+		keys = text.TUILockListKeys()
+	case modeLockReview:
+		keys = text.TUILockReviewKeys()
+	case modeLockContent:
+		keys = text.TUILockContentKeys()
+	case modeLockTargets:
+		keys = text.TUIKeysChecks
 	}
 	var parts []string
 	if m.isSpinning() {

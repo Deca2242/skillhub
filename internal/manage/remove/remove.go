@@ -24,6 +24,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/inventory"
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/foldname"
 	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
@@ -649,7 +650,7 @@ func (o *observation) checkNestedGit(dir string, depth int) error {
 		return fmt.Errorf("scan %s: %w", dir, err)
 	}
 	for _, e := range entries {
-		if e.Name == ".git" {
+		if foldname.IsGit(e.Name) {
 			return fmt.Errorf("%w: %s contains a git repository", engine.ErrUnsupportedTree, dir)
 		}
 		if e.Kind == ports.EntryDir {
@@ -1648,7 +1649,7 @@ func (o *observation) zoneWalk(pv *Preview, e ports.DirEntry, zone graph.Zone, m
 		}
 		pv.KeptLinks = append(pv.KeptLinks, KeptLink{Path: e.Path, Target: text, Zone: zone})
 	case ports.EntryDir:
-		if e.Name == ".git" || depth >= maxZoneDepth {
+		if foldname.IsGit(e.Name) || depth >= maxZoneDepth {
 			return nil
 		}
 		children, err := o.scan(e.Path)

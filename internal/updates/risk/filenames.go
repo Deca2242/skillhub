@@ -154,24 +154,51 @@ func isInsidePath(before string) bool {
 	return foldersPattern.MatchString(folders) && !devSocketPattern.MatchString(folders)
 }
 
+// logicalLine is a line formed by joining trailing-backslash continuations,
+// carrying the 1-based line number of its first physical line.
+type logicalLine struct {
+	text string
+	line int
+}
+
 // joinContinued joins the lines a trailing backslash continues, so a command
 // and the host on its next line are read together.
 func joinContinued(lines []string) []string {
-	out := make([]string, 0, len(lines))
+	joined := joinContinuedLines(lines, 1)
+	out := make([]string, len(joined))
+	for i, l := range joined {
+		out[i] = l.text
+	}
+	return out
+}
+
+// joinContinuedLines joins trailing-backslash continuations and records the
+// 1-based line number of the first physical line of each logical line.
+func joinContinuedLines(lines []string, startLine int) []logicalLine {
+	out := make([]logicalLine, 0, len(lines))
 	var pending strings.Builder
-	for _, line := range lines {
+	firstLine := 0
+	for i, line := range lines {
 		head, continued := strings.CutSuffix(strings.TrimSuffix(line, "\r"), `\`)
 		if continued {
+			if firstLine == 0 {
+				firstLine = startLine + i
+			}
 			pending.WriteString(head)
 			pending.WriteByte(' ')
 			continue
 		}
+		if firstLine == 0 {
+			out = append(out, logicalLine{text: line, line: startLine + i})
+			continue
+		}
 		pending.WriteString(line)
-		out = append(out, pending.String())
+		out = append(out, logicalLine{text: pending.String(), line: firstLine})
 		pending.Reset()
+		firstLine = 0
 	}
-	if pending.Len() > 0 {
-		out = append(out, pending.String())
+	if firstLine != 0 {
+		out = append(out, logicalLine{text: pending.String(), line: firstLine})
 	}
 	return out
 }

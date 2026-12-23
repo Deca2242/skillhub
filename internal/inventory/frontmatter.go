@@ -7,6 +7,7 @@ import (
 	"fmt"
 	iofs "io/fs"
 	"path/filepath"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 
@@ -25,6 +26,10 @@ type frontmatter struct {
 	author      string
 	// headings are the "#" and "##" titles of the SKILL.md body.
 	headings []string
+	// runes is the Unicode rune count of the full SKILL.md file.
+	runes int
+	// modelInvocationOff is true only when disable-model-invocation is boolean true.
+	modelInvocationOff bool
 }
 
 // frontmatter reads the SKILL.md of the folder dir once. A file without a
@@ -43,6 +48,7 @@ func (s *scan) frontmatter(dir string) (frontmatter, error) {
 	}
 	fm := parseFrontmatter(data)
 	fm.headings = insight.Headings(string(data))
+	fm.runes = utf8.RuneCount(data)
 	s.frontmatters[dir] = fm
 	return fm, nil
 }
@@ -75,6 +81,7 @@ func parseFrontmatter(data []byte) frontmatter {
 	var fm frontmatter
 	fm.name, _ = fields["name"].(string)
 	fm.description, _ = fields["description"].(string)
+	fm.modelInvocationOff, _ = fields["disable-model-invocation"].(bool)
 	if metadata, ok := fields["metadata"].(map[string]any); ok {
 		fm.author, _ = metadata["author"].(string)
 	}

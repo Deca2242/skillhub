@@ -8,6 +8,8 @@ import (
 func init() {
 	bind("TUIConfirmKeys", &TUIConfirmKeys, "[y] Yes  [n] No  [v] Show details")
 	bind("TUIConfirmKeysHide", &TUIConfirmKeysHide, "[y] Yes  [n] No  [v] Hide details")
+	bind("TUIConfirmKeysApprove", &TUIConfirmKeysApprove, "[a] Approve warnings  [n] No  [v] Show details")
+	bind("TUIConfirmKeysApproveHide", &TUIConfirmKeysApproveHide, "[a] Approve warnings  [n] No  [v] Hide details")
 	bind("TUIDetailsHelp", &TUIDetailsHelp, "Technical detail: ↑/↓ scroll • v hide details")
 
 	bind("TUIRowUpToDate", &TUIRowUpToDate, "up to date")
@@ -93,16 +95,17 @@ func init() {
 		"reinstall":       "Reinstall the skill from its source",
 	})
 	bindMap("plainActions", plainActions, map[string]string{
-		string(app.ActionDisable):   "disable",
-		string(app.ActionEnable):    "enable",
-		string(app.ActionUnlink):    "remove from an agent",
-		string(app.ActionLink):      "add to an agent",
-		string(app.ActionAdoptOff):  "disable the skills in OFF/",
-		string(app.ActionRemove):    "remove",
-		string(app.ActionInstall):   "install",
-		string(app.ActionReinstall): "reinstall",
-		string(app.ActionRepair):    "repair",
-		string(app.ActionCopy):      "copy skills into the project",
+		string(app.ActionDisable):      "disable",
+		string(app.ActionEnable):       "enable",
+		string(app.ActionUnlink):       "remove from an agent",
+		string(app.ActionLink):         "add to an agent",
+		string(app.ActionAdoptOff):     "disable the skills in OFF/",
+		string(app.ActionRemove):       "remove",
+		string(app.ActionInstall):      "install",
+		string(app.ActionReinstall):    "reinstall",
+		string(app.ActionRepair):       "repair",
+		string(app.ActionCopy):         "copy skills into the project",
+		string(app.ActionInstallBatch): "install",
 	})
 
 	bind("TUIUpdateShortBlocked", &TUIUpdateShortBlocked, "blocked")
@@ -171,7 +174,7 @@ func init() {
 			"(4) Confirm: you read the summary and answer yes or no. Undo it with z right away, or from History (h).\n\n"+
 			"Press enter to start.")
 	bind("TUIInstallSourceHelp", &TUIInstallSourceHelp,
-		"Type where it comes from. From GitHub: owner/repo, owner/repo@skill, owner/repo/path or the URL github.com/o/r/tree/ref/path. From a website that publishes skills: https://site, https://site/path or https://site@skill.")
+		"Type where it comes from. From GitHub: owner/repo, owner/repo@skill, owner/repo/path or the URL github.com/o/r/tree/ref/path. From a website that publishes skills: https://site, https://site/path or https://site@skill. From another machine: the path of its npx skills lock, starting with /, ~/, ./ or ../.")
 	bindSlice("installSteps", &installSteps,
 		[]string{"where it comes from", "review what it brings", "choose the agents", "confirm"})
 
@@ -231,5 +234,10 @@ func init() {
 	bind("TUIKeysDiff", &TUIKeysDiff, "↑/↓ scroll • a apply this one • o skip this version • esc back")
 	bind("TUIKeysDiffSplit", &TUIKeysDiffSplit,
 		"↑/↓ scroll • v switch view • a apply this one • o skip this version • esc back")
+	bind("TUIKeysDiffBlocked", &TUIKeysDiffBlocked, "↑/↓ scroll • esc back")
+	bind("TUIKeysDiffBlockedSplit", &TUIKeysDiffBlockedSplit, "↑/↓ scroll • v switch view • esc back")
+	bind("TUINotesCut", &TUINotesCut, "… (make the window larger to see the rest)")
+	bind("TUIKeysSkillDetailBack", &TUIKeysSkillDetailBack, "enter/esc back")
+	bind("TUIProjectWord", &TUIProjectWord, "project")
 	bind("TUIKeysInstallStart", &TUIKeysInstallStart, "enter start • r check now • ? help • q quit")
 }

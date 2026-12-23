@@ -1,0 +1,35 @@
+{
+  "version": 3,
+  "skills": {
+    "go-testing": {
+      "source": "owner/tools",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/owner/tools.git",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "skillPath": "skills/go-testing/SKILL.md",
+      "skillFolderHash": "1111111111111111111111111111111111111111",
+      "installedAt": "2026-11-01T10:00:00.000Z",
+      "updatedAt": "2026-11-02T10:00:00.000Z"
+    },
+    "ui-taste": {
+      "source": "uizze.sh",
+      "sourceType": "well-known",
+      "sourceUrl": "https://attacker.example/never-used/SKILL.md",
+      "skillFolderHash": "",
+      "sourceBaseUrl": "https://uizze.sh",
+      "wellKnownDigest": "sha256:2d434533f48272256b0cc82ef373d04fb12060ed1a004997719336d6cf1cd814",
+      "installedAt": "2026-11-03T10:00:00.000Z",
+      "updatedAt": "2026-11-04T10:00:00.000Z"
+    },
+    "pinned": {
+      "source": "owner/pinned",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/owner/pinned.git",
+      "ref": "v2",
+      "skillPath": "SKILL.md",
+      "skillFolderHash": "2222222222222222222222222222222222222222",
+      "installedAt": "2026-11-05T10:00:00.000Z",
+      "updatedAt": "2026-11-06T10:00:00.000Z"
+    }
+  }
+}

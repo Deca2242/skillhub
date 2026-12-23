@@ -5,7 +5,7 @@ func init() {
 		"All screens: 1-4 tabs • tab next • shift+tab previous • h history • c settings • z undo last • r check now • ? help • q quit")
 	bind("TUIHelpLists", &TUIHelpLists, "Lists: ↑/↓ move • PgUp/PgDn one page • home/end start and end")
 	bind("TUIHelpSkills", &TUIHelpSkills,
-		"1 Skills: / search • f filter • g view by agent • w themes or list • v view SKILL.md • l choose agents • d disable • a enable • e remove")
+		"1 Skills: / search • f filter • g view by agent • w themes or list • v view SKILL.md • l choose agents • d disable • a enable • e remove • y weight")
 	bind("TUIHelpSkills2", &TUIHelpSkills2,
 		"1 Skills: o disable for real (OFF/) • p fix the broken link • x ignore or stop ignoring (ignored filter) • t themes • enter see all")
 	bind("TUIHelpUpdates", &TUIHelpUpdates,
@@ -30,7 +30,7 @@ func init() {
 		"Reading what can be done with each skill; try again in a moment.")
 
 	bind("TUIPromptEnable", &TUIPromptEnable, "Key of the disabled skill: ")
-	bind("TUIPromptSource", &TUIPromptSource, "Source (GitHub or website): ")
+	bind("TUIPromptSource", &TUIPromptSource, "Source (GitHub, website or lock): ")
 	bind("TUIPromptHint", &TUIPromptHint, "enter to continue, esc to cancel")
 
 	bind("TUIInstallReview", &TUIInstallReview,

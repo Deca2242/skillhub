@@ -28,6 +28,17 @@ const unparsedFrontmatter = "(unparsed frontmatter)"
 // harness reads, like the parking area (Paths.ParkedDir).
 func StagingRoot(p paths.Paths) string { return p.InstallStagingDir() }
 
+// CheckStagingLinks refuses, with the planner's engine.ErrAgentsLink, a
+// ~/.agents or ~/.agents/.skillhub link that leads to no folder.
+func CheckStagingLinks(p paths.Paths, stat Stat) error {
+	for _, dir := range []string{filepath.Dir(p.StoreDir()), filepath.Dir(StagingRoot(p))} {
+		if _, err := checkOwnLink(stat, dir); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Preparer stages a resolved skill and reviews it. It writes only below
 // StagingRoot.
 type Preparer struct {
@@ -64,12 +75,10 @@ func (p Preparer) Prepare(ctx context.Context, r Resolved) (Review, error) {
 		return Review{}, fmt.Errorf("prepare: store key %q is not a sanitized name", r.Key)
 	}
 	// Reject broken ~/.agents or ~/.agents/.skillhub links before creating
-	// the staging directory, with the same ErrAgentsLink the planner uses.
+	// the staging directory.
 	if stat, ok := p.Files.(Stat); ok {
-		for _, dir := range []string{filepath.Dir(p.Paths.StoreDir()), filepath.Dir(StagingRoot(p.Paths))} {
-			if _, err := checkOwnLink(stat, dir); err != nil {
-				return Review{}, err
-			}
+		if err := CheckStagingLinks(p.Paths, stat); err != nil {
+			return Review{}, err
 		}
 	}
 	var blobs staging.Blobs = p.GitHub

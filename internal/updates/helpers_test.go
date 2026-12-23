@@ -55,14 +55,16 @@ type tripwire struct {
 	ops       []string
 	// after, when set, fails or interrupts the first call that follows the
 	// first call to the op it names.
-	after string
-	seen  bool
+	after  string
+	seen   bool
+	onStep func(n int, op string)
 }
 
 func (w *tripwire) step(op string) error {
 	w.mu.Lock()
 	w.n++
 	n, at, interrupt := w.n, w.at, w.interrupt
+	onStep := w.onStep
 	w.ops = append(w.ops, op)
 	if w.after != "" {
 		hit := w.seen
@@ -74,6 +76,9 @@ func (w *tripwire) step(op string) error {
 		}
 	}
 	w.mu.Unlock()
+	if onStep != nil {
+		onStep(n, op)
+	}
 	if at == 0 || n != at {
 		return nil
 	}

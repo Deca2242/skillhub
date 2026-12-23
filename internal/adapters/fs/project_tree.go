@@ -217,7 +217,7 @@ func projectRootSpecByKind(kind ProjectRootKind) (projectRootSpec, bool) {
 }
 
 func validProjectChildName(name string) bool {
-	if name == "" || name == "." || name == ".." || name == ".git" || !utf8.ValidString(name) {
+	if name == "" || name == "." || name == ".." || isGitName(name) || !utf8.ValidString(name) {
 		return false
 	}
 	if strings.ContainsRune(name, '/') || strings.ContainsRune(name, filepath.Separator) || strings.ContainsRune(name, 0) {
@@ -535,7 +535,7 @@ func validateRelPath(op, name string) error {
 		return nil
 	}
 	for _, seg := range strings.Split(name, "/") {
-		if seg == ".git" {
+		if isGitName(seg) {
 			return &iofs.PathError{Op: op, Path: name, Err: ErrProjectTreeGit}
 		}
 	}
@@ -565,7 +565,7 @@ func listVerifiedDirFile(
 	entries := make([]iofs.DirEntry, 0, len(names))
 	for _, entryName := range names {
 		entryLexical := filepath.Join(dirLexical, entryName)
-		if entryName == ".git" {
+		if isGitName(entryName) {
 			return nil, &iofs.PathError{Op: "readdir", Path: entryLexical, Err: ErrProjectTreeGit}
 		}
 		if !validProjectChildName(entryName) {

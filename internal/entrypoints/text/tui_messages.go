@@ -55,16 +55,16 @@ var (
 	TUIMsgDiffEmpty          = "(sin diferencias de texto)"
 
 	TUIMsgErrStateLocked       = "Otro proceso de skillhub está trabajando; vuelve a intentarlo en un momento."
-	TUIMsgErrInterrupted       = "Hay una operación interrumpida; recupérala antes de continuar."
-	TUIMsgErrInstalledChanged  = "Aprobación rechazada: la carpeta instalada cambió."
-	TUIMsgErrStagedChanged     = "Aprobación rechazada: la copia preparada cambió."
-	TUIMsgErrCandidateReplaced = "Aprobación rechazada: el candidato cambió durante la revisión."
-	TUIMsgErrRejected          = "Aprobación rechazada."
+	TUIMsgErrInterrupted       = "Hay una operación interrumpida; pulsa ctrl+r o f5 (o vuelve a abrir skillhub) para recuperarla antes de continuar."
+	TUIMsgErrInstalledChanged  = "Aprobación rechazada: la carpeta instalada cambió. Pulsa r para volver a revisar."
+	TUIMsgErrStagedChanged     = "Aprobación rechazada: la copia preparada cambió. Pulsa r para volver a revisar."
+	TUIMsgErrCandidateReplaced = "Aprobación rechazada: el candidato cambió durante la revisión. Pulsa r para volver a revisar."
+	TUIMsgErrRejected          = "Aprobación rechazada. Pulsa r para volver a revisar."
 	TUIMsgErrNothingToUndo     = "No hay ninguna aplicación que deshacer."
 	TUIMsgErrSnapshotNotFound  = "No existe ese snapshot."
 	TUIMsgErrAmbiguous         = "«%s» corresponde a varias skills: %s"
 	TUIMsgErrUnknownSetting    = "Ajuste desconocido."
-	TUIMsgErrGeneric           = "Ocurrió un error inesperado al ejecutar la operación."
+	TUIMsgErrGeneric           = "Ocurrió un error inesperado al ejecutar la operación. Vuelve a intentarlo o revisa el detalle en la CLI."
 
 	TUIMsgIgnoreComma = "No se puede ignorar desde aquí un nombre con coma; añádelo en settings.toml."
 

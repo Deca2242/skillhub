@@ -184,5 +184,5 @@ func deviceOf(path string) (uint64, error) {
 	if !ok {
 		return 0, &iofs.PathError{Op: "same device", Path: path, Err: errors.New("no device number")}
 	}
-	return st.Dev, nil
+	return uint64(st.Dev), nil
 }

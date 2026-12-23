@@ -4,7 +4,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 )
+
+// foldsCase reports whether the volumes of this system usually ignore case.
+// There, any spelling of a forbidden prefix is forbidden: refusing too much is
+// safer than letting another spelling through.
+const foldsCase = runtime.GOOS == "darwin"
 
 // maxLinkHops bounds symlink resolution so a link loop cannot hang a check.
 const maxLinkHops = 40
@@ -68,14 +75,17 @@ func (g Guard) CheckLexical(path string) error {
 
 func (g Guard) matches(path string) bool {
 	for _, prefix := range g.prefixes {
-		if within(path, prefix) {
+		if within(path, prefix, foldsCase) {
 			return true
 		}
 	}
 	return false
 }
 
-func within(path, prefix string) bool {
+func within(path, prefix string, fold bool) bool {
+	if fold {
+		path, prefix = strings.ToLower(path), strings.ToLower(prefix)
+	}
 	rel, err := filepath.Rel(prefix, path)
 	return err == nil && filepath.IsLocal(rel)
 }

@@ -34,8 +34,8 @@ func TUIUpdatesUnchecked(items []app.UncheckedSkill, now time.Time) []string {
 func uncheckedLine(item app.UncheckedSkill, now time.Time) string {
 	name := SafeLine(item.Name)
 	switch item.Reason {
-	case app.UncheckedWebSource:
-		return fmt.Sprintf(tr("• %s — sin seguimiento (instalada desde un sitio web)", "• %s — not tracked (installed from a website)"), name)
+	case app.UncheckedWebSource, app.UncheckedNoWebDigest, app.UncheckedNoWebSite:
+		return "• " + name + " — " + WebUncheckedReason(item.Reason)
 	case app.UncheckedUntrackedOrigin:
 		return fmt.Sprintf(tr("• %s — sin seguimiento (origen fuera de GitHub)", "• %s — not tracked (source outside GitHub)"), name)
 	case app.UncheckedNoOrigin:

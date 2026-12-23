@@ -24,7 +24,7 @@ Visible: 19 · no agent: 2 (4 disabled visible, 2 enabled with no agent)
 │ Available in: Codex, OpenCode and Pi
 │   Codex, OpenCode and Pi: directly, without a link
 │ Source: owner/accessibility
-│ It has a link that leads nowhere.
 ╰──────────────────────────────────────────────────────────────────────────────╯
 o disable for real • e remove • enter see all • v view SKILL.md • x ignore • /
-search • f filter • g view by agent • w view by themes • ? help • q quit
+search • f filter • g view by agent • w view by themes • y weight • ? help • q
+quit

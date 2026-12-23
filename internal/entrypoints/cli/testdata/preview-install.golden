@@ -1,4 +1,8 @@
 $ skillhub skills install acme/tools --to claude-code --dry-run
+Qué trae esta skill
+Sin capacidades detectadas. Eso no significa que sea segura: lee el diff.
+Sale de reglas sobre el texto; puede haber cosas que no detecte.
+
 Revisión de tidy (acme/tools, commit e8bd0c158cb3, árbol 2688a31c65ff)
 Etiquetas: permisos nuevos
 Toda instalación lleva la etiqueta «permisos nuevos»: la skill entera es nueva en esta máquina, así que cada archivo cuenta como un permiso que no tenía.

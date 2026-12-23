@@ -186,11 +186,11 @@ func TestSkillDocumentViewInTUI(t *testing.T) {
 		pressRun(m, "v")
 		got := screen(m)
 
-		if strings.ContainsRune(got, '\u202e') || strings.Contains(got, "\x1b[31m\nfake") {
-			t.Fatalf("status leaked raw control/bidi sequence:\n%q", got)
+		if strings.ContainsRune(got, '\u202e') || strings.ContainsRune(got, '\r') || strings.Contains(got, "boom") {
+			t.Fatalf("status leaked raw error or control/bidi sequence:\n%q", got)
 		}
-		if !strings.Contains(got, `boom\x1b[31m\nfake\u202e`) {
-			t.Errorf("status lacks escaped single-line error:\n%s", got)
+		if !strings.Contains(flat(got), text.TUIMsgErrGeneric) {
+			t.Errorf("status lacks actionable generic error %q:\n%s", text.TUIMsgErrGeneric, got)
 		}
 		if strings.Contains(got, text.TUIDocumentTitle("alpha")) {
 			t.Errorf("document view opened despite failing read:\n%s", got)

@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -590,10 +589,6 @@ func fstatatNoFollow(dirFD int, name string, st *unix.Stat_t) error {
 			return err
 		}
 	}
-}
-
-func fdRealPath(fd int) (string, error) {
-	return os.Readlink("/proc/self/fd/" + strconv.Itoa(fd))
 }
 
 func closeFD(fd int) {

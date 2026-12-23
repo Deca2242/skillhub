@@ -26,7 +26,7 @@ func TestEveryRefusalKindHasItsMessage(t *testing.T) {
 		app.ErrChangedSince, app.ErrNothingToUndo, app.ErrUnsupportedTree, app.ErrLockChanged,
 		app.ErrNoEntryToReinstall, app.ErrEntryPinsRef, app.ErrSourceMismatch, app.ErrLinkedLinkDir,
 		app.ErrCanonicalNotUsed, app.ErrRepoNotFound, app.ErrRefNotFound, app.ErrRateLimited,
-		app.ErrNotAuthenticated, app.ErrGitHubUnavailable, app.ErrLockUnsupported, app.ErrLockMalformed, app.ErrStagingFailed,
+		app.ErrNotAuthenticated, app.ErrNoGitHubTool, app.ErrBlobSHAMismatch, app.ErrGitHubUnavailable, app.ErrLockUnsupported, app.ErrLockMalformed, app.ErrStagingFailed,
 		app.ErrNoProject, app.ErrProjectLinked, app.ErrWrongProject, app.ErrCrossDevice, app.ErrUnreadable, app.ErrSameFile,
 	}
 	seen := map[string]error{}
@@ -336,8 +336,7 @@ func TestAWebInstallNamesItsWebsite(t *testing.T) {
 		t.Errorf("Title = %q", got)
 	}
 	plan := text.Proposal(p)
-	for _, want := range []string{"Origen: " + origin + ", https://uizze.sh/.well-known/agent-skills/ui-taste/SKILL.md",
-		"origen web: la revisión de actualizaciones llegará después"} {
+	for _, want := range []string{"Origen: " + origin + ", https://uizze.sh/.well-known/agent-skills/ui-taste/SKILL.md"} {
 		if !strings.Contains(plan, want) {
 			t.Errorf("the plan lacks %q:\n%s", want, plan)
 		}

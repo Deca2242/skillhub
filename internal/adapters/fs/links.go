@@ -7,7 +7,6 @@ import (
 	iofs "io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -35,7 +34,7 @@ type sysCalls struct {
 }
 
 func realSysCalls() sysCalls {
-	return sysCalls{renameat2: unix.Renameat2, linkat: unix.Linkat, fsync: unix.Fsync}
+	return sysCalls{renameat2: renameFlagged, linkat: unix.Linkat, fsync: fsyncFD}
 }
 
 // LinkOps is the real ports.LinkOps. Every mutation checks each path and its
@@ -93,7 +92,7 @@ func (l *LinkOps) openParent(op, path string) (parentDir, error) {
 	if err != nil {
 		return parentDir{}, &iofs.PathError{Op: op, Path: dir, Err: err}
 	}
-	real, err := os.Readlink("/proc/self/fd/" + strconv.Itoa(fd))
+	real, err := fdRealPath(fd)
 	if err == nil {
 		err = l.guard.Check(real)
 	}
@@ -144,12 +143,12 @@ func (l *LinkOps) Symlink(target, path string) (err error) {
 	return l.sync("symlink", path, dir.fd)
 }
 
-// publish renames oldName to newName with RENAME_NOREPLACE. Where the kernel
+// publish renames oldName to newName without replacing. Where the kernel
 // or file system lacks it, a non-folder is published with link(2), which
 // never replaces either, and the old name is then removed.
 func (l *LinkOps) publish(oldFD int, oldName string, newFD int, newName string, isDir bool) error {
-	err := l.sys.renameat2(oldFD, oldName, newFD, newName, unix.RENAME_NOREPLACE)
-	if !errors.Is(err, unix.EINVAL) && !errors.Is(err, unix.ENOSYS) {
+	err := l.sys.renameat2(oldFD, oldName, newFD, newName, renameNoReplaceFlag)
+	if !noReplaceUnsupported(err) {
 		return err
 	}
 	if isDir {
@@ -280,7 +279,7 @@ func device(path string) (uint64, error) {
 	if !ok {
 		return 0, &iofs.PathError{Op: "same device", Path: path, Err: errors.New("no device number")}
 	}
-	return st.Dev, nil
+	return uint64(st.Dev), nil
 }
 
 // ignoreMissing drops ENOENT, for cleanups of entries that may be gone.

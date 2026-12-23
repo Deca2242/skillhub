@@ -148,7 +148,7 @@ func TestEnglishTUIPlansAndResults(t *testing.T) {
 
 	// The refusal texts of the TUI are chosen when they are asked for.
 	msg, ok := text.TUIRefusal(&app.RefusalError{Kind: app.ErrOperationPending, Err: app.ErrOperationPending}, app.Request{})
-	if !ok || msg != "there is an unfinished operation; recover it with r before continuing" {
+	if !ok || msg != "there is an unfinished operation; press ctrl+r or f5 (or reopen skillhub) to recover it before continuing" {
 		t.Errorf("TUIRefusal = %q, %v", msg, ok)
 	}
 	msg, _ = text.TUIRefusal(&app.RefusalError{Kind: app.ErrNotFound, Err: app.ErrNotFound},
@@ -245,7 +245,7 @@ func TestSpanishTUITextsAreUnchangedAfterEnglish(t *testing.T) {
 		}
 	}
 	msg, _ := text.TUIRefusal(&app.RefusalError{Kind: app.ErrOperationPending, Err: app.ErrOperationPending}, app.Request{})
-	if msg != "hay una operación sin terminar; recupérala con r antes de continuar" {
+	if msg != "hay una operación sin terminar; pulsa ctrl+r o f5 (o vuelve a abrir skillhub) para recuperarla antes de continuar" {
 		t.Errorf("TUIRefusal = %q", msg)
 	}
 }

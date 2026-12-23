@@ -41,7 +41,7 @@ func NewProjectOps(guard paths.Guard) *ProjectOps {
 		guard:     guard,
 		scanner:   NewProjectSkillScanner(guard),
 		trees:     NewProjectTreeAdapter(guard),
-		rename:    unix.Renameat2,
+		rename:    renameFlagged,
 		fsyncDir:  fsyncDirPath,
 		fchmod:    (*os.File).Chmod,
 		fsyncFile: (*os.File).Sync,
@@ -278,6 +278,9 @@ func (p *ProjectOps) scanRootLinks(
 			continue
 		}
 		if !linkResolvesToSkill(p.guard, rootPath, rawTarget, skillPath) {
+			if err := checkLinkAlias(p.guard, rootPath, rawTarget, skillPath); err != nil {
+				return err
+			}
 			continue
 		}
 		linkPath := filepath.Join(rootPath, name)
@@ -661,7 +664,7 @@ func (p *ProjectOps) SameDevice(projectDir, root, otherDir string) (bool, error)
 	if err != nil {
 		return false, err
 	}
-	return uint64(projStat.Dev) == otherStat.Dev, nil
+	return uint64(projStat.Dev) == uint64(otherStat.Dev), nil
 }
 
 // CopySkill copies an exact scanner-observed project skill through ProjectTree
@@ -796,7 +799,7 @@ func (p *ProjectOps) RemoveSkillToTrash(projectDir, root, name, trashDest string
 	}
 	defer closeFD(trashParentFD)
 
-	if err := p.rename(skillsFD, name, trashParentFD, filepath.Base(cleanTrash), unix.RENAME_NOREPLACE); err != nil {
+	if err := p.rename(skillsFD, name, trashParentFD, filepath.Base(cleanTrash), renameNoReplaceFlag); err != nil {
 		return mapRenameError("remove", targetPath, cleanTrash, err)
 	}
 	return errors.Join(
@@ -867,7 +870,7 @@ func (p *ProjectOps) RestoreSkillFromStaging(stagingSrc, projectDir, root, name 
 		return &iofs.PathError{Op: "lstat", Path: targetPath, Err: err}
 	}
 
-	if err := p.rename(stagingParentFD, filepath.Base(cleanStaging), skillsFD, name, unix.RENAME_NOREPLACE); err != nil {
+	if err := p.rename(stagingParentFD, filepath.Base(cleanStaging), skillsFD, name, renameNoReplaceFlag); err != nil {
 		return mapRenameError("restore", cleanStaging, targetPath, err)
 	}
 	return errors.Join(
@@ -1078,7 +1081,7 @@ func walkTreeClean(pt ProjectTree, rel, absRoot string) error {
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		if name == ".git" {
+		if isGitName(name) {
 			return &iofs.PathError{Op: "readdir", Path: absFromRel(absRoot, path.Join(rel, name)), Err: ErrProjectTreeGit}
 		}
 		childRel := name
@@ -1127,7 +1130,7 @@ func copyProjectTreeRecursive(pt ProjectTree, rel, dst string, dirs *[]dirPermRe
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		if name == ".git" {
+		if isGitName(name) {
 			return &iofs.PathError{Op: "copy", Path: filepath.Join(dst, name), Err: ErrProjectTreeGit}
 		}
 		childRel := name
@@ -1218,7 +1221,7 @@ func verifyStagingChildrenClean(dir string) error {
 	for _, entry := range entries {
 		name := entry.Name()
 		full := filepath.Join(dir, name)
-		if name == ".git" {
+		if isGitName(name) {
 			return &iofs.PathError{Op: "readdir", Path: full, Err: ErrProjectTreeGit}
 		}
 		info, err := os.Lstat(full)
@@ -1255,7 +1258,7 @@ func mapRenameError(op, from, to string, err error) error {
 }
 
 func syncFD(op, dir string, fd int) error {
-	if err := unix.Fsync(fd); err != nil {
+	if err := fsyncFD(fd); err != nil {
 		return &iofs.PathError{Op: op + " fsync", Path: dir, Err: err}
 	}
 	return nil

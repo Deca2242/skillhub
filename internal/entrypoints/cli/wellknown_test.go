@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/Deca2242/skillhub/internal/adapters/httpsget"
+	"github.com/Deca2242/skillhub/internal/entrypoints/text"
+	"github.com/Deca2242/skillhub/internal/graph/graphtest"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
@@ -84,7 +86,6 @@ func TestInstallOfAWebsiteSkillThroughTheCommandLine(t *testing.T) {
 		"references/palette.md", "+Use taste.",
 		"Plan: Instalar ui-taste desde sitio web uizze.sh (no es GitHub)",
 		"Origen: sitio web uizze.sh (no es GitHub), " + webSkillURL + "/SKILL.md",
-		"origen web: la revisión de actualizaciones llegará después",
 		`"sourceType": "well-known"`,
 	} {
 		if !strings.Contains(shown.stdout, want) {
@@ -135,48 +136,258 @@ func TestInstallRefusesAnHTTPWebsite(t *testing.T) {
 	}
 }
 
-// check does not fail over a website skill: it says its updates are not
-// reviewed yet, and --json marks it.
-func TestCheckTellsAWebsiteSkillIsNotCheckedYet(t *testing.T) {
+// site serves the recorded site with md as the SKILL.md of ui-taste.
+func (m *machine) site(md string) {
+	m.t.Helper()
+	runner := fakes.NewProcessRunner()
+	runner.ExpectAlways(curlGet(webIndexURL, 1<<20), ports.Result{Stdout: []byte(webIndex)}, nil)
+	runner.ExpectAlways(curlGet(webSkillURL+"/SKILL.md", 8<<20), ports.Result{Stdout: []byte(md)}, nil)
+	runner.ExpectAlways(curlGet(webSkillURL+"/references/palette.md", 8<<20), ports.Result{Stdout: []byte("# Palette\n")}, nil)
+	web, err := httpsget.New(runner)
+	must(m.t, err)
+	m.web = web
+}
+
+// siteIndex serves only an index, or a curl failure with exit code exit.
+func (m *machine) siteIndex(body string, exit int) {
+	m.t.Helper()
+	runner := fakes.NewProcessRunner()
+	for _, url := range []string{webIndexURL, strings.Replace(webIndexURL, "agent-skills", "skills", 1)} {
+		runner.ExpectAlways(curlGet(url, 1<<20), ports.Result{Stdout: []byte(body), ExitCode: exit, Stderr: []byte("curl: (6) Could not resolve host")}, nil)
+	}
+	web, err := httpsget.New(runner)
+	must(m.t, err)
+	m.web = web
+}
+
+// installedWeb is a machine whose only skill is ui-taste from uizze.sh.
+func installedWeb(t *testing.T) *machine {
+	t.Helper()
 	m := newMachine(t)
+	m.writeLock(nil)
+	// The machine's git clone would need GitHub.
+	must(t, os.RemoveAll(m.h.Path(graphtest.KarpathyClone)))
 	m.withRecordedSite()
 	shown := m.ok("skills", "install", "https://uizze.sh@ui-taste", "--to", "claude-code", "--dry-run")
 	m.ok("skills", "install", "https://uizze.sh@ui-taste", "--to", "claude-code", "--yes", "--plan", planID(t, shown.stdout))
+	return m
+}
 
-	// The other skills of this machine come from GitHub, which the fake
-	// does not serve: only the line of ui-taste is looked at.
-	r := m.run("", "check")
-	var line string
-	for l := range strings.SplitSeq(r.stdout, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(l), "lock:ui-taste ") {
-			line = l
+const webNext = "---\nname: ui-taste\ndescription: Taste for UI.\n---\n\nUse better taste.\n"
+
+// lineOf is the line of out that starts with prefix.
+func lineOf(out, prefix string) string {
+	for l := range strings.SplitSeq(out, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), prefix) {
+			return strings.TrimSpace(l)
 		}
 	}
-	if !strings.HasSuffix(strings.TrimSpace(line), "origen web: la revisión de actualizaciones llegará después") {
-		t.Errorf("the line of ui-taste = %q\nstdout: %s\nstderr: %s", line, r.stdout, r.stderr)
+	return ""
+}
+
+func wantAll(t *testing.T, what, got string, wants ...string) {
+	t.Helper()
+	for _, w := range wants {
+		if !strings.Contains(got, w) {
+			t.Errorf("%s lacks %q:\n%s", what, w, got)
+		}
 	}
-	j := m.run("", "check", "--json")
-	var out struct {
-		Targets []struct {
-			Target    string `json:"target"`
-			Outcome   string `json:"outcome"`
-			WebSource bool   `json:"web_source"`
-			Error     string `json:"error"`
-		} `json:"targets"`
+}
+
+// wantNoCommit fails on a commit column left empty or a digest shown as one.
+func wantNoCommit(t *testing.T, what, got string) {
+	t.Helper()
+	for _, bad := range []string{"commit ,", "commit  ", "sha256:", "versión  "} {
+		if strings.Contains(got, bad) {
+			t.Errorf("%s shows %q:\n%s", what, bad, got)
+		}
 	}
-	if err := json.Unmarshal([]byte(j.stdout), &out); err != nil {
-		t.Fatalf("check --json: %v\n%s", err, j.stdout)
+}
+
+// A website skill goes through check, list, show, apply, history and undo
+// as a GitHub one does, with the site where a commit would be.
+func TestUpdateOfAWebsiteSkillThroughTheCommandLine(t *testing.T) {
+	m := installedWeb(t)
+	m.site(webNext)
+
+	check := m.ok("check")
+	wantAll(t, "check", lineOf(check.stdout, "lock:ui-taste"), "actualización disponible")
+
+	list := m.ok("updates", "list")
+	wantAll(t, "list", lineOf(list.stdout, "lock:ui-taste"), "sitio web uizze.sh", "pendiente")
+	wantNoCommit(t, "list", list.stdout)
+
+	show := m.ok("updates", "show", "ui-taste")
+	wantAll(t, "show", show.stdout, "A:          sitio web uizze.sh, árbol ",
+		"El sitio no publica commits: apruebas exactamente el contenido que se muestra.", "+Use better taste.")
+	wantNoCommit(t, "show", show.stdout)
+
+	var js struct {
+		Candidate struct {
+			ToCommit string `json:"to_commit"`
+			Web      struct {
+				SourceURL string `json:"source_url"`
+			} `json:"web"`
+		} `json:"candidate"`
 	}
-	i := slices.IndexFunc(out.Targets, func(tg struct {
-		Target    string `json:"target"`
-		Outcome   string `json:"outcome"`
-		WebSource bool   `json:"web_source"`
-		Error     string `json:"error"`
-	}) bool {
-		return tg.Target == "lock:ui-taste"
+	raw := m.ok("updates", "show", "ui-taste", "--json")
+	must(t, json.Unmarshal([]byte(raw.stdout), &js))
+	if js.Candidate.ToCommit != "" || js.Candidate.Web.SourceURL != webSkillURL+"/SKILL.md" {
+		t.Errorf("show --json candidate = %+v", js.Candidate)
+	}
+
+	dry := m.ok("updates", "apply", "ui-taste", "--dry-run")
+	wantAll(t, "apply --dry-run", dry.stdout, "sitio web uizze.sh (árbol ", "El sitio no publica commits")
+	wantNoCommit(t, "apply --dry-run", dry.stdout)
+
+	all := m.ok("updates", "apply", "--all", "--yes")
+	wantAll(t, "apply --all", all.stdout, "lock:ui-taste")
+	if got := m.readFile(".agents/skills/ui-taste/SKILL.md"); got != webNext {
+		t.Errorf("installed SKILL.md = %q", got)
+	}
+
+	hist := m.ok("history")
+	line := hist.stdout[strings.Index(hist.stdout, "\n")+1:]
+	wantAll(t, "history", line, "sitio web uizze.sh")
+	wantNoCommit(t, "history", hist.stdout)
+
+	m.ok("undo", "ui-taste")
+	if got := m.readFile(".agents/skills/ui-taste/SKILL.md"); got != webSkillMD {
+		t.Errorf("SKILL.md after undo = %q", got)
+	}
+}
+
+func TestSkipOfAWebsiteSkillNamesTheSite(t *testing.T) {
+	m := installedWeb(t)
+	m.site(webNext)
+	m.ok("check")
+	dry := m.ok("updates", "skip", "ui-taste", "--dry-run")
+	wantAll(t, "skip --dry-run", dry.stdout, "Se omitiría lo que publica hoy el sitio web uizze.sh para lock:ui-taste.")
+	done := m.ok("updates", "skip", "ui-taste")
+	wantAll(t, "skip", done.stdout, "Omitido lo que publica hoy el sitio web uizze.sh", "hasta que el sitio publique otro contenido")
+}
+
+// An edited website skill says it has changes of the user and shows one
+// diff, installed to website; history does not show its digest as a commit.
+func TestUpdateOfAnEditedWebsiteSkill(t *testing.T) {
+	m := installedWeb(t)
+	must(t, os.WriteFile(filepath.Join(m.p.StoreDir(), "ui-taste", "SKILL.md"), []byte(webSkillMD+"mine\n"), 0o644))
+	m.site(webNext)
+	m.ok("check")
+
+	show := m.ok("updates", "show", "ui-taste")
+	wantAll(t, "show", show.stdout, "cambios tuyos", "lo que publica hoy el sitio web", "== instalada → sitio web ==", "-mine")
+	wantNoCommit(t, "show", show.stdout)
+	if strings.Contains(show.stdout, "registrada") || strings.Contains(show.stdout, "del autor") {
+		t.Errorf("show speaks of a registered or author version:\n%s", show.stdout)
+	}
+
+	m.ok("updates", "apply", "ui-taste", "--yes")
+	hist := m.ok("history")
+	wantAll(t, "history", hist.stdout, "sitio web uizze.sh")
+	wantNoCommit(t, "history", hist.stdout)
+}
+
+// Each failure of a website has its own words, never the raw English error;
+// --json keeps the raw one.
+func TestCheckWordsTheFailuresOfAWebsite(t *testing.T) {
+	badDigest := `{"$schema":"https://schemas.agentskills.io/discovery/0.2.0/schema.json","skills":[{"name":"ui-taste","type":"skill-md","description":"x","url":"ui-taste/SKILL.md","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}`
+	archive := `{"$schema":"https://schemas.agentskills.io/discovery/0.2.0/schema.json","skills":[{"name":"ui-taste","type":"archive","description":"x","url":"ui-taste.tar.gz","digest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]}`
+	for _, tt := range []struct {
+		name, index, md string
+		exit            int
+		want            string
+	}{
+		{name: "offline", exit: 6, want: "no se pudo leer el sitio web"},
+		{name: "no index", index: "<html>", want: "ya no publica su lista de skills"},
+		{name: "digest", index: badDigest, md: webNext, want: "no coincide con lo que anuncia el sitio web"},
+		{name: "archive", index: archive, want: "comprimida"},
+		{name: "too large", exit: 63, want: "supera los límites de descarga"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			m := installedWeb(t)
+			m.siteIndex(tt.index, tt.exit)
+			if tt.md != "" {
+				runner := fakes.NewProcessRunner()
+				runner.ExpectAlways(curlGet(webIndexURL, 1<<20), ports.Result{Stdout: []byte(tt.index)}, nil)
+				runner.ExpectAlways(curlGet(webSkillURL+"/SKILL.md", 8<<20), ports.Result{Stdout: []byte(tt.md)}, nil)
+				web, err := httpsget.New(runner)
+				must(t, err)
+				m.web = web
+			}
+			r := m.run("", "check")
+			line := lineOf(r.stdout, "lock:ui-taste")
+			wantAll(t, "check", line, "revisión fallida: ", tt.want)
+			if r.code == 0 || strings.Contains(line, "https://") || strings.Contains(line, "al día") || strings.Contains(line, "se instaló nada") {
+				t.Errorf("exit %d, line %q", r.code, line)
+			}
+			j := m.run("", "check", "--json")
+			wantAll(t, "check --json", j.stdout, `"outcome": "failed"`, `"error": "`)
+		})
+	}
+}
+
+func TestCheckTellsAWebsiteStoppedPublishingASkill(t *testing.T) {
+	m := installedWeb(t)
+	m.siteIndex(`{"skills":[{"name":"other","description":"x","files":["SKILL.md"]}]}`, 0)
+	r := m.ok("check")
+	wantAll(t, "check", lineOf(r.stdout, "lock:ui-taste"), "al día", "el sitio web ya no publica esta skill")
+	show := m.ok("skills", "show", "ui-taste")
+	wantAll(t, "skills show", show.stdout, "Sitio web (no es GitHub): uizze.sh", "el sitio web ya no publica esta skill")
+	if strings.Contains(show.stdout, "Repositorio") || strings.Contains(show.stdout, "Hash del lock") {
+		t.Errorf("skills show speaks of a repository:\n%s", show.stdout)
+	}
+}
+
+// A website skill that cannot be compared says why and does not fail the
+// check; --json keeps not_checked and web_source.
+func TestCheckTellsWhyAWebsiteSkillCannotBeChecked(t *testing.T) {
+	for _, tt := range []struct{ name, key, want string }{
+		{"no digest", "wellKnownDigest", "no guarda una huella válida"},
+		{"no address", "sourceBaseUrl", "no guarda la dirección del sitio web"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			m := installedWeb(t)
+			lock, err := os.ReadFile(m.p.SkillsLockFile())
+			must(t, err)
+			must(t, os.WriteFile(m.p.SkillsLockFile(), []byte(strings.Replace(string(lock), `"`+tt.key+`"`, `"x`+tt.key+`"`, 1)), 0o644))
+			r := m.ok("check")
+			wantAll(t, "check", lineOf(r.stdout, "lock:ui-taste"), "no se puede revisar", tt.want)
+			j := m.ok("check", "--json")
+			wantAll(t, "check --json", j.stdout, `"outcome": "not_checked"`, `"web_source": true`)
+		})
+	}
+	t.Run("no website reader", func(t *testing.T) {
+		m := installedWeb(t)
+		m.web = nil
+		r := m.ok("check")
+		wantAll(t, "check", lineOf(r.stdout, "lock:ui-taste"), "no hay un lector de sitios web")
 	})
-	if i < 0 || out.Targets[i].Outcome != "not_checked" || !out.Targets[i].WebSource || out.Targets[i].Error != "" {
-		t.Errorf("check --json targets = %+v", out.Targets)
+}
+
+// The same words in English.
+func TestWebsiteUpdateTextsInEnglish(t *testing.T) {
+	m := installedWeb(t)
+	m.site(webNext)
+	text.UseLanguage(text.LangEN)
+	t.Cleanup(func() { text.UseLanguage(text.LangES) })
+	m.ok("check")
+	show := m.ok("updates", "show", "ui-taste")
+	wantAll(t, "show", show.stdout, "To:         website uizze.sh, tree ",
+		"The website publishes no commits: you approve exactly the content shown.")
+	m.siteIndex("", 6)
+	r := m.run("", "check")
+	wantAll(t, "check", lineOf(r.stdout, "lock:ui-taste"), "the website could not be read")
+}
+
+// What a website sends prints escaped.
+func TestWebsiteTextPrintsEscaped(t *testing.T) {
+	m := installedWeb(t)
+	m.site(webNext + "\x1b]0;owned\x07\n")
+	m.ok("check")
+	show := m.ok("updates", "show", "ui-taste")
+	if strings.ContainsAny(show.stdout, "\x1b\x07") {
+		t.Errorf("show prints control characters:\n%q", show.stdout)
 	}
 }
 
@@ -238,4 +449,11 @@ func lineDiff(before, after []string) string {
 		}
 	}
 	return b.String()
+}
+
+func (m *machine) readFile(rel string) string {
+	m.t.Helper()
+	data, err := os.ReadFile(m.h.Path(rel))
+	must(m.t, err)
+	return string(data)
 }

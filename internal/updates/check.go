@@ -41,8 +41,10 @@ const (
 	CheckFailed CheckOutcome = "failed"
 	// CheckNotChecked: the target is not checked: its folder is missing,
 	// disabled, a link outside the store or a git clone the lock names, its
-	// source is not GitHub, it is a clone whose HEAD is not on a branch that
-	// tracks origin, or it has an interrupted operation.
+	// source is neither GitHub nor a website, its website entry cannot be
+	// compared (ErrNoWebDigest, ErrNoWebSite) or Deps.Web is nil, it is a
+	// clone whose HEAD is not on a branch that tracks origin, or it has an
+	// interrupted operation.
 	CheckNotChecked CheckOutcome = "not_checked"
 )
 
@@ -56,8 +58,8 @@ type TargetCheck struct {
 	// longer exists upstream: nothing to update, and not a failure.
 	RemovedUpstream bool
 	// WebSource is true for CheckNotChecked when the entry's source is a
-	// website (sourceType well-known, L84): its updates are not checked yet,
-	// which is no failure.
+	// website (sourceType well-known, L84) that could not be compared, which
+	// is no failure.
 	WebSource bool
 	Err       error
 }
@@ -181,19 +183,31 @@ func (s *Service) Check(ctx context.Context) (CheckReport, error) {
 
 	preResults := make(map[string]TargetCheck)
 	var groups []*checkGroup
+	var webGroups []*webGroup
 	for _, e := range lock.Entries {
 		tgt := domain.LockID(e.Name)
 		if hasOp && op.Target == tgt {
 			preResults[tgt] = TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: ErrInterrupted}
 			continue
 		}
-		if ok, web := LockEntryCheckable(e); !ok {
+		ok, web := LockEntryCheckable(e)
+		if !ok && (!web || s.d.Web == nil) {
 			preResults[tgt] = TargetCheck{Target: tgt, Outcome: CheckNotChecked, WebSource: web}
 			continue
+		}
+		if web {
+			if err := WebEligible(e); err != nil {
+				preResults[tgt] = TargetCheck{Target: tgt, Outcome: CheckNotChecked, WebSource: true, Err: err}
+				continue
+			}
 		}
 		folder, err := s.storeFolder(e.Name)
 		if err != nil {
 			preResults[tgt] = TargetCheck{Target: tgt, Outcome: CheckNotChecked, Err: err}
+			continue
+		}
+		if web {
+			webGroups = addWebItem(webGroups, webItem{entry: e, folder: folder})
 			continue
 		}
 		i := slices.IndexFunc(groups, func(g *checkGroup) bool { return g.repo == e.Source && g.ref == e.Ref })
@@ -235,67 +249,75 @@ func (s *Service) Check(ctx context.Context) (CheckReport, error) {
 		usedIDs:  usedIDs,
 	}
 
-	groupResults := make([]groupOutcome, len(groups))
+	// The website groups follow the GitHub ones in groupResults.
+	groupResults := make([]groupOutcome, len(groups)+len(webGroups))
 	cloneResults := make([]checkAction, len(cloneTasks))
-	totalTasks := len(groups) + len(cloneTasks)
-	if totalTasks == 1 {
-		if len(groups) == 1 {
-			groupResults[0] = run.checkGroup(ctx, groups[0])
-		} else {
-			cloneResults[0] = run.checkClone(ctx, cloneTasks[0].target, cloneTasks[0].clone)
-		}
-	} else if totalTasks > 1 {
-		workers := min(maxCheckWorkers, totalTasks)
-		sem := make(chan struct{}, workers)
-		var wg sync.WaitGroup
-		for gi, g := range groups {
-			if err := ctx.Err(); err != nil {
-				groupResults[gi] = failedGroupOutcome(g, err)
-				continue
-			}
-			select {
-			case sem <- struct{}{}:
-			case <-ctx.Done():
-				groupResults[gi] = failedGroupOutcome(g, ctx.Err())
-				continue
-			}
-			wg.Add(1)
-			go func(idx int, grp *checkGroup) {
-				defer wg.Done()
-				defer func() { <-sem }()
-				if err := ctx.Err(); err != nil {
-					groupResults[idx] = failedGroupOutcome(grp, err)
-					return
-				}
-				groupResults[idx] = run.checkGroup(ctx, grp)
-			}(gi, g)
-		}
-		for ci, ct := range cloneTasks {
-			if err := ctx.Err(); err != nil {
-				cloneResults[ci] = checkAction{check: TargetCheck{Target: ct.target, Outcome: CheckFailed, Err: err}}
-				continue
-			}
-			select {
-			case sem <- struct{}{}:
-			case <-ctx.Done():
-				cloneResults[ci] = checkAction{check: TargetCheck{Target: ct.target, Outcome: CheckFailed, Err: ctx.Err()}}
-				continue
-			}
-			wg.Add(1)
-			go func(idx int, task cloneTask) {
-				defer wg.Done()
-				defer func() { <-sem }()
-				if err := ctx.Err(); err != nil {
-					cloneResults[idx] = checkAction{check: TargetCheck{Target: task.target, Outcome: CheckFailed, Err: err}}
-					return
-				}
-				cloneResults[idx] = run.checkClone(ctx, task.target, task.clone)
-			}(ci, ct)
-		}
-		wg.Wait()
+	tasks := make([]checkTask, 0, len(groupResults)+len(cloneTasks))
+	for i, g := range groups {
+		tasks = append(tasks, checkTask{
+			run:  func() { groupResults[i] = run.checkGroup(ctx, g) },
+			fail: func(err error) { groupResults[i] = failedGroupOutcome(g, err) },
+		})
 	}
+	for i, g := range webGroups {
+		at := len(groups) + i
+		tasks = append(tasks, checkTask{
+			run:  func() { groupResults[at] = run.checkWebGroup(ctx, g) },
+			fail: func(err error) { groupResults[at] = failedTargets(g.targets(), err) },
+		})
+	}
+	for i, ct := range cloneTasks {
+		tasks = append(tasks, checkTask{
+			run: func() { cloneResults[i] = run.checkClone(ctx, ct.target, ct.clone) },
+			fail: func(err error) {
+				cloneResults[i] = checkAction{check: TargetCheck{Target: ct.target, Outcome: CheckFailed, Err: err}}
+			},
+		})
+	}
+	runTasks(ctx, tasks)
 
 	return s.finishCheck(ctx, run.now, lock.Entries, clones, unread, preResults, preCloneResults, cloneTaskIdx, groupResults, cloneResults)
+}
+
+// checkTask is one independent unit of the network phase: run checks it and
+// fail records why it did not run.
+type checkTask struct {
+	run  func()
+	fail func(error)
+}
+
+// runTasks runs the tasks, at most maxCheckWorkers at a time; a single one
+// runs on the caller's goroutine.
+func runTasks(ctx context.Context, tasks []checkTask) {
+	if len(tasks) == 1 {
+		tasks[0].run()
+		return
+	}
+	sem := make(chan struct{}, maxCheckWorkers)
+	var wg sync.WaitGroup
+	for _, task := range tasks {
+		if err := ctx.Err(); err != nil {
+			task.fail(err)
+			continue
+		}
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+			task.fail(ctx.Err())
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			if err := ctx.Err(); err != nil {
+				task.fail(err)
+				return
+			}
+			task.run()
+		}()
+	}
+	wg.Wait()
 }
 
 // listClonesPartial uses Deps.ClonesPartial when set, falling back to
@@ -480,9 +502,17 @@ func (s *Service) finishCheck(
 }
 
 func failedGroupOutcome(g *checkGroup, err error) groupOutcome {
-	actions := make([]checkAction, len(g.items))
+	targets := make([]string, len(g.items))
 	for i, it := range g.items {
-		actions[i] = checkAction{check: TargetCheck{Target: domain.LockID(it.entry.Name), Outcome: CheckFailed, Err: err}}
+		targets[i] = domain.LockID(it.entry.Name)
+	}
+	return failedTargets(targets, err)
+}
+
+func failedTargets(targets []string, err error) groupOutcome {
+	actions := make([]checkAction, len(targets))
+	for i, tgt := range targets {
+		actions[i] = checkAction{check: TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}}
 	}
 	return groupOutcome{actions: actions}
 }
@@ -569,18 +599,12 @@ func (r *checkRun) evaluate(ctx context.Context, it checkItem, repo, commit, dir
 		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckFailed, Err: fmt.Errorf("hash the installed folder: %w", err)}}
 	}
 	for _, c := range r.snapshot.Candidates {
-		if c.Target != tgt || !isOpen(c) || c.ToSHA != upstream || c.FromSHA != e.SkillFolderHash ||
+		if c.Target != tgt || !isOpen(c) || c.Web != nil || c.ToSHA != upstream || c.FromSHA != e.SkillFolderHash ||
 			c.InstalledSHAAtStage != installed.SHA {
 			continue
 		}
-		if c.State == domain.CandidateBlocked {
-			return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckBlocked, CandidateID: c.ID}}
-		}
-		if meta, err := r.s.stagedMeta(c); err != nil || meta.Ref != e.Ref {
-			continue
-		}
-		if staged, err := r.s.d.HashDir(c.StagedPath); err == nil && staged.SHA == c.ToSHA {
-			return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckUpdateAvailable, CandidateID: c.ID}}
+		if act, ok := r.reuseStaged(c, entryMeta(e)); ok {
+			return act
 		}
 	}
 
@@ -602,11 +626,32 @@ func (r *checkRun) evaluate(ctx context.Context, it checkItem, repo, commit, dir
 		State:               domain.CandidatePending,
 	}
 	st := stager{s: r.s, ctx: ctx, repo: repo, folder: it.folder, installed: installed}
-	if err := st.stage(&c, subtree(root, dir)); err != nil {
+	return r.stageLock(st, c, subtree(root, dir), entryMeta(e))
+}
+
+// reuseStaged returns the open candidate c as this check's result, unless its
+// staging is gone or saw another ref.
+func (r *checkRun) reuseStaged(c domain.UpdateCandidate, want stagedMeta) (checkAction, bool) {
+	if c.State == domain.CandidateBlocked {
+		return checkAction{check: TargetCheck{Target: c.Target, Outcome: CheckBlocked, CandidateID: c.ID}}, true
+	}
+	if meta, err := r.s.stagedMeta(c); err != nil || meta != want {
+		return checkAction{}, false
+	}
+	if staged, err := r.s.d.HashDir(c.StagedPath); err != nil || staged.SHA != c.ToSHA {
+		return checkAction{}, false
+	}
+	return checkAction{check: TargetCheck{Target: c.Target, Outcome: CheckUpdateAvailable, CandidateID: c.ID}}, true
+}
+
+// stageLock stages the new candidate c of a lock entry with the ref ref.
+func (r *checkRun) stageLock(st stager, c domain.UpdateCandidate, nodes []treehash.Node, meta stagedMeta) checkAction {
+	tgt := c.Target
+	if err := st.stage(&c, nodes); err != nil {
 		return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}}
 	}
 	if c.State == domain.CandidatePending {
-		if err := r.s.saveStagedMeta(c, stagedMeta{Ref: e.Ref}); err != nil {
+		if err := r.s.saveStagedMeta(c, meta); err != nil {
 			r.s.discardStaging(c)
 			return checkAction{check: TargetCheck{Target: tgt, Outcome: CheckFailed, Err: err}}
 		}
@@ -657,8 +702,20 @@ var errNoStagedRef = errors.New("the staging record is missing")
 type stagedMeta struct {
 	// Ref is the lock entry's ref at staging.
 	Ref string `json:"ref"`
+	// Site is the lock entry's sourceBaseUrl at staging; "" for a skill of
+	// GitHub.
+	Site string `json:"site,omitempty"`
 	// Clone is the clone at staging; zero for a lock skill.
 	Clone cloneMeta `json:"clone,omitzero"`
+}
+
+// entryMeta is what the staging of a candidate of e records of it.
+func entryMeta(e domain.LockEntry) stagedMeta {
+	meta := stagedMeta{Ref: e.Ref}
+	if e.SourceType == sourceTypeWellKnown {
+		meta.Site = e.SourceBaseURL
+	}
+	return meta
 }
 
 func (s *Service) saveStagedMeta(c domain.UpdateCandidate, meta stagedMeta) error {

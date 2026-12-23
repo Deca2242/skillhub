@@ -1,7 +1,7 @@
 package text
 
 func init() {
-	bindDerived("SkillsListUse", &SkillsListUse, func() string { return "list [--by-theme] [--theme <id>]" })
+	bindDerived("SkillsListUse", &SkillsListUse, func() string { return "list [--by-theme] [--theme <id>] [--sort weight]" })
 	bind("SkillsListShort", &SkillsListShort, "List the skills with what each one does, and optionally by theme")
 	bind("SkillsListLong", &SkillsListLong, "Lists the installed skills with a line saying what each one is for. It only reads: it changes nothing.\n\nWith --by-theme it groups them by theme, like the Skills tab: first the themes with the most skills and “Other” at the end. A skill with two themes appears in both. With --theme <id> it keeps only the skills of that theme; <id> is one of the themes that the error for an unknown id lists (for example design, security or testing). The two can be combined.")
 

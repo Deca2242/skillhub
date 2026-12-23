@@ -2,6 +2,7 @@ package text
 
 func init() {
 	bind("ProjectShort", &ProjectShort, "Manage the skills of the current project")
+	bind("CopyUse", &CopyUse, "copy --from <path|global> [--theme <id>]... [--skill <name>]... [--dry-run] [--yes --plan <id>]")
 	bind("CopyShort", &CopyShort, "Copy skills from another project or from your global skills into the current project")
 	bind("CopyLong", &CopyLong,
 		"Copies skills into the current project (the folder you run the command from), from another project or from your global skills.\n\n"+

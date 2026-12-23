@@ -122,6 +122,16 @@ func TestGoldenSafe(t *testing.T) {
 			raw := m.View().Content
 			assertNothingActs(t, raw)
 			out := screen(m)
+			teatest.RequireEqualOutput(t, []byte(out))
+
+			// Check all diff assertions across the top page and scrolled content
+			// since the capability review block sits at the top of the viewport.
+			combined := out
+			for range 6 {
+				pressRun(m, "down")
+			}
+			assertNothingActs(t, m.View().Content)
+			combined += "\n" + screen(m)
 			name := "notas" + hostileShown + ".md"
 			for _, want := range []string{
 				"eliminado  " + name,
@@ -131,11 +141,10 @@ func TestGoldenSafe(t *testing.T) {
 				"+description: Útil" + hostileShown + "falsa",
 				"+body v2: ñandú 🎉",
 			} {
-				if !strings.Contains(out, want) {
-					t.Errorf("the diff lacks %q:\n%s", want, out)
+				if !strings.Contains(combined, want) {
+					t.Errorf("the diff lacks %q:\n%s", want, combined)
 				}
 			}
-			teatest.RequireEqualOutput(t, []byte(out))
 		})
 	}
 }

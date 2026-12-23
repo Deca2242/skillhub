@@ -271,7 +271,8 @@ func TestSkillsIgnoredFilterAndXStopsIgnoring(t *testing.T) {
 		t.Errorf("the ignored filter shows %d rows, want 1", m.RowCountForTest())
 	}
 	mc.skillsUntouched(before, saved)
-	pressRun(m, "f")
+	pressRun(m, "f") // parecidas
+	pressRun(m, "f") // todas
 	if m.RowCountForTest() != total+1 {
 		t.Errorf("Skills shows %d rows, want %d", m.RowCountForTest(), total+1)
 	}

@@ -71,6 +71,7 @@ func (f *fixture) newApp() (*app.App, error) {
 		ManagedLock: lock, Links: fsadapter.NewLinkOps(p.Guard()),
 		State: statefile.New(p), Insights: statefile.New(p), Settings: settings.New(p), GitHub: f.gh, Git: f.git,
 		Notifier: f.notifier, Background: f.bg, Clock: f.clock,
+		ReadForeignLock: func(path string) (domain.SkillsLock, error) { return skillslock.ReadForeign(files, path) },
 	}
 	if f.deps != nil {
 		f.deps(&d)

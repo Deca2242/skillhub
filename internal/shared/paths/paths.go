@@ -182,6 +182,10 @@ func (p Paths) InstallStagingDir() string {
 // SystemdUserDir is where user units for the background check live.
 func (p Paths) SystemdUserDir() string { return filepath.Join(p.configRoot, "systemd", "user") }
 
+// LaunchAgentsDir is where macOS keeps the user's launch agents, whatever
+// XDG_CONFIG_HOME says.
+func (p Paths) LaunchAgentsDir() string { return filepath.Join(p.home, "Library", "LaunchAgents") }
+
 // GentleAIStateFile is gentle-ai's state, used to recognize its copies.
 func (p Paths) GentleAIStateFile() string {
 	return filepath.Join(p.home, ".gentle-ai", "state.json")

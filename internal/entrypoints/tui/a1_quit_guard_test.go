@@ -56,6 +56,25 @@ func TestA1QuitWaitsForWriteResult(t *testing.T) {
 			var cmd tea.Cmd
 			for _, key := range tt.keys {
 				_, cmd = m.Update(key)
+				if key.Code == 'a' && cmd != nil {
+					// Wait for the read-only capabilities load so enter can confirm apply.
+					var deliver func(tea.Cmd)
+					deliver = func(c tea.Cmd) {
+						if c == nil {
+							return
+						}
+						switch msg := c().(type) {
+						case tea.BatchMsg:
+							for _, sub := range msg {
+								deliver(sub)
+							}
+						case diffLoadedMsg:
+							_, _ = m.Update(msg)
+						}
+					}
+					deliver(cmd)
+					cmd = nil
+				}
 			}
 			ctx, finish := startA1Operation(t, cmd, state)
 

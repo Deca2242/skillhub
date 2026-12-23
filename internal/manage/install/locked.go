@@ -129,3 +129,21 @@ func (r Resolver) ResolveLocked(ctx context.Context, l Locked) (Resolved, error)
 	}
 	return res, nil
 }
+
+// ResolveGlobal is ResolveLocked for an entry to install in the global store.
+// It adds what ResolveLocked leaves out because a project needs neither: an
+// entry with a ref is refused, since an install never writes one, and so is a
+// reserved key. Both are checked before anything is staged.
+func (r Resolver) ResolveGlobal(ctx context.Context, l Locked) (Resolved, error) {
+	if l.Ref != "" {
+		return Resolved{}, fmt.Errorf("%w: %s@%s", ErrPinnedRef, l.Source, l.Ref)
+	}
+	res, err := r.ResolveLocked(ctx, l)
+	if err != nil {
+		return Resolved{}, err
+	}
+	if err := checkManageable(res.Key); err != nil {
+		return Resolved{}, err
+	}
+	return res, nil
+}

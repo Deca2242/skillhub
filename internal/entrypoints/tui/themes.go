@@ -75,7 +75,16 @@ func (m *Model) rebuildThemeEntries() {
 			if folded {
 				continue
 			}
-			for _, k := range g.Keys {
+			keys := g.Keys
+			if m.sortByWeight {
+				keys = slices.Clone(g.Keys)
+				slices.SortStableFunc(keys, func(x, y string) int {
+					xi, _ := strconv.Atoi(x)
+					yi, _ := strconv.Atoi(y)
+					return m.compareByWeight(m.skillRows[xi], m.skillRows[yi])
+				})
+			}
+			for _, k := range keys {
 				i, _ := strconv.Atoi(k)
 				m.themeEntries = append(m.themeEntries, themeEntry{themeSection: section, row: i, id: m.skillRows[i].ID})
 			}
@@ -237,8 +246,12 @@ func (m *Model) handleThemeKey(k string) bool {
 // are global.
 func (m *Model) buildThemeDisplay() ([]listItem, int) {
 	var global, project []listItem
+	nameW := 0
+	if m.sortByWeight {
+		nameW = m.weightNameWidth(m.skillRows, max(20, m.width)-4, 2)
+	}
 	for _, e := range m.themeEntries {
-		item := m.themeItem(e)
+		item := m.themeItem(e, nameW)
 		if e.project {
 			project = append(project, item)
 		} else {
@@ -249,7 +262,7 @@ func (m *Model) buildThemeDisplay() ([]listItem, int) {
 }
 
 // themeItem is the row of a stop of the themed list.
-func (m *Model) themeItem(e themeEntry) listItem {
+func (m *Model) themeItem(e themeEntry, nameW int) listItem {
 	if e.header {
 		return listItem{
 			name:      text.TUIThemeHeader(e.theme, e.count, e.folded),
@@ -258,6 +271,14 @@ func (m *Model) themeItem(e themeEntry) listItem {
 		}
 	}
 	r := m.skillRows[e.row]
+	if m.sortByWeight {
+		return listItem{
+			icon:   r.Kind.Icon(),
+			style:  m.styles.icons[r.Kind],
+			name:   m.weightRowText(r, nameW),
+			indent: 2,
+		}
+	}
 	in := m.insightOf(r)
 	short := text.SummaryShown(in.Summary, in.SummaryStale)
 	if short == "" {
@@ -313,5 +334,5 @@ func (m *Model) viewToggleKey() string {
 // skillsFilterSignature identifies what the filters keep, so that a change of
 // search, state or agent starts the list on its first skill.
 func (m *Model) skillsFilterSignature(query string) string {
-	return fmt.Sprintf("%q|%d|%s", query, m.stateFilter, m.agentFilter)
+	return fmt.Sprintf("%q|%d|%t|%s", query, m.stateFilter, m.similarFilter, m.agentFilter)
 }

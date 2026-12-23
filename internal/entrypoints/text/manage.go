@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Deca2242/skillhub/internal/app"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
@@ -19,9 +20,9 @@ import (
 // Help of the version 2 commands.
 var (
 	SkillsShort   = "Instala, elimina, activa, desactiva y enlaza skills administradas"
-	InstallUse    = "install <origen> [--to <harness>...] [--dry-run] [--yes --plan <id>]"
+	InstallUse    = "install (<origen> | --from-lock <ruta>) [--to <harness>...] [--dry-run] [--yes --plan <id>]"
 	InstallShort  = "Instala una skill desde GitHub o desde un sitio web tras revisarla"
-	InstallLong   = "Resuelve el origen, de GitHub (owner/repo, owner/repo@skill, owner/repo/ruta o la URL github.com/o/r/tree/ref/ruta) o de un sitio web que publica sus skills en /.well-known/agent-skills/ (https://sitio@skill, por ejemplo https://uizze.sh@ui-taste; sin @skill, el sitio debe publicar una sola), prepara la skill y muestra su revisión completa: archivos, etiquetas de riesgo y diff contra una carpeta vacía. Después muestra el plan (mover la copia revisada al almacén, crear los enlaces y añadir la entrada del lock) y pide confirmación. Sin --to, los destinos son los harness detectados que se proponen; es una propuesta que apruebas con el plan, nunca un permiso automático. Un sitio web se lee solo por https, con curl y con límites de tamaño; las actualizaciones de sus skills todavía no se revisan."
+	InstallLong   = "Resuelve el origen, de GitHub (owner/repo, owner/repo@skill, owner/repo/ruta o la URL github.com/o/r/tree/ref/ruta) o de un sitio web que publica sus skills en /.well-known/agent-skills/ (https://sitio@skill, por ejemplo https://uizze.sh@ui-taste; sin @skill, el sitio debe publicar una sola), prepara la skill y muestra su revisión completa: archivos, etiquetas de riesgo y diff contra una carpeta vacía. Después muestra el plan (mover la copia revisada al almacén, crear los enlaces y añadir la entrada del lock) y pide confirmación. Sin --to, los destinos son los harness detectados que se proponen; es una propuesta que apruebas con el plan, nunca un permiso automático. Un sitio web se lee solo por https, con curl y con límites de tamaño; check también revisa las actualizaciones de sus skills."
 	RemoveUse     = "remove <skill> [--allow-provider] [--dry-run] [--yes --plan <id>]"
 	RemoveShort   = "Elimina una skill independiente (global o del proyecto actual)"
 	RemoveLong    = "Quita los enlaces que apuntan a la carpeta elegida, borra esa carpeta y, cuando corresponde, quita su entrada del lock. Acepta una clave del almacén o aparcada (<clave>), o un identificador exacto: dir:<ruta> (carpeta global directa en el almacén, en OFF/ o en el directorio de un agente), lock:<nombre>, parked:<clave>, project:.agents/skills/<nombre> o project:.claude/skills/<nombre>. Por defecto rechaza zonas de proveedor; con --allow-provider permite planificar la eliminación reversible de skills en zonas de proveedor confirmadas (gentle-ai, plugins o synced), mostrando un aviso explícito de que solo borra archivos del disco sin actualizar el estado ni el manifiesto del proveedor. Al eliminar una carpeta real del proyecto actual (project:.agents/skills/<nombre> o project:.claude/skills/<nombre>), también quita los enlaces simbólicos directos del mismo proyecto que apuntan a esa carpeta para no dejar enlaces rotos; elegir directamente un enlace sigue rechazándose. Nunca elimina varias copias por nombre ni toca clones de git, enlaces simbólicos elegidos directamente, otros proyectos, _shared/ ni perfiles. Todo queda en un snapshot y se deshace con «skillhub undo» (una skill de proyecto requiere ejecutarlo en ese mismo proyecto y restaura tanto la carpeta como esos enlaces). Las copias con el mismo nombre en otros ámbitos o agentes no se tocan: se informan. Una actualización pendiente de la skill pasa a reemplazada."
@@ -56,7 +57,7 @@ var (
 	FlagCanonical       = "`ruta` de la carpeta canónica; solo con la reparación adopt"
 	FlagApproveWarnings = "aprueba de forma expresa los avisos del plan de una skill que falta en el proyecto (sin commit registrado, o contenido que ya no coincide con el lock)"
 	FlagFixTo           = "`harness` de destino de una reinstalación; se puede repetir o separar con comas (por defecto, los detectados que se proponen)"
-	UndoLong            = "Deshace una actualización aplicada: <skill> es su nombre o su id, y --to elige el snapshot. Para deshacer una operación de gestión (instalar, eliminar, activar, desactivar, enlazar, quitar un enlace o reparar), <skill> es su línea del historial, por ejemplo v2:disable, y --to su snapshot; sin --to, la última operación elegible. Deshacer una operación de gestión muestra su plan y pide confirmación, o se aprueba con --yes --plan <id>."
+	UndoLong            = "Deshace una actualización aplicada: <skill> es su nombre o su id, y --to elige el snapshot. Para deshacer una operación de gestión (instalar, eliminar, activar, desactivar, enlazar, quitar un enlace, reparar, reinstalar, restaurar o copiar a un proyecto), <skill> es su línea del historial, por ejemplo v2:disable, y --to su snapshot; sin --to, la última operación elegible. Deshacer una operación de gestión muestra su plan y pide confirmación, o se aprueba con --yes --plan <id>."
 	FlagUndoPlan        = "identificador (`id`) del plan de deshacer que viste (operaciones de gestión, con --yes)"
 	FlagUndoYes         = "aprueba sin preguntar el deshacer cuyo identificador indica --plan (operaciones de gestión)"
 )
@@ -346,11 +347,16 @@ func Title(p app.Proposal) string {
 			}
 		}
 		return fmt.Sprintf(tr("Instalar %s en el proyecto desde GitHub", "Install %s in the project from GitHub"), name)
+	case app.ActionInstallBatch:
+		return fmt.Sprintf(tr("Instalar %s desde el lock de otra máquina", "Install %s from another machine's lock"), skillCount(len(LockBatchNames(p))))
 	case app.ActionRepair:
 		return fmt.Sprintf(tr("Reparar %s: %s", "Repair %s: %s"), SafeLine(r.Finding), SafeLine(RepairKind(r.Repair)))
 	case app.ActionCopy:
 		return copyTitle(p)
 	case app.ActionUndo:
+		if names := LockBatchNames(p); p.Undo != nil && p.Undo.Of == string(app.ActionInstall) && len(names) > 1 {
+			return fmt.Sprintf(tr("Se desharía la instalación de %s (snapshot %s)", "The install of %s would be undone (snapshot %s)"), SkillsNamed(names), SafeLine(p.Undo.Snapshot))
+		}
 		if p.Undo != nil {
 			return fmt.Sprintf(tr("Se desharía la operación %s del snapshot %s", "Operation %s of snapshot %s would be undone"), SafeLine(p.Undo.Of), SafeLine(p.Undo.Snapshot))
 		}
@@ -372,6 +378,8 @@ func Proposal(p app.Proposal) string {
 		writeRemove(&b, p.Remove)
 	case p.Install != nil:
 		writeInstall(&b, p.Install)
+	case p.Batch != nil:
+		writeBatch(&b, p.Batch)
 	case p.Repair != nil:
 		writeRepair(&b, p.Repair)
 	case p.Copy != nil:
@@ -627,7 +635,6 @@ func writeRemove(b *strings.Builder, r *app.RemovePreview) {
 func writeInstall(b *strings.Builder, in *app.InstallPreview) {
 	if in.Site != "" {
 		fmt.Fprintf(b, tr("Origen: %s, %s\n", "Source: %s, %s\n"), installOrigin(in.Source, in.Site), SafeLine(in.SourceURL))
-		b.WriteString(WebUpdatesLater + "\n")
 	} else {
 		ref := tr("sigue la rama por defecto", "follows the default branch")
 		if !in.FollowsDefaultBranch {
@@ -737,10 +744,6 @@ func writeRepair(b *strings.Builder, r *app.RepairPreview) {
 	}
 }
 
-// WebUpdatesLater says that the updates of a website skill are not checked
-// yet (S14, L84); check shows it as the outcome of such a skill.
-var WebUpdatesLater = "origen web: la revisión de actualizaciones llegará después"
-
 // isSiteInput reports whether an install source is a website rather than
 // GitHub.
 func isSiteInput(input string) bool {
@@ -821,6 +824,9 @@ func labelList(labels []domain.Label) string {
 func Done(res app.Result) string {
 	var b strings.Builder
 	b.WriteString(tr("Hecho.\n", "Done.\n"))
+	if res.Proposal.Batch != nil {
+		fmt.Fprintf(&b, tr("Instaladas %s\n", "Installed %s\n"), SkillsNamed(LockBatchNames(res.Proposal)))
+	}
 	if len(res.Superseded) > 0 {
 		fmt.Fprintf(&b, tr("Actualizaciones pendientes marcadas como reemplazadas: %s\n", "Pending updates marked as superseded: %s\n"), joinSafe(res.Superseded))
 	}
@@ -851,14 +857,136 @@ func Recovery(r app.ManagedRecovery) string {
 	}
 }
 
+type rateLimitInfo interface {
+	RateLimitReset() time.Time
+	RateLimitUnauthenticated() bool
+}
+
+type retryAfterInfo interface {
+	RateLimitRetryAfter() time.Duration
+}
+
+type unauthNotFoundInfo interface {
+	UnauthenticatedNotFound() bool
+}
+
+type githubToolMissing interface {
+	GitHubToolMissing() bool
+}
+
+type blobSHAMismatch interface {
+	BlobSHAMismatch() bool
+}
+
+func isUnauthRateLimitErr(err error) bool {
+	var info rateLimitInfo
+	return errors.As(err, &info) && info.RateLimitUnauthenticated()
+}
+
+func formatWaitDuration(d time.Duration) string {
+	if d < time.Minute {
+		secs := max(int(d.Round(time.Second)/time.Second), 1)
+		if secs == 1 {
+			return tr("1 segundo", "1 second")
+		}
+		return fmt.Sprintf(tr("%d segundos", "%d seconds"), secs)
+	}
+	mins := int((d + time.Minute - 1) / time.Minute)
+	if mins == 1 {
+		return tr("1 minuto", "1 minute")
+	}
+	return fmt.Sprintf(tr("%d minutos", "%d minutes"), mins)
+}
+
+func formatRateLimit(err error) string {
+	var info rateLimitInfo
+	if errors.As(err, &info) && info.RateLimitUnauthenticated() {
+		var ra retryAfterInfo
+		if errors.As(err, &ra) && ra.RateLimitRetryAfter() > 0 {
+			return fmt.Sprintf(tr(
+				"se alcanzó el límite secundario de GitHub sin sesión; espera %s o ejecuta «gh auth login» para tener un límite mucho mayor",
+				"the GitHub secondary usage limit without a session was reached; wait %s or run “gh auth login” for a much higher limit",
+			), formatWaitDuration(ra.RateLimitRetryAfter()))
+		}
+		if resetAt := info.RateLimitReset(); !resetAt.IsZero() {
+			return fmt.Sprintf(tr(
+				"se agotó el límite de uso de GitHub sin sesión (60 consultas por hora); vuelve a intentarlo a las %s (hora local) o ejecuta «gh auth login» para tener un límite mucho mayor",
+				"the GitHub usage limit without a session was reached (60 requests per hour); try again at %s (local time) or run “gh auth login” for a much higher limit",
+			), resetAt.Local().Format("15:04"))
+		}
+		return tr(
+			"se agotó el límite de uso de GitHub sin sesión (60 consultas por hora); vuelve a intentarlo más tarde o ejecuta «gh auth login» para tener un límite mucho mayor",
+			"the GitHub usage limit without a session was reached (60 requests per hour); try again later or run “gh auth login” for a much higher limit",
+		)
+	}
+	return tr("se agotó el límite de uso de GitHub; vuelve a intentarlo más tarde", "the GitHub usage limit was reached; try again later")
+}
+
+func noGitHubToolText() string {
+	return tr(
+		"ni gh ni curl están instalados; instala gh (GitHub CLI) y ejecuta «gh auth login», o instala curl para consultar repositorios públicos de GitHub; no se cambió nada",
+		"neither gh nor curl is installed; install gh (GitHub CLI) and run “gh auth login”, or install curl to query public GitHub repositories; nothing was changed",
+	)
+}
+
+func blobSHAMismatchText() string {
+	return tr(
+		"el contenido no coincide con su huella; no se instaló nada",
+		"the content does not match its digest; nothing was installed",
+	)
+}
+
+// HasGitHubCheckError reports whether err is an unauthenticated rate limit or
+// missing gh/curl failure that should be explained inline in the TUI.
+func HasGitHubCheckError(err error) bool {
+	var tm githubToolMissing
+	if errors.Is(err, app.ErrNoGitHubTool) || (errors.As(err, &tm) && tm.GitHubToolMissing()) {
+		return true
+	}
+	return isUnauthRateLimitErr(err)
+}
+
+// GitHubCheckError explains an unauthenticated GitHub rate limit, missing
+// gh/curl tools, or a blob digest mismatch in plain words; authenticated and
+// other errors keep their raw SafeLine text.
+func GitHubCheckError(err error) string {
+	var tm githubToolMissing
+	if errors.Is(err, app.ErrNoGitHubTool) || (errors.As(err, &tm) && tm.GitHubToolMissing()) {
+		return SafeLine(noGitHubToolText())
+	}
+	if isUnauthRateLimitErr(err) {
+		return SafeLine(formatRateLimit(err))
+	}
+	var bm blobSHAMismatch
+	if errors.Is(err, app.ErrBlobSHAMismatch) || (errors.As(err, &bm) && bm.BlobSHAMismatch()) {
+		return SafeLine(blobSHAMismatchText())
+	}
+	return SafeLine(fmt.Sprint(err))
+}
+
 // Refusal explains a refusal of a version 2 operation, with its cause, for
 // the request that got it. ok is false when err is not a refusal. Every
 // refusal is one line, so the whole sentence is SafeLine: the keys, paths
 // and harnesses it names print escaped.
 func Refusal(err error, req app.Request) (msg string, ok bool) {
+	if msg, ok := lockRefusal(err, false); ok {
+		return msg, true
+	}
 	var re *app.RefusalError
 	if !errors.As(err, &re) {
 		return "", false
+	}
+	if errors.Is(re.Kind, app.ErrRateLimited) {
+		return SafeLine(formatRateLimit(re.Err)), true
+	}
+	if errors.Is(re.Kind, app.ErrRepoNotFound) {
+		var unf unauthNotFoundInfo
+		if errors.As(re.Err, &unf) && unf.UnauthenticatedNotFound() {
+			return SafeLine(fmt.Sprintf(tr(
+				"el repositorio %s no existe en GitHub o no es visible sin sesión (si es privado, inicia sesión con «gh auth login»)",
+				"the repository %s does not exist on GitHub or is not visible without a session (if it is private, sign in with “gh auth login”)",
+			), installInput(req))), true
+		}
 	}
 	for _, r := range refusalTexts {
 		if errors.Is(re.Kind, r.kind) {
@@ -982,6 +1110,7 @@ var refusalTexts = []refusalText{
 	{app.ErrOperationPending, trFixed("hay una operación sin terminar; ejecuta «skillhub recover» antes de continuar", "there is an unfinished operation; run “skillhub recover” before continuing")},
 	{app.ErrChangedSince, trFixed("algo cambió después de la operación; deshacer se niega para no pisar ese cambio", "something changed after the operation; undo refuses so as not to overwrite that change")},
 	{app.ErrNothingToUndo, trFixed("no hay nada que deshacer", "there is nothing to undo")},
+	{app.ErrCloneUnsupported, func(app.Request, []string) string { return CloneUnsupported }},
 	{app.ErrUnsupportedTree, trFixed("la carpeta no se puede guardar en un snapshot (por ejemplo, es un clon de git o pertenece a uno, o tiene archivos especiales o bits setuid)", "the folder cannot be saved in a snapshot (for example, it is a git clone or belongs to one, or it has special files or setuid bits)")},
 	{app.ErrNoEntryToReinstall, func(req app.Request, _ []string) string {
 		return fmt.Sprintf(tr("el lock no tiene ninguna entrada «%s» que reinstalar; para una skill nueva, usa «skillhub skills install»", "the lock has no entry “%s” to reinstall; for a new skill, use “skillhub skills install”"), installKey(req))
@@ -1004,6 +1133,8 @@ var refusalTexts = []refusalText{
 	{app.ErrRefNotFound, trFixed("el ref o la ruta indicados no existen en el repositorio de GitHub", "the given ref or path does not exist in the GitHub repository")},
 	{app.ErrRateLimited, trFixed("se agotó el límite de uso de GitHub; vuelve a intentarlo más tarde", "the GitHub usage limit was reached; try again later")},
 	{app.ErrNotAuthenticated, trFixed("gh no tiene una sesión iniciada; ejecuta «gh auth login» y vuelve a intentarlo", "gh has no signed-in session; run “gh auth login” and try again")},
+	{app.ErrNoGitHubTool, func(app.Request, []string) string { return noGitHubToolText() }},
+	{app.ErrBlobSHAMismatch, func(app.Request, []string) string { return blobSHAMismatchText() }},
 	{app.ErrGitHubUnavailable, trFixed("no se pudo consultar GitHub (¿sin conexión a la red, o gh falló?); no se cambió nada", "could not query GitHub (no network connection, or did gh fail?); nothing was changed")},
 	{app.ErrSiteUnavailable, trFixed("no se pudo leer el sitio web (¿sin conexión a la red, sin curl, o el sitio respondió con un error?); no se cambió nada", "could not read the website (no network connection, no curl, or did the site respond with an error?); nothing was changed")},
 	{app.ErrNoWellKnown, trFixed("el sitio web no publica skills en /.well-known/agent-skills/ ni en /.well-known/skills/ (si indicaste una ruta, se busca solo bajo esa ruta); no se cambió nada", "the website does not publish skills at /.well-known/agent-skills/ or at /.well-known/skills/ (if you gave a path, it is searched only under that path); nothing was changed")},

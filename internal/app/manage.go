@@ -21,6 +21,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/manage/remove"
 	"github.com/Deca2242/skillhub/internal/manage/repair"
 	"github.com/Deca2242/skillhub/internal/manage/toggle"
+	"github.com/Deca2242/skillhub/internal/shared/critical"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
@@ -446,6 +447,9 @@ func (m *manager) plan(req Request) (Proposal, error) {
 // ApplyPlan compares, with nothing slow between planning again and Begin
 // (A1 of L51).
 func (m *manager) planOnly(req Request) (Proposal, *graph.Graph, error) {
+	if err := m.a.refuseCloneRequest(req); err != nil {
+		return Proposal{}, nil, refusal(err)
+	}
 	p, g, err := m.planRaw(req)
 	if err != nil {
 		// A pending operation may be what the planner tripped over (an
@@ -459,6 +463,9 @@ func (m *manager) planOnly(req Request) (Proposal, *graph.Graph, error) {
 	p.Request = req
 	if p.PlanID == "" {
 		return p, g, nil
+	}
+	if err := m.a.refuseClonePlan(p.plan); err != nil {
+		return Proposal{}, nil, refusal(errors.Join(err, p.Discard()))
 	}
 	p.Steps = steps(p.plan)
 	p.Operation = engine.JournalTarget(p.plan)
@@ -538,6 +545,9 @@ func (m *manager) planRaw(req Request) (Proposal, *graph.Graph, error) {
 	case ActionReinstall:
 		p, err := m.planInstall(req)
 		return p, nil, err
+	case ActionInstallBatch:
+		p, err := m.planLockInstall(req)
+		return p, nil, err
 	case ActionRepair:
 		return m.planRepair(req)
 	case ActionCopy:
@@ -566,11 +576,7 @@ func (m *manager) planInstall(req Request) (Proposal, error) {
 	if req.Install == nil {
 		return Proposal{}, fmt.Errorf("%w: an %s needs its revision", ErrInvalidRequest, req.Action)
 	}
-	a := m.a
-	planner := install.NewPlanner(install.Deps{
-		Paths: a.d.Paths, Harnesses: m.harnesses, Plans: m.engine, State: a.d.State,
-		Lock: a.d.ManagedLock, Stat: a.d.Files, Clock: fixedClock(req.Install.At), Dirs: a.d.Dirs,
-	})
+	planner := m.installPlanner(req.Install.At)
 	plan := planner.Install
 	if req.Action == ActionReinstall {
 		plan = planner.Reinstall
@@ -580,6 +586,15 @@ func (m *manager) planInstall(req Request) (Proposal, error) {
 		return Proposal{}, err
 	}
 	return Proposal{PlanID: ip.Plan.ID, plan: ip.Plan, Install: installView(ip.Preview, req.Install.Revision)}, nil
+}
+
+// installPlanner plans installs whose lock entries record at.
+func (m *manager) installPlanner(at time.Time) *install.Planner {
+	a := m.a
+	return install.NewPlanner(install.Deps{
+		Paths: a.d.Paths, Harnesses: m.harnesses, Plans: m.engine, State: a.d.State,
+		Lock: a.d.ManagedLock, Stat: a.d.Files, Clock: fixedClock(at), Dirs: a.d.Dirs,
+	})
 }
 
 func (m *manager) planRepair(req Request) (Proposal, *graph.Graph, error) {
@@ -881,7 +896,12 @@ func (a *App) RecoverOperation(ctx context.Context) (Recovery, error) {
 		return Recovery{}, fmt.Errorf("look for the version 2 record: %w", err)
 	}
 	if !pending {
+		_, done, err := critical.Enter(ctx)
+		if err != nil {
+			return Recovery{Version: 1}, err
+		}
 		cleared, err := a.clearOrphanStaging()
+		done()
 		if err != nil {
 			return Recovery{Version: 1}, err
 		}

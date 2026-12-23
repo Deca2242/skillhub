@@ -1,10 +1,10 @@
 package tui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
+	"charm.land/bubbles/v2/viewport"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -18,6 +18,40 @@ func (m *Model) boxWidth() int { return max(20, m.width) }
 // View puts around it.
 func (m *Model) bodyHeight() int {
 	return m.height - lipgloss.Height(m.renderHeader()) - lipgloss.Height(m.renderFooter())
+}
+
+// boxRoom is how many lines of text a box that fills the body can show.
+func (m *Model) boxRoom() int {
+	return max(3, m.bodyHeight()-m.styles.box.GetVerticalFrameSize())
+}
+
+// limitNotes cuts lines to height and says that there is more.
+func (m *Model) limitNotes(lines []string, width, height int) []string {
+	if len(lines) <= height {
+		return lines
+	}
+	more := ansi.Truncate(text.TUINotesCut, width, "…")
+	return append(slices.Clone(lines[:max(0, height-1)]), m.styles.muted.Render(more))
+}
+
+// splitRoom is the single calculation for split-pane vertical height: it
+// deducts the rendered header (including any unread banner), footer, prefix
+// lines, and optional trailing block height.
+func (m *Model) splitRoom(prefix string, extraH int) int {
+	return max(8, m.bodyHeight()-strings.Count(prefix, "\n")-extraH)
+}
+
+// viewportRangeLine renders the X–Y de Z / X–Y of Z scroll indicator when vp
+// holds more lines than it can show at once.
+func (m *Model) viewportRangeLine(vp viewport.Model) string {
+	total := vp.TotalLineCount()
+	h := vp.Height()
+	if h <= 0 || total <= h {
+		return ""
+	}
+	from := vp.YOffset() + 1
+	to := min(total, vp.YOffset()+h)
+	return m.styles.muted.Render(text.TUILockRange(from, to, total))
 }
 
 func fitLines(content string, width int) []string {
@@ -79,7 +113,7 @@ func (m *Model) renderChoiceBox(boxW int, title, intro, note string, rows []stri
 		lines = append(lines, ansi.Truncate(row, inner, "…"))
 	}
 	if end-start < len(rows) {
-		rangeHint := fmt.Sprintf("%d–%d de %d", start+1, end, len(rows))
+		rangeHint := text.TUILockRange(start+1, end, len(rows))
 		lines = append(lines, m.styles.muted.Render(rangeHint))
 	}
 	lines = append(lines, notes...)
@@ -107,7 +141,10 @@ func (m *Model) layoutSkillDetail() {
 			sightings[i].Entry = m.tilde(sightings[i].Entry)
 		}
 		activity := app.SkillActivity(m.history, m.operations, m.selectedSk)
-		detail = PresentSkillDetailWithActivity(skill, sightings, m.app.AgentName, activity, m.app.Now())
+		detail = presentSkillDetail(skill, sightings, m.app.AgentName, activity, m.app.Now(), m.webSites[skill.ID])
+		if sim := m.similarLines(skill.ID, func(s string) []string { return []string{s} }); len(sim) > 0 {
+			detail += "\n" + strings.Join(sim, "\n") + "\n"
+		}
 	}
 	inner := m.boxWidth() - m.styles.box.GetHorizontalFrameSize()
 	lines := fitLines(detail, inner)
@@ -148,13 +185,22 @@ func (m *Model) layoutInstallReview() {
 	w := m.boxWidth()
 	head, help, overflow := m.installReviewLayout(w)
 	room := m.bodyHeight() - m.styles.box.GetVerticalFrameSize() - lipgloss.Height(head) - lipgloss.Height(help)
-	inner := w - m.styles.box.GetHorizontalFrameSize()
+	inner := max(1, w-m.styles.box.GetHorizontalFrameSize())
+	var prefix string
 	if overflow != "" {
-		overflow = strings.Join(fitLines(overflow, inner), "\n") + "\n\n"
+		prefix = strings.Join(fitLines(overflow, inner), "\n") + "\n\n"
+	}
+	if caps := m.formatInstallCapsBlock(m.v2.reviewCaps, m.v2.reviewCapsErr, m.v2.reviewCapsLoaded, inner); caps != "" {
+		prefix += caps + "\n\n"
 	}
 	m.v2.review.SetWidth(inner)
-	m.v2.review.SetHeight(max(1, min(room, m.height-16)))
-	m.v2.review.SetContent(overflow + m.v2.reviewContent)
+	content := prefix + m.v2.reviewContent
+	h := max(1, min(room, m.height-16))
+	m.v2.review.SetHeight(h)
+	m.v2.review.SetContent(content)
+	if m.v2.review.TotalLineCount() > h && h > 1 {
+		m.v2.review.SetHeight(h - 1)
+	}
 }
 
 func (m *Model) resizeComponents() {
@@ -165,8 +211,16 @@ func (m *Model) resizeComponents() {
 	m.historyList.SetHeight(tableHeight)
 
 	w := m.boxWidth()
-	m.diffViewport.SetWidth(w - 8)
-	m.diffViewport.SetHeight(max(8, m.height-10))
+	m.layoutDiff()
+	if m.mode == modeDiff && m.diffReady {
+		m.refreshDiffContent()
+	}
+	if m.mode == modeConfirmApply {
+		m.layoutConfirmApply()
+	}
+	if m.mode == modeConfirmApplyAll {
+		m.layoutApplyAll()
+	}
 	m.intervalInput.SetWidth(max(1, w-m.styles.box.GetHorizontalFrameSize()-lipgloss.Width(m.intervalInput.Prompt)))
 	if m.mode == modeSkillDetail {
 		m.layoutSkillDetail()

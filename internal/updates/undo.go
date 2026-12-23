@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Deca2242/skillhub/internal/shared/critical"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
@@ -52,6 +53,11 @@ func (s *Service) Skip(ctx context.Context, a Approval) error {
 	// Nothing is left to do for the target until upstream moves again.
 	skipped := domain.TargetResult{State: domain.StateUpToDate, CheckedAt: now, RemovedUpstream: st.Results[c.Target].RemovedUpstream}
 	st.Results = withResult(st.Results, c.Target, &skipped)
+	_, done, err := critical.Enter(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	if err := s.d.State.Save(st); err != nil {
 		return fmt.Errorf("save state: %w", err)
 	}
@@ -113,6 +119,9 @@ func (s *Service) Undo(ctx context.Context, req UndoRequest) (UndoResult, error)
 	if err := s.refuseInterrupted(); err != nil {
 		return res, err
 	}
+	if s.d.CloneRefusal != nil && isCloneTarget(req.Target) {
+		return res, fmt.Errorf("%s: %w", req.Target, s.d.CloneRefusal)
+	}
 	journal, err := s.d.State.Journal()
 	if err != nil {
 		return res, fmt.Errorf("read the journal: %w", err)
@@ -134,6 +143,11 @@ func (s *Service) Undo(ctx context.Context, req UndoRequest) (UndoResult, error)
 
 	// A copy of what is there now comes first: it is kept when the folder
 	// changed after the apply, and it reverts a failed undo otherwise.
+	_, done, err := critical.Enter(ctx)
+	if err != nil {
+		return res, err
+	}
+	defer done()
 	now := s.d.Clock.Now()
 	pre, reused, err := s.preUndoCopy(req.Target, snap.LockName, cur, res.Changed, now)
 	if err != nil {
@@ -383,6 +397,11 @@ func (s *Service) Recover(ctx context.Context) (RecoverResult, error) {
 	if !ok {
 		// An undo interrupted while it copied the folder leaves an incomplete
 		// snapshot and no record, since nothing had changed yet.
+		_, done, err := critical.Enter(ctx)
+		if err != nil {
+			return RecoverResult{}, err
+		}
+		defer done()
 		removed, err := s.removeIncompleteSnapshots()
 		if err != nil {
 			return RecoverResult{}, err
@@ -396,11 +415,29 @@ func (s *Service) Recover(ctx context.Context) (RecoverResult, error) {
 	if !validSnapshotID(op.RestoreSnapshotID) {
 		return res, fmt.Errorf("operation %s: %w: %q", op.ID, ErrInvalidSnapshotID, op.RestoreSnapshotID)
 	}
-	var toSHA string
-	snap, err := s.readSnapshot(op.RestoreSnapshotID)
+	var (
+		toSHA string
+		ours  func(domain.LockEntry) bool
+	)
+	snap, snapErr := s.readSnapshot(op.RestoreSnapshotID)
 	switch {
-	case errors.Is(err, ErrSnapshotNotFound) && op.Kind == domain.OperationApply:
+	case errors.Is(snapErr, ErrSnapshotNotFound) && op.Kind == domain.OperationApply:
 		// The snapshot never completed, so the store never changed.
+	case snapErr != nil:
+		return res, snapErr
+	default:
+		var err error
+		ours, err = s.recoverGuard(op)
+		if err != nil {
+			return res, err
+		}
+	}
+	_, done, err := critical.Enter(ctx)
+	if err != nil {
+		return res, err
+	}
+	defer done()
+	if errors.Is(snapErr, ErrSnapshotNotFound) && op.Kind == domain.OperationApply {
 		err := s.d.Files.RemoveTree(s.snapshotDir(op.RestoreSnapshotID))
 		if tmp := s.tmpRootOf(op.Target); tmp != "" {
 			err = errors.Join(err, s.d.Files.RemoveTree(tmp))
@@ -408,13 +445,7 @@ func (s *Service) Recover(ctx context.Context) (RecoverResult, error) {
 		if err != nil {
 			return res, fmt.Errorf("remove leftovers: %w", err)
 		}
-	case err != nil:
-		return res, err
-	default:
-		ours, err := s.recoverGuard(op)
-		if err != nil {
-			return res, err
-		}
+	} else {
 		if res.Detail, err = s.restore(snap, ours); err != nil {
 			return res, err
 		}

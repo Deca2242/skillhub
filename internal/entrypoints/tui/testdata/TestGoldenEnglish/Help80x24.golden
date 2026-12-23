@@ -6,7 +6,7 @@ skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h hist • c set
 │ settings • z undo last • r check now • ? help • q quit
 │ Lists: ↑/↓ move • PgUp/PgDn one page • home/end start and end
 │ 1 Skills: / search • f filter • g view by agent • w themes or list • v view
-│ SKILL.md • l choose agents • d disable • a enable • e remove
+│ SKILL.md • l choose agents • d disable • a enable • e remove • y weight
 │ 1 Skills: o disable for real (OFF/) • p fix the broken link • x ignore or
 │ stop ignoring (ignored filter) • t themes • enter see all
 │ Left out: provider skills, Claude Code plugins, gentle-ai and project

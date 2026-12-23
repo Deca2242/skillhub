@@ -267,6 +267,11 @@ func TestExplainErrorTranslatesAllKnownAndHidesRawEnglish(t *testing.T) {
 			wantSub: "el candidato cambió durante la revisión",
 		},
 		{
+			name:    "clones are read only",
+			err:     fmt.Errorf("%w: %w", updates.ErrRejected, app.ErrCloneUnsupported),
+			wantSub: "En macOS todavía no se hacen cambios en clones de git",
+		},
+		{
 			name:    "nothing to undo",
 			err:     updates.ErrNothingToUndo,
 			wantSub: "No hay ninguna aplicación",

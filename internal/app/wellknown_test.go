@@ -47,6 +47,7 @@ func (m *machine) withWeb(state ports.StateStore, web ports.HTTPSFetcher) {
 		State: state, Settings: m.settings, GitHub: m.gh, Git: m.git,
 		Notifier: fakes.NewNotifier(), Background: fakes.NewBackgroundService(), Clock: m.clock,
 		ProcDir: m.proc, Web: web,
+		ReadForeignLock: func(path string) (domain.SkillsLock, error) { return skillslock.ReadForeign(files, path) },
 	})
 	must(m.t, err)
 }

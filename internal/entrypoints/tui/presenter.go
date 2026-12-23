@@ -148,7 +148,7 @@ func PresentProjectSkills(ps []app.ProjectSkillView, query string) []SkillRow {
 		kind := RowOK
 		short := text.TUIProjectOrigin + text.SafeLine(p.Root)
 		if p.Root == "" {
-			short = "proyecto"
+			short = text.TUIProjectWord
 		}
 		switch {
 		case p.Linked:
@@ -173,7 +173,7 @@ func PresentProjectSkills(ps []app.ProjectSkillView, query string) []SkillRow {
 			ID:        p.ID,
 			RawName:   p.Name,
 			Name:      text.SafeLine(p.Name),
-			Origin:    "proyecto",
+			Origin:    text.TUIProjectWord,
 			Harnesses: harns,
 			State:     short,
 			Issues:    text.TUIMsgEmpty,
@@ -202,7 +202,7 @@ func PresentMissing(ms []app.MissingSkill, projectDir, query string) []SkillRow 
 			ID:        view.ID,
 			RawName:   ms.Name,
 			Name:      text.SafeLine(ms.Name),
-			Origin:    "proyecto",
+			Origin:    text.TUIProjectWord,
 			Harnesses: text.TUIMsgEmpty,
 			State:     text.TUIMissingShort,
 			Issues:    text.TUIMsgEmpty,
@@ -324,6 +324,19 @@ func PresentSkillDetailWithActivity(
 	activity []app.ActivityEntry,
 	now time.Time,
 ) string {
+	return presentSkillDetail(s, sightings, agentName, activity, now, "")
+}
+
+// presentSkillDetail is PresentSkillDetailWithActivity; site is the host of
+// a skill installed from a website, or "".
+func presentSkillDetail(
+	s domain.Skill,
+	sightings []app.Sighting,
+	agentName func(string) string,
+	activity []app.ActivityEntry,
+	now time.Time,
+	site string,
+) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, text.TUILineSkill, text.SafeLine(s.Name))
 	fmt.Fprintf(&b, "ID: %s\n", text.SafeLine(s.ID))
@@ -354,7 +367,10 @@ func PresentSkillDetailWithActivity(
 		}
 	}
 	fmt.Fprintf(&b, text.TUILineOrigin, text.OriginKind(s.Origin.Kind))
-	if s.Origin.Lock != nil {
+	switch {
+	case s.Origin.Lock != nil && site != "":
+		b.WriteString(text.WebDetailSite(site))
+	case s.Origin.Lock != nil:
 		fmt.Fprintf(&b, text.TUILineRepository, text.SafeLine(s.Origin.Lock.Source))
 		fmt.Fprintf(&b, text.TUILineRepoPath, text.SafeLine(s.Origin.Lock.SkillPath))
 		fmt.Fprintf(&b, text.TUILineLockHash, ShortSHA(s.Origin.Lock.FolderHash))
@@ -369,7 +385,11 @@ func PresentSkillDetailWithActivity(
 		fmt.Fprintf(&b, text.TUILineHead, ShortSHA(s.Origin.GitClone.Head))
 	}
 	fmt.Fprintf(&b, text.TUILineState, text.State(s.State))
-	fmt.Fprintf(&b, text.TUILineIssues, formatIssues(s.Issues))
+	issues := formatIssues(s.Issues)
+	if site != "" && slices.Contains(s.Issues, domain.IssueRemovedUpstream) {
+		issues = strings.ReplaceAll(issues, text.Issue(domain.IssueRemovedUpstream), text.WebRemovedUpstream())
+	}
+	fmt.Fprintf(&b, text.TUILineIssues, issues)
 	fmt.Fprintf(&b, text.TUILineLocations, len(s.Locations))
 	for _, loc := range s.Locations {
 		fmt.Fprintf(&b, text.TUILineLocationRow,
@@ -409,7 +429,9 @@ type UpdateRow struct {
 	Blocked         bool
 	BlockReason     string
 	LocallyModified bool
-	FileCount       int
+	// Web marks a skill of a website, whose ToCommit names the site.
+	Web       bool
+	FileCount int
 }
 
 // PresentUpdates formats update candidates for the Actualizaciones screen.
@@ -422,10 +444,15 @@ func PresentUpdates(cands []domain.UpdateCandidate) []UpdateRow {
 			reason = text.BlockReason(c.BlockReason)
 			state = fmt.Sprintf("%s: %s", state, reason)
 		}
+		version := ShortSHA(c.ToCommit)
+		if c.Web != nil {
+			version = text.WebSiteName(webHost(c))
+		}
 		out = append(out, UpdateRow{
 			CandidateID:     c.ID,
 			Target:          text.SafeLine(c.Target),
-			ToCommit:        ShortSHA(c.ToCommit),
+			ToCommit:        version,
+			Web:             c.Web != nil,
 			ToSHA:           c.ToSHA,
 			State:           state,
 			Labels:          formatLabels(c.Labels),
@@ -558,7 +585,15 @@ func PresentDiff(c domain.UpdateCandidate, r app.ReviewDiff, view DiffView) stri
 	var b strings.Builder
 	fmt.Fprintf(&b, text.TUICandLineTarget, text.SafeLine(c.Target))
 	fmt.Fprintf(&b, text.TUICandDetailID, text.SafeLine(c.ID))
-	fmt.Fprintf(&b, text.TUICandLineFromTo, ShortSHA(c.FromSHA), ShortSHA(c.ToCommit), ShortSHA(c.ToSHA))
+	if c.Web != nil {
+		// An edited folder records the lock's digest as FromSHA; the diff
+		// starts at the installed tree.
+		b.WriteString(text.WebTUIShow(ShortSHA(c.InstalledSHAAtStage), webHost(c), ShortSHA(c.ToSHA)))
+		// The viewport does not wrap: the sentence takes two lines.
+		b.WriteString(strings.Replace(text.WebNoCommits(), ": ", ":\n", 1) + "\n")
+	} else {
+		fmt.Fprintf(&b, text.TUICandLineFromTo, ShortSHA(c.FromSHA), ShortSHA(c.ToCommit), ShortSHA(c.ToSHA))
+	}
 	fmt.Fprintf(&b, text.TUICandDetailLabels, formatLabels(c.Labels))
 
 	diffs := r.Installed
@@ -569,10 +604,19 @@ func PresentDiff(c domain.UpdateCandidate, r app.ReviewDiff, view DiffView) stri
 	case r.Split():
 		diffs = r.User
 		fmt.Fprintf(&b, text.TUICandLineView, text.TUIMsgDiffUserLabel, text.TUIMsgDiffAuthorLabel)
+	case c.Web != nil:
+		fmt.Fprintf(&b, "%s: %s\n", text.TUIViewLabel(), text.WebInstalledSection())
 	default:
 		fmt.Fprintf(&b, "%s\n", text.TUIMsgDiffLabel)
 	}
 
+	if c.Web != nil {
+		if r.LocallyModified || isLocallyModified(c) {
+			b.WriteString("\n" + text.WebTUIModified() + "\n")
+		}
+		writeFileDiffs(&b, diffs)
+		return b.String()
+	}
 	if r.LocallyModified && !r.RegisteredAvailable {
 		b.WriteString("\n" + text.TUIMsgDiffRegisteredGone + "\n")
 	}
@@ -657,7 +701,7 @@ func PresentHistory(entries []domain.HistoryEntry) []HistoryRow {
 			At:         FormatTime(e.At),
 			Action:     text.HistoryAction(e.Action),
 			Target:     e.Target,
-			Versions:   fmt.Sprintf("%s → %s", ShortSHA(e.FromSHA), ShortSHA(e.ToSHA)),
+			Versions:   historyVersions(e),
 			SnapshotID: orEmpty(e.SnapshotID),
 			Detail:     orEmpty(text.SafeLine(e.Detail)),
 			CanUndo:    canUndo,
@@ -667,6 +711,18 @@ func PresentHistory(entries []domain.HistoryEntry) []HistoryRow {
 	}
 	return out
 }
+
+// historyVersions is the change of a journal line. A website has no commits,
+// and only its skills record a digest, even once they have left the lock.
+func historyVersions(e domain.HistoryEntry) string {
+	if strings.HasPrefix(e.FromSHA, "sha256:") {
+		return text.WebSiteName("")
+	}
+	return fmt.Sprintf("%s → %s", ShortSHA(e.FromSHA), ShortSHA(e.ToSHA))
+}
+
+// webHost is the website of a candidate from one.
+func webHost(c domain.UpdateCandidate) string { return text.WebHost(c.Web.SourceURL) }
 
 func undoDetailSnapshot(detail string) string {
 	for _, f := range strings.Fields(detail) {
@@ -841,6 +897,8 @@ func ExplainError(err error) string {
 		return text.TUIMsgErrInterrupted
 	case errors.Is(err, updates.ErrV2OperationPending):
 		return sentence(text.V2OperationPending)
+	case errors.Is(err, app.ErrCloneUnsupported):
+		return sentence(text.CloneUnsupported)
 	case errors.Is(err, updates.ErrInstalledChanged):
 		return text.TUIMsgErrInstalledChanged
 	case errors.Is(err, updates.ErrStagedChanged):

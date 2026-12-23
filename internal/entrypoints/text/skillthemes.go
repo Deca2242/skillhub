@@ -11,7 +11,7 @@ import (
 // Help and messages of skills list, the skills by theme in the command line
 // (docs/design-v3.md 5.6), in neutral Spanish (S11).
 var (
-	SkillsListUse   = "list [--by-theme] [--theme <id>]"
+	SkillsListUse   = "list [--by-theme] [--theme <id>] [--sort weight]"
 	SkillsListShort = "Lista las skills con lo que hace cada una, y opcionalmente por tema"
 	SkillsListLong  = "Lista las skills instaladas con una línea que dice para qué sirve cada una. Solo lee: no cambia nada.\n\nCon --by-theme las agrupa por tema, como la pestaña Skills: primero los temas con más skills y «Otra» al final. Una skill con dos temas aparece en los dos. Con --theme <id> deja solo las skills de ese tema; <id> es uno de los temas que lista el error de un id desconocido (por ejemplo design, security o testing). Los dos se pueden combinar."
 

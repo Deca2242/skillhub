@@ -1,0 +1,62 @@
+{
+  "version": 3,
+  "skills": {
+    "github-neighbor": {
+      "source": "owner/neighbor",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/owner/neighbor.git",
+      "skillPath": "skills/neighbor/SKILL.md",
+      "skillFolderHash": "1111111111111111111111111111111111111111",
+      "installedAt": "2026-10-01T08:00:00.000Z",
+      "updatedAt": "2026-10-02T08:00:00.000Z"
+    },
+    "ui-taste": {
+      "source": "uizze.sh",
+      "sourceType": "well-known",
+      "sourceUrl": "https://uizze.sh/.well-known/agent-skills/ui-taste/SKILL.md",
+      "skillFolderHash": "",
+      "sourceBaseUrl": "https://uizze.sh",
+      "wellKnownDigest": "sha256:2d434533f48272256b0cc82ef373d04fb12060ed1a004997719336d6cf1cd814",
+      "installedAt": "2026-11-22T10:00:00.000Z",
+      "updatedAt": "2026-11-22T10:00:00.000Z"
+    },
+    "ui-custom": {
+      "source": "custom.example",
+      "sourceType": "well-known",
+      "sourceUrl": "https://custom.example/.well-known/agent-skills/ui-custom/SKILL.md",
+      "ref": "v1",
+      "skillFolderHash": "",
+      "sourceBaseUrl": "https://custom.example",
+      "wellKnownDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "skillName": "original-ui",
+      "pluginName": "tools <&> é",
+      "extra": {
+        "weights": [
+          1,
+          2.50,
+          1e3
+        ],
+        "enabled": false,
+        "note": null
+      },
+      "installedAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-21T09:00:00.000Z"
+    },
+    "local-only": {
+      "source": "../local-only",
+      "sourceType": "local",
+      "skillFolderHash": "",
+      "installedAt": "2026-11-10T00:00:00.000Z",
+      "updatedAt": "2026-11-10T00:00:00.000Z"
+    }
+  },
+  "dismissed": {
+    "findSkillsPrompt": true
+  },
+  "lastSelectedAgents": [
+    "claude-code"
+  ],
+  "futureKey": {
+    "nested": true
+  }
+}

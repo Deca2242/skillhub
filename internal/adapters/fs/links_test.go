@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -143,7 +142,7 @@ type syncRecorder struct {
 }
 
 func (r *syncRecorder) fsync(fd int) error {
-	dir, err := os.Readlink("/proc/self/fd/" + strconv.Itoa(fd))
+	dir, err := fsadapter.FdRealPathForTest(fd)
 	if err != nil {
 		return err
 	}

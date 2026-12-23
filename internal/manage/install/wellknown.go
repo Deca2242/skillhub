@@ -67,6 +67,7 @@ const (
 	typeArchive       = "archive"
 	// sourceTypeWellKnown is the lock entry's sourceType of a website.
 	sourceTypeWellKnown = "well-known"
+	byteOrderMark       = "\xEF\xBB\xBF"
 )
 
 // wellKnownPaths are tried in this order (WELL_KNOWN_PATHS, wellknown.ts:119).
@@ -360,19 +361,23 @@ func (r WebResolver) Resolve(ctx context.Context, src Source) (Resolved, error) 
 		return Resolved{}, err
 	}
 	res := Resolved{Repo: siteID(src.Site), Site: src.Site, Name: entry.Name, Key: StoreKey(entry.Name)}
-	left := MaxWebBytes
-	switch entry.Type {
-	case typeArchive:
-		return Resolved{}, fmt.Errorf("%s of %s: %w", entry.Name, src.Site, ErrUnsupportedArtifact)
-	case typeSkillMD:
-		err = r.artifact(ctx, idx, entry, &res, &left)
-	default:
-		err = r.legacy(ctx, idx, entry, &res, &left)
-	}
-	if err != nil {
+	if err := r.download(ctx, idx, entry, &res); err != nil {
 		return Resolved{}, err
 	}
 	return res, nil
+}
+
+// download reads the files of entry into res, within the limits.
+func (r WebResolver) download(ctx context.Context, idx WebIndex, entry WebEntry, res *Resolved) error {
+	left := MaxWebBytes
+	switch entry.Type {
+	case typeArchive:
+		return fmt.Errorf("%s of %s: %w", entry.Name, res.Site, ErrUnsupportedArtifact)
+	case typeSkillMD:
+		return r.artifact(ctx, idx, entry, res, &left)
+	default:
+		return r.legacy(ctx, idx, entry, res, &left)
+	}
 }
 
 // pickEntry selects src.Skill, compared in any case as npx compares
@@ -421,7 +426,7 @@ func (r WebResolver) legacy(ctx context.Context, idx WebIndex, e WebEntry, res *
 	if err := checkWebPaths(append([]string{skillFile}, others...)); err != nil {
 		return fmt.Errorf("%s: %w", e.Name, err)
 	}
-	res.SourceURL = skillBase + "/" + skillFile
+	res.SourceURL = legacyURL(idx, e)
 	md, err := r.get(ctx, idx, res.SourceURL, left)
 	if err != nil {
 		return err
@@ -449,8 +454,7 @@ func (r WebResolver) artifact(ctx context.Context, idx WebIndex, e WebEntry, res
 	if err != nil {
 		return err
 	}
-	sum := sha256.Sum256(body)
-	if got := "sha256:" + hex.EncodeToString(sum[:]); got != e.Digest {
+	if got := bytesDigest(body); got != e.Digest {
 		return fmt.Errorf("%s: %s, the index says %s: %w", e.URL, got, e.Digest, ErrDigestMismatch)
 	}
 	text, err := skillText(e.Name, body)
@@ -460,6 +464,17 @@ func (r WebResolver) artifact(ctx context.Context, idx WebIndex, e WebEntry, res
 	res.SourceURL, res.Digest = e.URL, e.Digest
 	res.files = map[string][]byte{skillFile: text}
 	return nil
+}
+
+// legacyURL is the sourceUrl of an old entry: its SKILL.md.
+func legacyURL(idx WebIndex, e WebEntry) string {
+	return idx.Base + "/" + idx.WellKnownPath + "/" + e.Name + "/" + skillFile
+}
+
+// bytesDigest is the digest of a v0.2.0 artifact: SHA-256 of its bytes.
+func bytesDigest(body []byte) string {
+	sum := sha256.Sum256(body)
+	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
 // get downloads u, which must be on the index's host and below its base,
@@ -520,7 +535,7 @@ func checkWebPaths(paths []string) error {
 // writes and hashes. skillhub refuses one that is not UTF-8, which npx would
 // alter, and one npx would skip: no name or no description.
 func skillText(name string, body []byte) ([]byte, error) {
-	text := bytes.TrimPrefix(body, []byte("\xEF\xBB\xBF"))
+	text := bytes.TrimPrefix(body, []byte(byteOrderMark))
 	if !utf8.Valid(text) {
 		return nil, fmt.Errorf("%s: SKILL.md is not UTF-8 text: %w", name, ErrNoSkill)
 	}

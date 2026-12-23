@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"unicode/utf8"
 
+	"github.com/Deca2242/skillhub/internal/shared/foldname"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
@@ -163,7 +164,7 @@ func (e *Engine) walkCloneDir(
 			return fmt.Errorf("%w: %s contains an unsupported entry name %q", ErrUnsupportedTree, absDir, name)
 		}
 		relSlash := path.Join(relDir, name)
-		if name == ".git" && relDir != "" {
+		if foldname.IsGit(name) && relDir != "" {
 			return fmt.Errorf("%w: %s contains nested .git at %s", ErrUnsupportedTree, absDir, relSlash)
 		}
 		absPath := filepath.Join(absDir, name)

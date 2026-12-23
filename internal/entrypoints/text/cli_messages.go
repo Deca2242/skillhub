@@ -53,7 +53,7 @@ Usa «{{.CommandPath}} <comando> --help» para ver la ayuda de un comando.{{end}
 	CLICompletionNoDesc    = "desactiva las descripciones en las sugerencias"
 
 	// Examples.
-	CLIInstallExample     = "  skillhub skills install owner/repo@skill --dry-run\n  skillhub skills install https://sitio.example@skill --to claude-code"
+	CLIInstallExample     = "  skillhub skills install owner/repo@skill --dry-run\n  skillhub skills install https://sitio.example@skill --to claude-code\n  skillhub skills install --from-lock ~/copia/.skill-lock.json --dry-run"
 	CLIFixExample         = "  skillhub doctor fix broken_link:.claude/skills/ghost --dry-run\n  skillhub doctor fix <hallazgo> --repair adopt --canonical <ruta>"
 	CLIUndoExample        = "  skillhub undo alpha --dry-run\n  skillhub undo v2:disable --to <snapshot> --dry-run"
 	CLISettingsSetExample = "  skillhub settings set check_interval 2h\n  skillhub settings set notifications false --dry-run\n  skillhub settings set ignore alpha,beta\n  skillhub settings set language en\n  skillhub settings set ai_base_url https://api.example.com/v1"
@@ -67,31 +67,33 @@ apruebas. Sin argumentos, en una terminal, abre la interfaz de terminal.`
 	CLIScanShort    = "Lista las skills instaladas"
 	CLIScanLong     = "Lista las skills instaladas. Si no puede leer una carpeta, muestra las demás y lo dice en la salida de error («No se pudo leer …»); la salida de --json no cambia."
 	CLICheckShort   = "Revisa si hay actualizaciones; nunca aplica nada"
-	CLICheckLong    = "Detecta los cambios upstream, prepara las actualizaciones y las etiqueta. Nunca aplica ni recupera nada. Una skill cuya carpeta ya no existe en el repositorio de origen queda al día, con ese problema, y no cuenta como fallo. Una skill instalada desde un sitio web (/.well-known/agent-skills/) todavía no se revisa: se indica como «origen web» y tampoco cuenta como fallo. Si no puede leer una carpeta, revisa las demás y lo dice en la salida de error («No se pudo leer …»); con --json añade unread y lo omite si está vacío."
+	CLICheckLong    = "Detecta los cambios upstream, prepara las actualizaciones y las etiqueta. Nunca aplica ni recupera nada. Una skill cuya carpeta ya no existe en el repositorio de origen queda al día, con ese problema, y no cuenta como fallo. Una skill instalada desde un sitio web (/.well-known/agent-skills/) se revisa contra el índice de ese sitio; si no se puede revisar, dice por qué y tampoco cuenta como fallo. Si no puede leer una carpeta, revisa las demás y lo dice en la salida de error («No se pudo leer …»); con --json añade unread y lo omite si está vacío."
 	CLIUpdatesShort = "Lista, muestra, aplica u omite actualizaciones"
 	CLIListShort    = "Lista las actualizaciones pendientes y las bloqueadas"
-	CLIShowShort    = "Muestra una actualización: sus etiquetas, sus archivos y su diff"
-	CLIShowLong     = "Muestra una actualización: sus etiquetas, sus archivos y su diff.\n\n" +
+	CLIShowShort    = "Muestra una actualización: sus capacidades, sus etiquetas, sus archivos y su diff"
+	CLIShowLong     = "Muestra una actualización: primero qué capacidades cambian en el comportamiento, " +
+		"después sus etiquetas, sus archivos y su diff.\n\n" +
 		"Si editaste la skill, muestra dos diffs: tus cambios (de la versión registrada a la instalada) y " +
 		"los del autor (de la versión registrada a upstream). Si la versión registrada ya no está en " +
 		"upstream, muestra solo el diff de la instalada a upstream y lo indica. Aplicar reemplaza tus " +
 		"cambios por la versión del autor.\n\n" +
 		"Con --json, cada diff va en su propio campo: installed_to_upstream, registered_to_installed y " +
-		"registered_to_upstream; el que no corresponde es null."
-	CLIApplyShort      = "Aplica actualizaciones tras tu confirmación"
-	CLIApplyLong       = "Muestra lo que va a aplicar y pide confirmación; la confirmación vale solo para los candidatos mostrados. --yes aprueba los candidatos pendientes en el momento de ejecutarse, sin mostrártelos antes. Sin terminal y sin --yes, se niega."
-	CLISkipShort       = "Omite la versión pendiente hasta que el autor publique otra"
-	CLIHistoryShort    = "Muestra lo que se aplicó, deshizo, omitió o recuperó"
-	CLIUndoShort       = "Deshace una actualización aplicada"
-	CLIRecoverShort    = "Restaura la versión anterior tras una operación interrumpida"
-	CLIRecoverLong     = "Resuelve una operación interrumpida: la revierte si no llegó a completarse o termina de cerrarla si ya se había completado. Sin ninguna operación pendiente, borra los restos incompletos: snapshots sin terminar y la copia de una instalación que se cortó."
-	CLISettingsShort   = "Muestra o cambia los ajustes"
-	CLISettingsShowS   = "Muestra los ajustes"
-	CLISettingsSetS    = "Cambia un ajuste: check_interval, notifications, ignore, language, ai_base_url, ai_model o ai_key_env"
-	CLIBackgroundShort = "Estado, activación o desactivación de la revisión en segundo plano"
-	CLIBgStatusShort   = "Muestra si la revisión en segundo plano está activa"
-	CLIBgEnableShort   = "Activa la revisión en segundo plano (timer de usuario de systemd)"
-	CLIBgDisableShort  = "Desactiva la revisión en segundo plano y borra sus unidades"
+		"registered_to_upstream; el que no corresponde es null. Además suma capabilities y unanalyzed."
+	CLIApplyShort              = "Aplica actualizaciones tras tu confirmación"
+	CLIApplyLong               = "Muestra lo que va a aplicar, qué cambia en el comportamiento (o una línea por skill con --all) y pide confirmación; la confirmación vale solo para los candidatos mostrados. --yes aprueba los candidatos pendientes en el momento de ejecutarse, sin mostrártelos antes. Sin terminal y sin --yes, se niega. Si pulsas ctrl+c o cierras la terminal durante una escritura, esa skill termina o se revierte y con --all no empieza la siguiente."
+	CLIInstallCapabilitiesNote = "Antes del diff muestra «Qué trae esta skill», con las capacidades detectadas por reglas sobre el texto."
+	CLISkipShort               = "Omite la versión pendiente hasta que el autor publique otra"
+	CLIHistoryShort            = "Muestra lo que se aplicó, deshizo, omitió o recuperó"
+	CLIUndoShort               = "Deshace una actualización aplicada"
+	CLIRecoverShort            = "Restaura la versión anterior tras una operación interrumpida"
+	CLIRecoverLong             = "Resuelve una operación interrumpida: la revierte si no llegó a completarse o termina de cerrarla si ya se había completado. Sin ninguna operación pendiente, borra los restos incompletos: snapshots sin terminar y la copia de una instalación que se cortó."
+	CLISettingsShort           = "Muestra o cambia los ajustes"
+	CLISettingsShowS           = "Muestra los ajustes"
+	CLISettingsSetS            = "Cambia un ajuste: check_interval, notifications, ignore, language, ai_base_url, ai_model o ai_key_env"
+	CLIBackgroundShort         = "Estado, activación o desactivación de la revisión en segundo plano"
+	CLIBgStatusShort           = "Muestra si la revisión en segundo plano está activa"
+	CLIBgEnableShort           = "Activa la revisión en segundo plano (timer de usuario de systemd)"
+	CLIBgDisableShort          = "Desactiva la revisión en segundo plano y borra sus unidades"
 
 	CLIFlagJSON     = "salida en JSON"
 	CLIFlagIfDue    = "revisa solo si ya pasó check_interval desde la última revisión exitosa"

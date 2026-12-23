@@ -4,6 +4,7 @@ import (
 	iofs "io/fs"
 	"os"
 
+	"github.com/Deca2242/skillhub/internal/shared/foldname"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
 
@@ -80,7 +81,14 @@ func NewProjectOpsWithCopyHooksForTest(guard paths.Guard, hooks ProjectCopyHooks
 // NewScannerWithLstat builds a Scanner whose per-entry Lstat goes through
 // lstat, to make an entry vanish between the listing and its inspection.
 func NewScannerWithLstat(guard paths.Guard, lstat func(string) (iofs.FileInfo, error)) *Scanner {
-	s := NewScanner(guard)
-	s.lstat = lstat
-	return s
+	return NewScannerWithOps(guard, ScannerOps{Lstat: lstat, Canonicalize: canonicalizePaths})
 }
+
+// The rules and the confinement macOS uses that are portable.
+var (
+	FoldsToGitForTest        = foldname.IsGit
+	AmbiguousExcludedForTest = ambiguousExcluded
+	AliasedLinkForTest       = aliasedLink
+	OpenInRootForTest        = openInRoot
+	FdRealPathForTest        = fdRealPath
+)

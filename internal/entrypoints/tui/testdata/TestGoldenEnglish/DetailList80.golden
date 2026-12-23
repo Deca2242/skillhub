@@ -26,5 +26,5 @@ Search: go-testing
 │   Codex, Gemini CLI, OpenCode and Pi: directly, without a link
 ╰──────────────────────────────────────────────────────────────────────────────╯
 d disable • e remove • l choose agents • enter see all • v view SKILL.md • x
-ignore • / search • f filter • g view by agent • w view by themes • ? help • q
-quit
+ignore • / search • f filter • g view by agent • w view by themes • y weight • ?
+help • q quit

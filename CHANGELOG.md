@@ -5,6 +5,47 @@ Notable changes to skillhub are recorded in this file, following
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+Version 4. Linux binaries for `amd64` and `arm64`; they also run inside Windows with WSL2. macOS and native Windows are not
+supported yet.
+
+### Added
+
+- Behavioral capabilities before the diff in `updates show`, `updates apply`, `skills install` and the terminal
+  interface: network, commands, scripts, executables, sensitive paths, credentials, allowed tools and sensitive
+  instructions, with file and line evidence, unread files and a separate line for mere mentions. Rule-based, never
+  presented as a proof of safety.
+- Estimated context weight (`tokens ≈ characters / 4`): `skills list --sort weight`, `skills weight [--agent <id>]
+  [--json]`, sorting by weight in the Skills tab (`y`) and each agent's always-loaded total in the agent selector
+  (`g`).
+- Detection of global skills with a similar purpose that some agent sees at once: `skills similar [--json]`, a
+  `similar` filter in `f` and a note in the skill panel. Informational only; it never proposes removing anything.
+- Install missing global skills from another machine's `npx skills` lock with `skills install --from-lock` and from
+  the source field of the Install tab, with validation, full review, one approval and one undo for the whole batch
+  (up to 25).
+- Update checking, review, apply, skip, undo and `recover` for skills installed from websites
+  (`/.well-known/agent-skills/`).
+- Install, review and update skills of public GitHub repositories without `gh`, or without a `gh` session, through `curl`
+  and without credentials. GitHub allows 60 requests per hour this way; when they run out, the message says when to retry.
+  `gh auth login` is still recommended for daily use and private repositories.
+
+### Changed
+
+- Pressing `ctrl+c`, sending `SIGTERM` or closing the terminal on the command line now cancels reads, checks and preparations immediately
+  (exit codes `130`, `143` and `129`), treats a signal during confirmation as “no”, lets an ongoing write finish or roll back
+  (with a 3-minute deadline) and stops `updates apply --all` before the next skill. A second `ctrl+c` or
+  `SIGTERM` exits immediately during a read or prompt and repeats the message during a write.
+- The terminal interface no longer cuts a write when it gets `SIGTERM` or its terminal closes: the write finishes or
+  rolls back, and then the app exits.
+- Confirming an update shows its risk and what changes in behavior, also for each skill of “apply all” and of a batch
+  from another machine's lock; it cannot be confirmed while that is still loading.
+
+### Fixed
+
+- Terminal interface: the Updates tab fits the window with skills that could not be checked, long texts say how much is
+  left (“1–20 of 25”), keys that do nothing are no longer offered, errors say what to do next and no Spanish text shows in English.
+
 ## [0.1.0] - 2026-12-22
 
 First public beta (`v0.1.0`). Linux binaries for `amd64` and `arm64`; they also run inside Windows with WSL2.

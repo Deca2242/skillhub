@@ -1,0 +1,23 @@
+skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Paso 2 de 4: revisa lo que trae
+│ ¿Instalar tidy?
+│ Viene de acme/tools. Revisa abajo sus archivos; después eliges en qué
+│ agentes queda disponible.
+│ Nada se instala hasta que confirmes el plan.
+│ Riesgo: ◆ revisar. Trae texto sospechoso o direcciones web que conviene leer
+│ antes.
+│ Lo que trae: trae archivos que no son texto, pide permisos nuevos para el
+│ agente y trae direcciones web o texto que conviene revisar.
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│
+│  Qué trae esta skill
+│    TRAE       Usa la red: example.com            SKILL.md:7
+│    TRAE       Ejecuta comandos: curl             SKILL.md:7
+│    TRAE       Scripts                            run.sh
+│  Sale de reglas sobre el texto; puede haber cosas que no detecte.
+│  1–5 de 37
+│
+╰──────────────────────────────────────────────────────────────────────────────╯
+enter elegir los agentes • ↑/↓ desplazar la revisión • esc cancelar

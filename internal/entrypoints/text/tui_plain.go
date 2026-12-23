@@ -29,8 +29,10 @@ type Summary struct {
 
 // The keys of every confirmation, with the details hidden and shown.
 var (
-	TUIConfirmKeys     = "[s] Sí  [n] No  [v] Ver detalles"
-	TUIConfirmKeysHide = "[s] Sí  [n] No  [v] Ocultar detalles"
+	TUIConfirmKeys            = "[s] Sí  [n] No  [v] Ver detalles"
+	TUIConfirmKeysHide        = "[s] Sí  [n] No  [v] Ocultar detalles"
+	TUIConfirmKeysApprove     = "[a] Aprobar avisos  [n] No  [v] Ver detalles"
+	TUIConfirmKeysApproveHide = "[a] Aprobar avisos  [n] No  [v] Ocultar detalles"
 	// TUIDetailsHelp is under the technical detail of a confirmation.
 	TUIDetailsHelp = "Detalle técnico: ↑/↓ desplazar • v ocultar detalles"
 )
@@ -275,6 +277,8 @@ var plainActions = map[string]string{
 	string(app.ActionReinstall): "reinstalar",
 	string(app.ActionRepair):    "reparar",
 	string(app.ActionCopy):      "copiar skills al proyecto",
+
+	string(app.ActionInstallBatch): "instalar",
 }
 
 func providerWarningLine(provider string) string {
@@ -473,6 +477,15 @@ func TUIPlanSummary(p app.Proposal, name AgentNamer) Summary {
 		}
 		s.Lines = append(s.Lines, tr("No cambia ninguna otra skill. ", "No other skill changes. ")+undoFromHistory)
 		reload()
+	case app.ActionInstallBatch:
+		names := LockBatchNames(p)
+		s.Question = fmt.Sprintf(tr("¿Instalar %s?", "Install %s?"), skillCount(len(names)))
+		s.Lines = []string{fmt.Sprintf(tr("Se instalan: %s.", "They are installed: %s."), tuiLockNames(names))}
+		if who != "" {
+			s.Lines = append(s.Lines, fmt.Sprintf(tr("Quedarán disponibles en %s.", "They will be available in %s."), who))
+		}
+		s.Lines = append(s.Lines, tr("No cambia ninguna otra skill. ", "No other skill changes. ")+undoFromHistory)
+		reload()
 	case app.ActionRepair:
 		s.Question = fmt.Sprintf(tr("¿%s?", "%s?"), lookup(plainRepairs, r.Repair))
 		first := tr("Corrige el problema que encontró Salud.", "Fixes the problem Health found.")
@@ -518,6 +531,9 @@ func TUIPlanSummary(p app.Proposal, name AgentNamer) Summary {
 		s.Lines = []string{
 			tr("Todo vuelve a como estaba antes de esa operación.", "Everything goes back to how it was before that operation."),
 			tr("Un deshacer no se puede deshacer, pero puedes repetir la operación.", "An undo cannot be undone, but you can repeat the operation."),
+		}
+		if names := LockBatchNames(p); p.Undo != nil && p.Undo.Of == string(app.ActionInstall) && len(names) > 1 {
+			s.Lines = append(s.Lines, fmt.Sprintf("%s: %s", skillCount(len(names)), tuiLockNames(names)))
 		}
 		if len(p.Reload) > 0 {
 			s.Lines = append(s.Lines, reloadIn(p.Reload, name))
@@ -589,6 +605,9 @@ func TUIDone(res app.Result, name AgentNamer) string {
 			key = p.Install.Key
 		}
 		first = fmt.Sprintf(tr("Listo: %s está instalada.", "Done: %s is installed."), SafeLine(key))
+	case app.ActionInstallBatch:
+		names := LockBatchNames(p)
+		first = fmt.Sprintf(tr("Listo: instaladas %s: %s.", "Done: installed %s: %s."), skillCount(len(names)), tuiLockNames(names))
 	case app.ActionCopy:
 		n := 0
 		if p.Copy != nil {
@@ -837,6 +856,10 @@ func TUIOperationDid(action domain.HistoryAction, op app.OperationView) string {
 		return TUIHistoryFailedV2
 	}
 	what := JoinNames(op.Keys)
+	// An install of several skills (another machine's lock) says how many.
+	if op.Action == string(app.ActionInstall) && len(op.Keys) > 1 {
+		what = fmt.Sprintf("%s: %s", skillCount(len(op.Keys)), what)
+	}
 	if what == "" && op.Label != "" {
 		what = SafeLine(op.Label)
 		if op.ProjectDir != "" {
@@ -923,7 +946,7 @@ var (
 		"(3) Elige los agentes: marcas en cuáles queda disponible.\n" +
 		"(4) Confirma: lees el resumen y respondes sí o no. Se deshace con z enseguida, o desde el Historial (h).\n\n" +
 		"Pulsa enter para empezar."
-	TUIInstallSourceHelp = "Escribe de dónde la traigo. De GitHub: owner/repo, owner/repo@skill, owner/repo/ruta o la URL github.com/o/r/tree/ref/ruta. De un sitio web que publica skills: https://sitio, https://sitio/ruta o https://sitio@skill."
+	TUIInstallSourceHelp = "Escribe de dónde la traigo. De GitHub: owner/repo, owner/repo@skill, owner/repo/ruta o la URL github.com/o/r/tree/ref/ruta. De un sitio web que publica skills: https://sitio, https://sitio/ruta o https://sitio@skill. De otra máquina: la ruta de su lock de npx skills, que empiece por /, ~/, ./ o ../."
 )
 
 var installSteps = []string{"de dónde la traigo", "revisa lo que trae", "elige los agentes", "confirma"}
@@ -1053,8 +1076,14 @@ var (
 
 // The keys under a diff, and on Instalar before it starts.
 var (
-	TUIKeysDiff         = "↑/↓ desplazar • a aplicar esta • o omitir esta versión • esc volver"
-	TUIKeysDiffSplit    = "↑/↓ desplazar • v cambiar vista • a aplicar esta • o omitir esta versión • esc volver"
+	TUIKeysDiff             = "↑/↓ desplazar • a aplicar esta • o omitir esta versión • esc volver"
+	TUIKeysDiffSplit        = "↑/↓ desplazar • v cambiar vista • a aplicar esta • o omitir esta versión • esc volver"
+	TUIKeysDiffBlocked      = "↑/↓ desplazar • esc volver"
+	TUIKeysDiffBlockedSplit = "↑/↓ desplazar • v cambiar vista • esc volver"
+	TUIKeysSkillDetailBack  = "enter/esc volver"
+	// TUINotesCut ends a list of notes that does not fit in the window.
+	TUINotesCut         = "… (agranda la ventana para ver el resto)"
+	TUIProjectWord      = "proyecto"
 	TUIKeysInstallStart = "enter empezar • r revisar ahora • ? ayuda • q salir"
 )
 

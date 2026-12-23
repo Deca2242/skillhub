@@ -1,0 +1,19 @@
+skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)   h historial • c ajustes
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│
+│  Paso 1 de 4: de dónde la traigo
+│  Desde ~/copy/.skill-lock.json · 6 skills
+│  Marcadas: 4 (máximo 25 por vez)
+│  Versión: actual (v: la registrada en el lock)
+│  > [x] go-testing-pro  github acme/skills  se puede instalar
+│    [x] tui-design      github acme/skills  se puede instalar
+│    [x] zz-old          github acme/skills  se puede instalar
+│    [ ] ui-taste        web uizze.sh  web: márcala si la quieres
+│    [ ] deploy          github acme/skills  no instalable: fija el ref v2
+│    [x] viejo           github acme/gone  se puede instalar
+│
+│  go-testing-pro · github acme/skills
+│  se puede instalar
+│
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+↑/↓ mover • espacio marcar • v versión • enter preparar • esc cancelar

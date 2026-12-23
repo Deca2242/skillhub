@@ -103,7 +103,8 @@ func (m *Model) skillsPrefix() string {
 	}
 	visSummary := ansi.Truncate(text.TUISkillsVisibilitySummary(m.currentVisibilityCounts()), w, "…")
 	prefix := m.styles.muted.Render(summary) + "\n" +
-		m.styles.muted.Render(visSummary) + "\n"
+		m.styles.muted.Render(visSummary) + "\n" +
+		m.agentFilterWeightPrefix(w)
 	if m.mode == modeFilter {
 		prefix += m.filterInput.View() + "\n"
 	} else if q := m.filterInput.Value(); q != "" {
@@ -136,12 +137,22 @@ func (m *Model) currentVisibilityCounts() text.SkillVisibilityCounts {
 // are global.
 func (m *Model) buildSkillsDisplay() ([]listItem, int) {
 	var global, project []listItem
+	nameW := 0
+	if m.sortByWeight {
+		nameW = m.weightNameWidth(m.skillRows, max(20, m.width)-4, 0)
+	}
 	for _, r := range m.skillRows {
+		name := m.rowName(r)
+		short := m.rowShort(r)
+		if m.sortByWeight {
+			name = m.weightRowText(r, nameW)
+			short = ""
+		}
 		item := listItem{
 			icon:  r.Kind.Icon(),
 			style: m.styles.icons[r.Kind],
-			name:  m.rowName(r),
-			short: m.rowShort(r),
+			name:  name,
+			short: short,
 		}
 		if r.Project != nil {
 			project = append(project, item)
@@ -212,7 +223,11 @@ func (m *Model) syncSkillsScroll() {
 		return
 	}
 	items, displayCursor := m.skillsDisplayItems()
-	rows := m.splitListRows(m.skillsPrefix(), max(20, m.width) >= wideLayout, m.panelLines)
+	beside := max(20, m.width) >= wideLayout && !m.sortByWeight
+	rows := m.splitListRows(m.skillsPrefix(), beside, m.panelLines)
+	if m.sortByWeight {
+		rows = max(1, rows-len(m.weightNoteLines(max(20, m.width)-4)))
+	}
 	top := min(m.listTop, headingTop(items, displayCursor))
 	m.listTop = clampListTop(top, displayCursor, len(items), rows)
 }
@@ -239,6 +254,9 @@ func headingTop(items []listItem, cursor int) int {
 func (m *Model) renderSkills() string {
 	prefix := m.skillsPrefix()
 	if len(m.skillRows) == 0 {
+		if m.similarFilter {
+			return prefix + m.listTitle() + "\n" + m.similarEmptyText()
+		}
 		if len(m.allRows) > 0 {
 			return prefix + m.listTitle() + "\n" + text.TUISkillsNoneShown
 		}
@@ -249,9 +267,18 @@ func (m *Model) renderSkills() string {
 	}
 	items, displayCursor := m.skillsDisplayItems()
 	list := func(width, height int) []string {
+		noteLines := m.weightNoteLines(width)
+		if len(noteLines) > 0 {
+			listH := max(2, height-len(noteLines))
+			lines := m.listLines(m.listTitle(), items, displayCursor, m.listTop, width, listH)
+			for _, nl := range noteLines {
+				lines = append(lines, m.styles.muted.Render(nl))
+			}
+			return lines
+		}
 		return m.listLines(m.listTitle(), items, displayCursor, m.listTop, width, height)
 	}
-	return m.split(prefix, max(20, m.width) >= wideLayout, list, m.panelLines)
+	return m.split(prefix, max(20, m.width) >= wideLayout && !m.sortByWeight, list, m.panelLines)
 }
 
 // listTitle heads the Skills list with the filters shown and its rows.
@@ -260,15 +287,31 @@ func (m *Model) listTitle() string {
 	if m.agentFilter != "" {
 		agent = text.SafeLine(m.app.AgentName(m.agentFilter))
 	}
+	if m.sortByWeight {
+		if agent == "" && m.stateFilter == text.FilterAll && !m.similarFilter {
+			return text.WeightListTitle(len(m.skillRows))
+		}
+		base := text.TUISkillsListTitle(agent, m.stateFilter, len(m.skillRows))
+		if m.similarFilter {
+			base = text.TUISkillsListTitleSimilar(agent, len(m.skillRows))
+		}
+		return text.TUIWeightListTitleFiltered(base)
+	}
+	if m.similarFilter {
+		return text.TUISkillsListTitleSimilar(agent, len(m.skillRows))
+	}
 	return text.TUISkillsListTitle(agent, m.stateFilter, len(m.skillRows))
 }
 
 // split lays out a list and its panel in the room the header and the
 // footer leave: beside each other, or the panel under the list.
 func (m *Model) split(prefix string, beside bool, list func(width, height int) []string, panel func(width int) []string) string {
+	return m.splitWithExtra(prefix, 0, beside, list, panel)
+}
+
+func (m *Model) splitWithExtra(prefix string, extraH int, beside bool, list func(width, height int) []string, panel func(width int) []string) string {
 	w := max(20, m.width)
-	room := m.height - 1 - lipgloss.Height(m.renderFooter()) - strings.Count(prefix, "\n")
-	room = max(8, room)
+	room := m.splitRoom(prefix, extraH)
 	if beside {
 		lw := max(30, w*2/5)
 		if m.screen == ScreenSkills && m.themed() {
@@ -328,9 +371,12 @@ type listItem struct {
 }
 
 func (m *Model) splitListHeight(prefix string, beside bool, panel func(width int) []string) int {
+	return m.splitListHeightWithExtra(prefix, 0, beside, panel)
+}
+
+func (m *Model) splitListHeightWithExtra(prefix string, extraH int, beside bool, panel func(width int) []string) int {
 	w := max(20, m.width)
-	room := m.height - 1 - lipgloss.Height(m.renderFooter()) - strings.Count(prefix, "\n")
-	room = max(8, room)
+	room := m.splitRoom(prefix, extraH)
 	if beside {
 		return max(1, room-2)
 	}
@@ -503,6 +549,7 @@ func (m *Model) panelLines(width int) []string {
 		s, _ := m.skillByID(row.ID)
 		desc = s.Description
 		lines = append(lines, m.insightLines(row, wrap)...)
+		lines = append(lines, m.similarLines(s.ID, wrap)...)
 		acts := m.actions[row.ID]
 		situation, rec := m.guide(row, s, acts)
 		if situation != "" {
@@ -519,7 +566,11 @@ func (m *Model) panelLines(width int) []string {
 			mgmtState = text.TUIStateDisabledHand
 		}
 		lines = append(lines, m.skillLines(s, mgmtState, wrap)...)
-		for _, p := range text.TUIPlainProblems(s.State, s.Issues) {
+		problems := text.TUIPlainProblems
+		if m.webSites[s.ID] != "" {
+			problems = text.WebPlainProblems
+		}
+		for _, p := range problems(s.State, s.Issues) {
 			for _, l := range wrap(p) {
 				lines = append(lines, m.styles.problem.Render(l))
 			}
@@ -755,7 +806,7 @@ func (m *Model) skillsKeys() string {
 		keys = append(keys, text.TUIKeyFoldTheme)
 	}
 	keys = append(keys, m.aiKeys()...)
-	keys = append(keys, text.TUIKeyFind, text.TUIKeyStates, text.TUIKeyByAgent, m.viewToggleKey(), text.TUIKeyHelp, text.TUIKeyQuit)
+	keys = append(keys, text.TUIKeyFind, text.TUIKeyStates, text.TUIKeyByAgent, m.viewToggleKey(), m.weightSortKey(), text.TUIKeyHelp, text.TUIKeyQuit)
 	return strings.Join(keys, " • ")
 }
 
@@ -913,7 +964,11 @@ func (m *Model) guide(row SkillRow, s domain.Skill, acts app.SkillActions) (stri
 	case len(acts.BrokenLinks) > 0 && !fixedByAdoptOff(acts):
 		return text.TUIPanelLinksInDoctor(len(acts.BrokenLinks)), offered("4")
 	case s.State == domain.StateUpdateAvailable:
-		return text.TUIGuideUpdate, panelAction{"2", text.TUIActionSeeUpdate, text.TUIKeySeeUpdate}
+		guide := text.TUIGuideUpdate
+		if m.webSites[s.ID] != "" {
+			guide = text.WebGuideUpdate()
+		}
+		return guide, panelAction{"2", text.TUIActionSeeUpdate, text.TUIKeySeeUpdate}
 	case acts.Provider != "":
 		return text.TUIGuideProvider(acts.Provider), panelAction{}
 	case m.isManual(s):
@@ -1039,6 +1094,9 @@ func (m *Model) handleSkillsKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.C
 	case keyToggleView:
 		m.toggleSkillsView()
 		return m, nil
+	case keySortWeight:
+		m.toggleWeightSort()
+		return m, nil
 	case keyEditThemes:
 		return m.openThemeEdit()
 	case keyAISummary:
@@ -1109,6 +1167,9 @@ func (m *Model) refreshSkillsTable() {
 			}
 		}
 		filtered = append(filtered, r)
+	}
+	if m.sortByWeight {
+		m.sortRowsByWeight(filtered)
 	}
 	m.skillRows = filtered
 	selected, hadSelected := m.cursorEntry()

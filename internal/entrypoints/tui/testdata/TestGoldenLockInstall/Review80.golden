@@ -1,0 +1,19 @@
+skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)
+╭──────────────────────────────────────────────────────────────────────────────╮
+│
+│  Paso 2 de 4: revisa lo que trae
+│  Revisión: 3 skills · 1 queda fuera
+│  > go-testing-pro  igual que en la otra máquina · ◆ revisar
+│    tui-design      igual que en la otra máquina · ◆ revisar
+│    viejo           quedó fuera: el repositorio acme/gone no existe en GitH…
+│    zz-old          cambió desde entonces · ◆ revisar
+│
+│  go-testing-pro  (github acme/skills)
+│    Versión: commit 0a6e36ae210d; igual que en la otra máquina
+│    Riesgo: permisos nuevos
+│  Qué trae esta skill
+│  Sin capacidades detectadas. Eso no significa que sea segura: lee el diff.
+│  Sale de reglas sobre el texto; puede haber cosas que no detecte.
+│
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ skill • pgup/pgdn detalle • enter contenido • i agentes • esc volver

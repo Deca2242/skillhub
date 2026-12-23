@@ -6,7 +6,6 @@ import (
 	iofs "io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -32,7 +31,7 @@ func (f *FileOps) CreateExclusive(path string, perm iofs.FileMode) (err error) {
 		return &iofs.PathError{Op: "create", Path: dir, Err: err}
 	}
 	defer func() { err = errors.Join(err, unix.Close(dfd)) }()
-	real, err := os.Readlink("/proc/self/fd/" + strconv.Itoa(dfd))
+	real, err := fdRealPath(dfd)
 	if err == nil {
 		err = f.guard.Check(real)
 	}
@@ -45,7 +44,7 @@ func (f *FileOps) CreateExclusive(path string, perm iofs.FileMode) (err error) {
 	}
 	err = unix.Close(fd)
 	if err == nil {
-		err = unix.Fsync(dfd)
+		err = fsyncFD(dfd)
 	}
 	if err != nil {
 		return &iofs.PathError{Op: "create", Path: clean, Err: err}

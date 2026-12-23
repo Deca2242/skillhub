@@ -6,7 +6,7 @@ skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)   h historial �
 │ deshacer lo último • r revisar ahora • ? ayuda • q salir
 │ Listas: ↑/↓ mover • PgUp/PgDn una página • home/end inicio y fin
 │ 1 Skills: / buscar • f filtrar • g ver por agente • w temas o lista • v ver SKILL.md • l elegir
-│ agentes • d desactivar • a activar • e eliminar
+│ agentes • d desactivar • a activar • e eliminar • y peso
 │ 1 Skills: o desactivarla de verdad (OFF/) • p arreglar el enlace roto • x ignorar o dejar de
 │ ignorar (filtro ignoradas) • t temas • enter ver todo
 │ Fuera: skills de proveedor, plugins de Claude Code, gentle-ai y de proyecto.

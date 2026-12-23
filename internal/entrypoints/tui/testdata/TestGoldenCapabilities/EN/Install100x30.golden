@@ -1,0 +1,29 @@
+skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h history • c settings
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Step 2 of 4: review what it brings
+│ Install tidy?
+│ It comes from acme/tools. Review its files below; then you choose which agents it is available
+│ in.
+│ Nothing is installed until you confirm the plan.
+│ Risk: ◆ review. Brings suspicious text or web addresses worth reading first.
+│ What it brings: brings files that are not text, asks for new permissions for the agent and
+│ brings web addresses or text worth reviewing.
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│
+│  What this skill brings
+│    BRINGS     Uses network: example.com          SKILL.md:7
+│    BRINGS     Runs commands: curl                SKILL.md:7
+│    BRINGS     Scripts                            run.sh
+│  Based on text rules; some things may go undetected.
+│
+│  Review of tidy (acme/tools, commit 737cfe53deb6, tree 4848f575b6ab)
+│  Labels: files that are not text, new permissions, suspicious text
+│  Every install carries the label “new permissions”: the whole skill is new on this machine, so
+│  each file counts as a permission it did not have before.
+│  Files:
+│    SKILL.md    added 100644
+│  1–12 of 36
+│
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+enter choose the agents • ↑/↓ scroll the review • esc cancel

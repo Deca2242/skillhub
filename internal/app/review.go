@@ -44,8 +44,9 @@ var errRegisteredGone = errors.New("the registered version is no longer upstream
 // skill the user edited, it reads the registered version by its tree SHA
 // and returns the user's and the author's changes apart; when upstream no
 // longer holds that version, it returns the installed → upstream diff and
-// says so. Any other candidate gets the diff Diff returns. It changes
-// nothing.
+// says so. A website publishes no earlier version, so an edited website skill
+// gets that same diff without asking GitHub: its FromSHA is a digest, not a
+// tree. Any other candidate gets the diff Diff returns. It changes nothing.
 func (a *App) DiffForReview(ctx context.Context, c domain.UpdateCandidate) (ReviewDiff, error) {
 	name, isLock := strings.CutPrefix(c.Target, domain.LockID(""))
 	if !isLock || !slices.Contains(c.Labels, domain.LabelLocallyModified) {
@@ -54,6 +55,13 @@ func (a *App) DiffForReview(ctx context.Context, c domain.UpdateCandidate) (Revi
 			return ReviewDiff{}, err
 		}
 		return ReviewDiff{Installed: diffs}, nil
+	}
+	if c.Web != nil {
+		diffs, err := a.Diff(ctx, c)
+		if err != nil {
+			return ReviewDiff{}, err
+		}
+		return ReviewDiff{LocallyModified: true, Installed: diffs}, nil
 	}
 
 	repo, registered, err := a.registeredTree(ctx, name, c.FromSHA)

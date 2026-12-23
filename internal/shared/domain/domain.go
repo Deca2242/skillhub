@@ -54,6 +54,13 @@ type Skill struct {
 	// outside code blocks. They feed the theme classification (design-v3
 	// 5.2) and stay out of the JSON contract of scan.
 	Headings []string `json:"-"`
+	// SkillMDRunes is the length in Unicode runes of the full SKILL.md file.
+	// It feeds context-weight estimation and stays out of the JSON contract of scan.
+	SkillMDRunes int `json:"-"`
+	// ModelInvocationOff reports whether the frontmatter sets
+	// disable-model-invocation to boolean true. Non-boolean values count as
+	// false. It stays out of the JSON contract of scan.
+	ModelInvocationOff bool `json:"-"`
 }
 
 // Origin is where a skill comes from. Exactly the field that matches Kind is
@@ -139,6 +146,16 @@ type UpdateCandidate struct {
 	State               CandidateState   `json:"state"`
 	// BlockReason is set only when State is CandidateBlocked.
 	BlockReason BlockReason `json:"block_reason,omitempty"`
+	// Web is set only for updates from a website's well-known index.
+	Web *WebUpdate `json:"web,omitempty"`
+}
+
+// WebUpdate holds the well-known digest and source URL of a website skill
+// update candidate.
+type WebUpdate struct {
+	FromDigest string `json:"from_digest"`
+	ToDigest   string `json:"to_digest"`
+	SourceURL  string `json:"source_url"`
 }
 
 // FileChange is one file that differs between the installed folder and the
@@ -324,9 +341,17 @@ type LockEntry struct {
 	Ref string `json:"ref,omitempty"`
 	// Commit is the installed commit SHA, set only when the entry carries
 	// one (npx skills 1.9.0 and later, skills-cli-internals.md fact 13).
-	Commit      string `json:"commit,omitempty"`
-	InstalledAt string `json:"installed_at"`
-	UpdatedAt   string `json:"updated_at"`
+	Commit string `json:"commit,omitempty"`
+	// SourceBaseURL is the website URL of a well-known entry (sourceBaseUrl).
+	// It stays out of JSON serialization so public and persisted records keep
+	// their existing shape.
+	SourceBaseURL string `json:"-"`
+	// WellKnownDigest is the digest of a well-known entry (wellKnownDigest).
+	// It stays out of JSON serialization so public and persisted records keep
+	// their existing shape.
+	WellKnownDigest string `json:"-"`
+	InstalledAt     string `json:"installed_at"`
+	UpdatedAt       string `json:"updated_at"`
 	// Raw is the exact JSON of the entry, what a snapshot keeps as
 	// Snapshot.LockEntryBefore.
 	Raw json.RawMessage `json:"raw"`

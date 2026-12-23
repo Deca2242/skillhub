@@ -28,8 +28,11 @@ const (
 	// ActionReinstall installs again, from its source, a skill whose lock
 	// entry has no folder: Doctor's reinstall repair (L49).
 	ActionReinstall Action = "reinstall"
-	ActionRepair    Action = "repair"
-	ActionUndo      Action = "undo"
+	// ActionInstallBatch installs several skills of another machine's lock as
+	// one operation (lockinstall.go).
+	ActionInstallBatch Action = "install-batch"
+	ActionRepair       Action = "repair"
+	ActionUndo         Action = "undo"
 	// ActionCopy copies skills of another project or of the global store into
 	// the current project (copy.go).
 	ActionCopy Action = "copy"
@@ -56,6 +59,8 @@ type Request struct {
 	// Install is the reviewed revision, its targets and the time the lock
 	// entry records.
 	Install *InstallRequest `json:"install,omitempty"`
+	// Lock is the prepared batch of an install from another machine's lock.
+	Lock *LockInstallRequest `json:"lock,omitempty"`
 	// Finding, Repair and Canonical choose a Doctor repair.
 	Finding   string `json:"finding,omitempty"`
 	Repair    string `json:"repair,omitempty"`
@@ -108,6 +113,22 @@ type InstallRequest struct {
 	At       time.Time `json:"at"`
 }
 
+// LockInstallRequest is a batch install as the user approves it: the prepared
+// revisions sorted by key, the targets, the time the lock entries record and
+// the token of the preparation that staged them.
+type LockInstallRequest struct {
+	Token     string     `json:"token"`
+	Revisions []Revision `json:"revisions"`
+	Targets   []string   `json:"targets"`
+	At        time.Time  `json:"at"`
+}
+
+// LockInstallPreview is a batch install plan, one preview per skill, sorted by
+// key.
+type LockInstallPreview struct {
+	Skills []InstallPreview
+}
+
 // Revision is a skill of GitHub or of a website resolved and prepared for
 // review, exactly as an update is (docs/design-v2.md section 7): its files,
 // labels and reviewed tree. Prepared is what the install planner takes back.
@@ -149,6 +170,7 @@ type Proposal struct {
 	Toggle  *TogglePreview
 	Remove  *RemovePreview
 	Install *InstallPreview
+	Batch   *LockInstallPreview
 	Repair  *RepairPreview
 	Undo    *UndoPreview
 	Copy    *CopyPreview

@@ -119,7 +119,7 @@ func TestUseLanguageIgnoresAnUnknownLanguage(t *testing.T) {
 // translatedFiles are the files of this package whose texts are fully
 // translated; each must stay without pending texts. Add a file here when its
 // translation is complete.
-var translatedFiles = []string{"catalog.go", "copy.go", "tui_copy.go", "cli_inline.go", "cli_messages.go", "manage.go", "recover.go", "safe.go", "skillshow.go", "skillthemes.go", "text.go", "themes.go", "tui_activity.go", "tui_catalog.go", "tui_compare.go", "tui_document.go", "tui_inline.go", "tui_manage.go", "tui_messages.go", "tui_nav.go", "tui_plain.go", "tui_search.go", "tui_themes.go", "tui_updates.go", "tui_visibility.go", "unread.go"}
+var translatedFiles = []string{"capabilities.go", "catalog.go", "copy.go", "interrupt.go", "lockinstall.go", "tui_lockinstall.go", "tui_copy.go", "cli_inline.go", "cli_messages.go", "manage.go", "recover.go", "safe.go", "similar.go", "skillshow.go", "skillthemes.go", "text.go", "themes.go", "tui_activity.go", "tui_capabilities.go", "tui_catalog.go", "tui_compare.go", "tui_document.go", "tui_inline.go", "tui_manage.go", "tui_messages.go", "tui_nav.go", "tui_plain.go", "tui_search.go", "tui_themes.go", "tui_updates.go", "tui_visibility.go", "tui_weight.go", "unread.go", "web.go", "weight.go"}
 
 // notUserText lists package-level names whose string literals are not texts
 // the user reads. Each entry says why.
@@ -127,7 +127,11 @@ var notUserText = map[string]string{}
 
 // notUserLiterals lists literals inside functions that are not texts the user
 // reads (formats of data, not words). Each entry says why.
-var notUserLiterals = map[string]string{}
+var notUserLiterals = map[string]string{
+	"lockAdd":        "a plan step kind",
+	"lockRemove":     "a plan step kind",
+	"lockRemoveLast": "a plan step kind",
+}
 
 // helpers are the functions that choose between a Spanish and an English
 // literal when called, so a literal that is their argument is translated.

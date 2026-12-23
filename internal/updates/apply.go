@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Deca2242/skillhub/internal/shared/critical"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
@@ -20,8 +21,8 @@ type applier interface {
 	target() domain.UpdateCandidate
 	// snapshot copies what the apply replaces (step 7).
 	snapshot(id string, now time.Time) (snapshotRecord, error)
-	// change applies and verifies (steps 8 and 9).
-	change(now time.Time) error
+	// change applies and verifies (steps 8 and 9) using the critical context.
+	change(ctx context.Context, now time.Time) error
 }
 
 // plan is a revalidated apply of a lock skill.
@@ -75,6 +76,10 @@ func (s *Service) Apply(ctx context.Context, a Approval) (ApplyResult, error) {
 	}
 	c := st.Candidates[i]
 	res.Target = c.Target
+	if err := ctx.Err(); err != nil {
+		res.Outcome, res.Err = OutcomeRejected, err
+		return res, err
+	}
 	var ap applier
 	if isCloneTarget(c.Target) {
 		p, err := s.revalidateClone(ctx, c, a)
@@ -89,7 +94,12 @@ func (s *Service) Apply(ctx context.Context, a Approval) (ApplyResult, error) {
 		}
 		ap = p
 	}
-	res.SnapshotID, err = s.apply(&st, i, ap)
+	var entered bool
+	res.SnapshotID, entered, err = s.apply(ctx, &st, i, ap)
+	if !entered && (errors.Is(err, critical.ErrRefused) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+		res.Outcome, res.Err = OutcomeRejected, err
+		return res, err
+	}
 	return finish(err)
 }
 
@@ -164,8 +174,12 @@ func (s *Service) revalidate(c domain.UpdateCandidate, a Approval) (plan, error)
 		return plan{}, rejected(ports.ErrUnsupportedLockVersion, "the skills lock is version %d", lock.Version)
 	}
 	entry, ok := findEntry(lock, name)
-	if !ok || entry.SkillFolderHash != c.FromSHA {
-		return plan{}, rejected(ErrLockEntryChanged, "%s no longer records %s", name, c.FromSHA)
+	if !ok || !recordsStart(c, entry) {
+		from := c.FromSHA
+		if c.Web != nil {
+			from = c.Web.FromDigest
+		}
+		return plan{}, rejected(ErrLockEntryChanged, "%s no longer records %s", name, from)
 	}
 	meta, err := s.stagedMeta(c)
 	if errors.Is(err, errNoStagedRef) {
@@ -176,6 +190,9 @@ func (s *Service) revalidate(c domain.UpdateCandidate, a Approval) (plan, error)
 	}
 	if entry.Ref != meta.Ref {
 		return plan{}, rejected(ErrLockEntryChanged, "%s has ref %q, staged at %q", name, entry.Ref, meta.Ref)
+	}
+	if now := entryMeta(entry); now.Site != meta.Site {
+		return plan{}, rejected(ErrLockEntryChanged, "%s is of %q, staged from %q", name, now.Site, meta.Site)
 	}
 	return plan{s: s, candidate: c, name: name, folder: folder, lock: lock, entry: entry}, nil
 }
@@ -195,44 +212,69 @@ func (p plan) snapshot(id string, now time.Time) (snapshotRecord, error) {
 	})
 }
 
-func (p plan) change(now time.Time) error {
-	if err := p.s.replace(p, now); err != nil {
+func (p plan) change(ctx context.Context, now time.Time) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := p.s.replace(ctx, p, now); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return p.s.verify(p)
 }
 
-// apply runs steps 7 to 10 and returns the snapshot id.
-func (s *Service) apply(st *domain.PersistedState, i int, ap applier) (string, error) {
+// apply runs steps 7 to 10 and returns the snapshot id. entered reports
+// whether critical.Enter succeeded and the first write could begin.
+func (s *Service) apply(ctx context.Context, st *domain.PersistedState, i int, ap applier) (string, bool, error) {
 	c := ap.target()
 	now := s.d.Clock.Now()
 	snapID, err := s.newSnapshotID(now, c.Target)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	op := domain.Operation{
 		ID: "apply-" + snapID, Kind: domain.OperationApply, Target: c.Target,
 		CandidateID: c.ID, RestoreSnapshotID: snapID, StartedAt: now,
 	}
+	// Enter the critical section right before the first write (RecordOperation);
+	// everything before this point stays cancelable.
+	ctx, done, err := critical.Enter(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	defer done()
 	// Step 7: the operation record goes first; until the snapshot is whole,
 	// the store does not change.
 	if err := s.d.State.RecordOperation(op); err != nil {
-		return "", fmt.Errorf("record the operation: %w", err)
+		return "", true, fmt.Errorf("record the operation: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return "", true, s.abandon(op, c, now, err)
 	}
 	snap, err := ap.snapshot(snapID, now)
 	if err != nil {
-		return "", s.abandon(op, c, now, err)
+		return "", true, s.abandon(op, c, now, err)
 	}
 
 	// Steps 8 and 9; any failure, including saving the outcome, reverts.
 	// The target is up to date with the candidate it now runs; a revert puts
 	// the previous result back.
 	prevResults := st.Results
-	err = ap.change(now)
+	if err = ctx.Err(); err == nil {
+		err = ap.change(ctx, now)
+	}
+	if err == nil {
+		err = ctx.Err()
+	}
 	if err == nil {
 		st.Candidates[i].State = domain.CandidateApplied
 		st.Results = withResult(st.Results, c.Target, &domain.TargetResult{State: domain.StateUpToDate, CheckedAt: now})
 		err = s.d.State.Save(*st)
+	}
+	if err == nil {
+		err = ctx.Err()
 	}
 	if err == nil {
 		err = s.d.State.AppendJournal(domain.HistoryEntry{
@@ -253,16 +295,16 @@ func (s *Service) apply(st *domain.PersistedState, i int, ap applier) (string, e
 			st.Candidates[i].State, st.Candidates[i].BlockReason = domain.CandidateBlocked, domain.BlockLocalCommits
 		}
 		st.Results = prevResults
-		return "", s.revert(op, snap, *st, c, now, err)
+		return "", true, s.revert(op, snap, *st, c, now, err)
 	}
 	s.discardStaging(c)
 	s.prune(c.Target)
-	return snapID, nil
+	return snapID, true, nil
 }
 
 // replace swaps the staged copy in for the installed folder and rewrites the
 // lock entry (step 8).
-func (s *Service) replace(p plan, now time.Time) error {
+func (s *Service) replace(ctx context.Context, p plan, now time.Time) error {
 	files := s.d.Files
 	c := p.candidate
 	tmp := s.tmpRoot()
@@ -277,14 +319,19 @@ func (s *Service) replace(p plan, now time.Time) error {
 	if err := s.lockStable(p); err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := files.Rename(p.folder, old); err != nil {
 		return fmt.Errorf("move the installed folder aside: %w", err)
 	}
 	if err := files.Rename(next, p.folder); err != nil {
 		return fmt.Errorf("put the new folder in place: %w", err)
 	}
-	err := s.d.Lock.UpdateEntry(p.name, ports.LockEntryUpdate{FolderHash: c.ToSHA, UpdatedAt: now, Commit: c.ToCommit})
-	if err != nil {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := s.d.Lock.UpdateEntry(p.name, lockUpdate(c, now)); err != nil {
 		return fmt.Errorf("update the lock entry: %w", err)
 	}
 	if err := files.RemoveTree(tmp); err != nil {
@@ -332,10 +379,41 @@ func (s *Service) verify(p plan) error {
 	if err != nil {
 		return fmt.Errorf("%w: read the skills lock: %w", ErrVerifyFailed, err)
 	}
-	if entry, ok := findEntry(lock, p.name); !ok || entry.SkillFolderHash != c.ToSHA {
+	if entry, ok := findEntry(lock, p.name); !ok || !recordsUpdate(c, entry) {
 		return fmt.Errorf("%w: the lock entry does not record %s", ErrVerifyFailed, c.ToSHA)
 	}
 	return nil
+}
+
+// recordsStart reports whether e still records the version c was staged
+// from: the tree of a GitHub skill, or the digest of a website one.
+func recordsStart(c domain.UpdateCandidate, e domain.LockEntry) bool {
+	if c.Web != nil {
+		return recordsWeb(e, c.Web.FromDigest)
+	}
+	return e.SkillFolderHash == c.FromSHA
+}
+
+// recordsUpdate reports whether e records what applying c writes.
+func recordsUpdate(c domain.UpdateCandidate, e domain.LockEntry) bool {
+	if c.Web != nil {
+		return recordsWeb(e, c.Web.ToDigest) && e.SourceURL == c.Web.SourceURL
+	}
+	return e.SkillFolderHash == c.ToSHA
+}
+
+// recordsWeb reports whether e is a website entry, which records no tree
+// hash, at digest.
+func recordsWeb(e domain.LockEntry, digest string) bool {
+	return e.SourceType == sourceTypeWellKnown && e.SkillFolderHash == "" && e.WellKnownDigest == digest
+}
+
+// lockUpdate is what applying c writes into its lock entry.
+func lockUpdate(c domain.UpdateCandidate, now time.Time) ports.LockEntryUpdate {
+	if c.Web != nil {
+		return ports.LockEntryUpdate{WebDigest: c.Web.ToDigest, SourceURL: c.Web.SourceURL, UpdatedAt: now}
+	}
+	return ports.LockEntryUpdate{FolderHash: c.ToSHA, UpdatedAt: now, Commit: c.ToCommit}
 }
 
 // abandon closes an apply that failed before the store changed: it clears
@@ -348,7 +426,9 @@ func (s *Service) abandon(op domain.Operation, c domain.UpdateCandidate, now tim
 }
 
 // revert puts the snapshot back after a failed apply, then closes the
-// operation. When the revert fails, the record stays for Recover.
+// operation. When the revert fails, the record stays for Recover. It only
+// touches local files and takes no context, so an expired deadline cannot
+// stop it.
 func (s *Service) revert(op domain.Operation, snap snapshotRecord, st domain.PersistedState, c domain.UpdateCandidate, now time.Time, cause error) error {
 	if _, err := s.restore(snap, appliedBy(c)); err != nil {
 		return errors.Join(cause, fmt.Errorf("revert from snapshot %s failed; run recover: %w", snap.ID, err))
@@ -371,7 +451,7 @@ func (s *Service) revert(op domain.Operation, snap snapshotRecord, st domain.Per
 // appliedBy accepts a lock entry an apply of c wrote, so reverting it never
 // undoes what another tool wrote meanwhile.
 func appliedBy(c domain.UpdateCandidate) func(domain.LockEntry) bool {
-	return func(e domain.LockEntry) bool { return e.SkillFolderHash == c.ToSHA }
+	return func(e domain.LockEntry) bool { return recordsUpdate(c, e) }
 }
 
 func (s *Service) journalFailure(op domain.Operation, c domain.UpdateCandidate, now time.Time, snapID string, cause error) error {
@@ -392,6 +472,14 @@ func (s *Service) journalFailure(op domain.Operation, c domain.UpdateCandidate, 
 func (s *Service) ApplyAll(ctx context.Context, approvals []Approval) []ApplyResult {
 	out := make([]ApplyResult, 0, len(approvals))
 	for _, a := range approvals {
+		if err := ctx.Err(); err != nil {
+			res := ApplyResult{CandidateID: a.CandidateID, Outcome: OutcomeRejected, Err: err}
+			if c, ok := s.candidateByID(a.CandidateID); ok {
+				res.Target = c.Target
+			}
+			out = append(out, res)
+			break
+		}
 		if c, ok := s.candidateByID(a.CandidateID); ok && slices.Contains(c.Labels, domain.LabelLocallyModified) {
 			out = append(out, ApplyResult{
 				Target: c.Target, CandidateID: c.ID, Outcome: OutcomeExcluded, Err: ErrLocallyModifiedExcluded,
@@ -400,6 +488,10 @@ func (s *Service) ApplyAll(ctx context.Context, approvals []Approval) []ApplyRes
 		}
 		res, _ := s.Apply(ctx, a) //nolint:errcheck // the error is res.Err, reported per target.
 		out = append(out, res)
+		if res.Outcome == OutcomeRejected &&
+			(errors.Is(res.Err, critical.ErrRefused) || errors.Is(res.Err, context.Canceled) || errors.Is(res.Err, context.DeadlineExceeded)) {
+			break
+		}
 	}
 	return out
 }

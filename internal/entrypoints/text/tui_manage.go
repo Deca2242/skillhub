@@ -16,7 +16,7 @@ import (
 var (
 	TUIHelpGlobal  = "En todas: 1-4 pestañas • tab siguiente • shift+tab anterior • h historial • c ajustes • z deshacer lo último • r revisar ahora • ? ayuda • q salir"
 	TUIHelpLists   = "Listas: ↑/↓ mover • PgUp/PgDn una página • home/end inicio y fin"
-	TUIHelpSkills  = "1 Skills: / buscar • f filtrar • g ver por agente • w temas o lista • v ver SKILL.md • l elegir agentes • d desactivar • a activar • e eliminar"
+	TUIHelpSkills  = "1 Skills: / buscar • f filtrar • g ver por agente • w temas o lista • v ver SKILL.md • l elegir agentes • d desactivar • a activar • e eliminar • y peso"
 	TUIHelpSkills2 = "1 Skills: o desactivarla de verdad (OFF/) • p arreglar el enlace roto • x ignorar o dejar de ignorar (filtro ignoradas) • t temas • enter ver todo"
 	TUIHelpUpdates = "2 Actualizar: enter ver cambios • a aplicar esta • o omitir esta versión • t aplicar todas"
 	TUIHelpDiff    = "Cambios: ↑/↓ desplazar • v cambiar vista (si la modificaste) • esc volver"
@@ -38,7 +38,7 @@ var (
 	TUIReadingActions = "Leyendo qué se puede hacer con cada skill; vuelve a intentarlo en un momento."
 
 	TUIPromptEnable = "Clave de la skill desactivada: "
-	TUIPromptSource = "Origen (GitHub o sitio web): "
+	TUIPromptSource = "Origen (GitHub, sitio o lock): "
 	TUIPromptHint   = "enter para continuar, esc para cancelar"
 
 	TUIInstallReview = "enter elegir los agentes • ↑/↓ desplazar la revisión • esc cancelar"
@@ -94,9 +94,16 @@ func TUIParkedSince(when string) string {
 // command, a flag or "run the command again" tell instead what to do in the
 // TUI (L83). ok is false when err is not a refusal.
 func TUIRefusal(err error, req app.Request) (msg string, ok bool) {
+	if msg, ok := lockRefusal(err, true); ok {
+		return msg, true
+	}
 	var re *app.RefusalError
 	if !errors.As(err, &re) {
 		return "", false
+	}
+	// A batch names no single key: the folder in the way says which.
+	if req.Action == app.ActionInstallBatch && errors.Is(re.Kind, app.ErrKeyExists) {
+		return SafeLine(fmt.Sprintf(tr("ya existe una de esas skills%s; instalar nunca reemplaza una skill. Desmárcala y vuelve a preparar", "one of those skills already exists%s; installing never replaces a skill. Unmark it and prepare again"), inParens(re.Related))), true
 	}
 	for _, r := range tuiRefusalTexts {
 		if errors.Is(re.Kind, r.kind) {
@@ -134,8 +141,8 @@ var tuiRefusalTexts = []refusalText{
 	{app.ErrNeedsCanonical, trFixed("esta reparación necesita que elijas qué carpeta se conserva; hazlo desde Salud (4)", "this repair needs you to choose which folder is kept; do it from Health (4)")},
 	{app.ErrBadCanonical, trFixed("la carpeta elegida no es una de las carpetas de la skill", "the chosen folder is not one of the skill's folders")},
 	{app.ErrCanonicalNotUsed, trFixed("esta reparación no elige qué carpeta se conserva; no se cambió nada", "this repair does not choose which folder is kept; nothing was changed")},
-	{app.ErrForeignState, trFixed("otro programa cambió algo durante la operación; se conservaron los dos estados y no se sobrescribió nada. Recupérala con r para ver el diagnóstico", "another program changed something during the operation; both states were kept and nothing was overwritten. Recover it with r to see the diagnosis")},
-	{app.ErrOperationPending, trFixed("hay una operación sin terminar; recupérala con r antes de continuar", "there is an unfinished operation; recover it with r before continuing")},
+	{app.ErrForeignState, trFixed("otro programa cambió algo durante la operación; se conservaron los dos estados y no se sobrescribió nada. Pulsa ctrl+r o f5 (o vuelve a abrir skillhub) para entrar a recuperar y ver el diagnóstico", "another program changed something during the operation; both states were kept and nothing was overwritten. Press ctrl+r or f5 (or reopen skillhub) to enter recovery and see the diagnosis")},
+	{app.ErrOperationPending, trFixed("hay una operación sin terminar; pulsa ctrl+r o f5 (o vuelve a abrir skillhub) para recuperarla antes de continuar", "there is an unfinished operation; press ctrl+r or f5 (or reopen skillhub) to recover it before continuing")},
 	{app.ErrSiteUnavailable, trFixed("no se pudo leer el sitio web: revisa tu conexión y la dirección, y vuelve a intentarlo. No se cambió nada", "the website could not be read: check your connection and the address, and try again. Nothing was changed")},
 	{app.ErrNoWellKnown, trFixed("ese sitio web no publica skills que se puedan instalar; revisa la dirección. No se cambió nada", "that website does not publish skills that can be installed; check the address. Nothing was changed")},
 	{app.ErrWebTooLarge, trFixed("la skill de ese sitio web es demasiado grande para descargarla. No se instaló nada", "the skill from that website is too large to download. Nothing was installed")},

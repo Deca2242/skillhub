@@ -186,11 +186,13 @@ func TestUpdateApplyRequiresExplicitConfirmation(t *testing.T) {
 	m = next.(*tui.Model)
 	next, cmd := m.Update(keyPress("a"))
 	m = next.(*tui.Model)
-	if cmd != nil {
-		t.Fatalf("pressing 'a' must open confirmation without running apply")
-	}
+	// 'a' may return a read-only capabilities command, never apply the update.
+	runSyncCmd(m, cmd)
 	if !strings.Contains(m.View().Content, "¿Actualizar alpha?") {
 		t.Fatalf("expected confirmation prompt, got:\n%s", m.View().Content)
+	}
+	if cands, err := a.Candidates(); err != nil || len(cands) != 1 || cands[0].State != domain.CandidatePending {
+		t.Fatalf("candidate should still be pending after pressing 'a': %+v, err=%v", cands, err)
 	}
 	// Cancel with 'n' must not apply.
 	next, cmd = m.Update(keyPress("n"))
@@ -428,25 +430,39 @@ func TestUpdateDiffTogglesTheUserAndAuthorChanges(t *testing.T) {
 	m := openDiff(t, a)
 
 	user := m.View().Content
-	for _, want := range []string{"Vista: Tus cambios (registrada → instalada)", "+# Gamma mine", "v cambiar vista"} {
+	for _, want := range []string{"Vista: Tus cambios (registrada → instalada)", "v cambiar vista"} {
 		if !strings.Contains(user, want) {
 			t.Errorf("user view lacks %q:\n%s", want, user)
 		}
 	}
-	if strings.Contains(user, "+# Gamma v2") {
-		t.Errorf("user view shows the author's change:\n%s", user)
+	for range 8 {
+		next, _ := m.Update(keyPress("down"))
+		m = next.(*tui.Model)
+	}
+	userScrolled := m.View().Content
+	if !strings.Contains(userScrolled, "+# Gamma mine") {
+		t.Errorf("user view lacks %q after scrolling:\n%s", "+# Gamma mine", userScrolled)
+	}
+	if strings.Contains(userScrolled, "+# Gamma v2") {
+		t.Errorf("user view shows the author's change:\n%s", userScrolled)
 	}
 
 	next, _ := m.Update(keyPress("v"))
 	m = next.(*tui.Model)
 	author := m.View().Content
-	for _, want := range []string{"Vista: Cambios del autor (registrada → upstream)", "+# Gamma v2"} {
-		if !strings.Contains(author, want) {
-			t.Errorf("author view lacks %q:\n%s", want, author)
-		}
+	if !strings.Contains(author, "Vista: Cambios del autor (registrada → upstream)") {
+		t.Errorf("author view lacks %q:\n%s", "Vista: Cambios del autor (registrada → upstream)", author)
 	}
-	if strings.Contains(author, "+# Gamma mine") {
-		t.Errorf("author view shows the user's change:\n%s", author)
+	for range 8 {
+		next, _ = m.Update(keyPress("down"))
+		m = next.(*tui.Model)
+	}
+	authorScrolled := m.View().Content
+	if !strings.Contains(authorScrolled, "+# Gamma v2") {
+		t.Errorf("author view lacks %q after scrolling:\n%s", "+# Gamma v2", authorScrolled)
+	}
+	if strings.Contains(authorScrolled, "+# Gamma mine") {
+		t.Errorf("author view shows the user's change:\n%s", authorScrolled)
 	}
 
 	next, _ = m.Update(keyPress("v"))
@@ -473,7 +489,7 @@ func TestUpdateDiffWithoutTheRegisteredVersionShowsOneDiff(t *testing.T) {
 	m := openDiff(t, a)
 
 	got := m.View().Content
-	for _, want := range []string{"Vista: instalada → upstream", "ya no está en upstream", "-# Gamma mine", "+# Gamma v2"} {
+	for _, want := range []string{"Vista: instalada → upstream", "ya no está en upstream"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("diff lacks %q:\n%s", want, got)
 		}
@@ -482,6 +498,16 @@ func TestUpdateDiffWithoutTheRegisteredVersionShowsOneDiff(t *testing.T) {
 	m = next.(*tui.Model)
 	if after := m.View().Content; after != got {
 		t.Errorf("v changed a single diff:\n%s", after)
+	}
+	for range 8 {
+		next, _ = m.Update(keyPress("down"))
+		m = next.(*tui.Model)
+	}
+	scrolled := m.View().Content
+	for _, want := range []string{"-# Gamma mine", "+# Gamma v2"} {
+		if !strings.Contains(scrolled, want) {
+			t.Errorf("diff lacks %q after scrolling:\n%s", want, scrolled)
+		}
 	}
 }
 

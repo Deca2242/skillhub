@@ -875,6 +875,8 @@ func (s *scan) finish(b *building) (domain.Skill, error) {
 		}
 		skill.Description = fm.description
 		skill.Headings = fm.headings
+		skill.SkillMDRunes = fm.runes
+		skill.ModelInvocationOff = fm.modelInvocationOff
 	}
 	skill.Issues = issues(b, ordered, skill.Locations, primaryDir, primarySHA)
 	return skill, nil

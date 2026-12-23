@@ -26,5 +26,5 @@ Visible: 19 · no agent: 2 (4 disabled visible, 2 enabled with no agent)
 │ Source: owner/agent-browser
 ╰──────────────────────────────────────────────────────────────────────────────╯
 d disable • e remove • l choose agents • enter see all • v view SKILL.md • x
-ignore • / search • f filter • g view by agent • w view as list • ? help • q
-quit
+ignore • / search • f filter • g view by agent • w view as list • y weight • ?
+help • q quit

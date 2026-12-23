@@ -1,0 +1,30 @@
+skillhub   1 Skills (21)  2 Updates  3 Install  4 Health (26)   h hist • c set
+21 skills · 16 enabled · 5 disabled · 0 with update · 15 with problems
+Visible: 18 · no agent: 3 (4 disabled visible, 2 enabled with no agent)
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Skills (21) · by weight (estimated)
+│ ── Global (21) ──
+│ ⚠ heavy-skill                 always ≈ 62         full ≈ 2,400
+│ ⚠ pg-audit                    always ≈ 25         full ≈ 160
+│ ⚠ pg-check                    always ≈ 24         full ≈ 73
+│ ⚠ git-guardrails-claude-code  always ≈ 13         full ≈ 28
+│ Estimate: tokens ≈ characters / 4, by the general rule. Each agent loads
+│ differently: see “skillhub skills weight”.
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ pg-audit
+│ What it is for: Audits PostgreSQL database queries, indexes, schemas, and
+│ slow SQL performance bottlenecks
+│ Themes: Data & AI, Security · Technologies: sql
+│
+│ Similar to: pg-check. Reason: both are about pg, database, indexes.
+│ Manual install: skillhub does not manage or update it.
+│ Recommended: [e] Remove
+│
+│ In skillhub: enabled
+│ Available in: Claude Code, Codex, Cursor, Droid, Gemini CLI, GitHub Copilot,
+│ Kilo Code, OpenCode and Pi
+╰──────────────────────────────────────────────────────────────────────────────╯
+d disable • e remove • l choose agents • enter see all • v view SKILL.md • x
+ignore • / search • f filter • g view by agent • w view by themes • y previous
+order • ? help • q quit

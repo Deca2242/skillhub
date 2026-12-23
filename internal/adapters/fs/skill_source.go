@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 
 	"golang.org/x/sys/unix"
 
@@ -52,20 +51,11 @@ type StagedSkill struct {
 	Files int
 }
 
-// SourceHooks changes what SourceOps does, for tests.
-type SourceHooks struct {
-	// Openat2 replaces unix.Openat2.
-	Openat2 func(dirfd int, path string, how *unix.OpenHow) (int, error)
-	// MaxFiles and MaxBytes replace the limits of one copy when non-zero.
-	MaxFiles int
-	MaxBytes int64
-}
-
 // SourceOps copies a skill folder that may belong to another project or to
 // the global store, which skillhub must not trust, into a staging directory.
 type SourceOps struct {
 	guard    paths.Guard
-	openat2  func(dirfd int, path string, how *unix.OpenHow) (int, error)
+	sys      sourceSys
 	maxFiles int
 	maxBytes int64
 }
@@ -73,17 +63,13 @@ type SourceOps struct {
 // NewSourceOps builds a SourceOps that refuses every path guard refuses.
 func NewSourceOps(guard paths.Guard) *SourceOps { return NewSourceOpsWithHooks(guard, SourceHooks{}) }
 
-// NewSourceOpsWithHooks is NewSourceOps with the hooks of tests.
-func NewSourceOpsWithHooks(guard paths.Guard, h SourceHooks) *SourceOps {
-	s := &SourceOps{guard: guard, openat2: unix.Openat2, maxFiles: defaultMaxFiles, maxBytes: defaultMaxBytes}
-	if h.Openat2 != nil {
-		s.openat2 = h.Openat2
+func newSourceOps(guard paths.Guard, maxFiles int, maxBytes int64) *SourceOps {
+	s := &SourceOps{guard: guard, maxFiles: defaultMaxFiles, maxBytes: defaultMaxBytes}
+	if maxFiles > 0 {
+		s.maxFiles = maxFiles
 	}
-	if h.MaxFiles > 0 {
-		s.maxFiles = h.MaxFiles
-	}
-	if h.MaxBytes > 0 {
-		s.maxBytes = h.MaxBytes
+	if maxBytes > 0 {
+		s.maxBytes = maxBytes
 	}
 	return s
 }
@@ -91,7 +77,7 @@ func NewSourceOpsWithHooks(guard paths.Guard, h SourceHooks) *SourceOps {
 // stager is the state of one copy.
 type stager struct {
 	s     *SourceOps
-	root  int
+	root  sourceRoot
 	dst   string
 	files int
 	bytes int64
@@ -102,8 +88,8 @@ type stager struct {
 // what npx skills copies (docs/research/project-scope.md 3.4): no
 // metadata.json, .git, __pycache__ or __pypackages__, real files even where
 // the source holds an internal link, permission bits of the file only. Every
-// path below srcDir is opened with openat2(RESOLVE_BENEATH), so the kernel
-// refuses a link that leaves the folder (ErrSourceLinkEscapes). A failed copy
+// path below srcDir is opened confined to it (openat2 on Linux, os.Root on
+// macOS), which refuses a link that leaves the folder (ErrSourceLinkEscapes). A failed copy
 // leaves nothing behind. srcDir itself may be a link.
 func (s *SourceOps) StageSkill(srcDir, dstDir string) (out StagedSkill, err error) {
 	src, dst := filepath.Clean(srcDir), filepath.Clean(dstDir)
@@ -118,12 +104,12 @@ func (s *SourceOps) StageSkill(srcDir, dstDir string) (out StagedSkill, err erro
 	} else if !errors.Is(err, iofs.ErrNotExist) {
 		return StagedSkill{}, err
 	}
-	root, err := unix.Open(src, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	root, err := openSourceRoot(src)
 	if err != nil {
 		return StagedSkill{}, &iofs.PathError{Op: "stage", Path: src, Err: err}
 	}
-	defer unix.Close(root)
-	if real, err := os.Readlink("/proc/self/fd/" + strconv.Itoa(root)); err != nil {
+	defer closeSourceRoot(root)
+	if real, err := sourceRealPath(root); err != nil {
 		return StagedSkill{}, err
 	} else if err := s.guard.Check(real); err != nil {
 		return StagedSkill{}, fmt.Errorf("stage skill: %w", err)
@@ -154,21 +140,15 @@ func (s *SourceOps) StageSkill(srcDir, dstDir string) (out StagedSkill, err erro
 	return StagedSkill{TreeSHA: tree.SHA, ContentHash: hash, Files: st.files}, nil
 }
 
-// open opens rel below the source root, refusing what leaves it.
-func (st *stager) open(rel string, flags int) (int, error) {
-	how := unix.OpenHow{Flags: uint64(flags | unix.O_CLOEXEC), Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_MAGICLINKS}
-	fd, err := st.s.openat2(st.root, rel, &how)
+// sourceOpenError names why the confinement refused to open rel.
+func sourceOpenError(rel string, err error) error {
 	switch {
-	case err == nil:
-		return fd, nil
-	case errors.Is(err, unix.ENOSYS):
-		return -1, ErrNoOpenat2
 	case errors.Is(err, unix.EXDEV):
-		return -1, fmt.Errorf("%w: %s", ErrSourceLinkEscapes, rel)
+		return fmt.Errorf("%w: %s", ErrSourceLinkEscapes, rel)
 	case errors.Is(err, unix.ENOENT), errors.Is(err, unix.ELOOP):
-		return -1, fmt.Errorf("%w: %s", ErrSourceBrokenLink, rel)
+		return fmt.Errorf("%w: %s", ErrSourceBrokenLink, rel)
 	}
-	return -1, &iofs.PathError{Op: "open", Path: rel, Err: err}
+	return &iofs.PathError{Op: "open", Path: rel, Err: err}
 }
 
 func (st *stager) dir(rel string) error {
@@ -211,6 +191,9 @@ func (st *stager) dir(rel string) error {
 			}
 		} else if contenthash.Excluded(e.Name(), isDir) {
 			continue
+		}
+		if ambiguousName(e.Name(), isDir) || (e.Type()&iofs.ModeSymlink != 0 && ambiguousName(e.Name(), true)) {
+			return fmt.Errorf("%w: %s", ErrSourceUnsupported, child)
 		}
 		if err := st.entry(child); err != nil {
 			return err

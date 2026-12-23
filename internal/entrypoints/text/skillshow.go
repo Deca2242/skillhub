@@ -32,6 +32,8 @@ type SkillShowData struct {
 	// Insight is the ficha of the skill: its themes, technologies and purpose
 	// line. A zero value (no themes) leaves its lines out.
 	Insight app.SkillInsight
+	// WebSite is the host of a skill installed from a website, or "".
+	WebSite string
 }
 
 // SkillShow formats the full detail of a skill in neutral Spanish, escaping
@@ -92,9 +94,9 @@ func SkillShow(d SkillShowData) string {
 		}
 	}
 	writeSkillActivity(&b, d.Activity, d.Now)
-	writeSkillOrigin(&b, s.Origin)
+	writeSkillOrigin(&b, s.Origin, d.WebSite)
 	fmt.Fprintf(&b, tr("Estado: %s\n", "State: %s\n"), State(s.State))
-	fmt.Fprintf(&b, tr("Problemas: %s\n", "Problems: %s\n"), formatShowIssues(s.Issues))
+	fmt.Fprintf(&b, tr("Problemas: %s\n", "Problems: %s\n"), formatShowIssues(s.Issues, d.WebSite != ""))
 	fmt.Fprintf(&b, tr("Ubicaciones (%d):\n", "Locations (%d):\n"), len(s.Locations))
 	for _, loc := range s.Locations {
 		fmt.Fprintf(&b, tr("  - [%s] %s (%s, sha %s)\n", "  - [%s] %s (%s, sha %s)\n"),
@@ -121,9 +123,12 @@ func writeSkillActivity(b *strings.Builder, activity []app.ActivityEntry, now ti
 	}
 }
 
-func writeSkillOrigin(b *strings.Builder, o domain.Origin) {
+func writeSkillOrigin(b *strings.Builder, o domain.Origin, site string) {
 	fmt.Fprintf(b, tr("Origen: %s\n", "Source: %s\n"), OriginKind(o.Kind))
-	if o.Lock != nil {
+	switch {
+	case o.Lock != nil && site != "":
+		b.WriteString(WebDetailSite(site))
+	case o.Lock != nil:
 		fmt.Fprintf(b, tr("  Repositorio: %s\n", "  Repository: %s\n"), SafeLine(o.Lock.Source))
 		fmt.Fprintf(b, tr("  Ruta en repo: %s\n", "  Path in repo: %s\n"), SafeLine(o.Lock.SkillPath))
 		fmt.Fprintf(b, tr("  Hash del lock: %s\n", "  Lock hash: %s\n"), showShortSHA(o.Lock.FolderHash))
@@ -139,13 +144,16 @@ func writeSkillOrigin(b *strings.Builder, o domain.Origin) {
 	}
 }
 
-func formatShowIssues(issues []domain.Issue) string {
+func formatShowIssues(issues []domain.Issue, web bool) string {
 	if len(issues) == 0 {
 		return tr("ninguno", "none")
 	}
 	names := make([]string, len(issues))
 	for i, iss := range issues {
 		names[i] = Issue(iss)
+		if web && iss == domain.IssueRemovedUpstream {
+			names[i] = WebRemovedUpstream()
+		}
 	}
 	return strings.Join(names, ", ")
 }

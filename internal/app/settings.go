@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Deca2242/skillhub/internal/shared/critical"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
@@ -49,15 +50,32 @@ func (a *App) Settings() (domain.Settings, error) {
 // SetSetting sets key to value and saves the settings, unless dryRun; it
 // returns the settings as they are, or would be, after the change.
 func (a *App) SetSetting(key, value string, dryRun bool) (domain.Settings, error) {
+	return a.SetSettingContext(context.Background(), key, value, dryRun)
+}
+
+// SetSettingContext is SetSetting bound to ctx so saving enters a critical
+// section right before writing settings.
+func (a *App) SetSettingContext(ctx context.Context, key, value string, dryRun bool) (domain.Settings, error) {
 	s, err := a.Settings()
 	if err != nil {
 		return domain.Settings{}, err
 	}
 	switch key {
 	case KeyLanguage:
-		return s, a.setLanguage(value, dryRun)
+		return s, a.setLanguageContext(ctx, value, dryRun)
 	case KeyAIBaseURL, KeyAIModel, KeyAIKeyEnv:
-		return s, a.setAI(key, value, dryRun)
+		if dryRun {
+			return s, a.setAI(key, value, true)
+		}
+		if err := a.setAI(key, value, true); err != nil {
+			return s, err
+		}
+		_, done, err := critical.Enter(ctx)
+		if err != nil {
+			return s, err
+		}
+		defer done()
+		return s, a.setAI(key, value, false)
 	}
 	switch key {
 	case KeyCheckInterval:
@@ -88,15 +106,20 @@ func (a *App) SetSetting(key, value string, dryRun bool) (domain.Settings, error
 	if dryRun {
 		return s, nil
 	}
+	_, done, err := critical.Enter(ctx)
+	if err != nil {
+		return domain.Settings{}, err
+	}
+	defer done()
 	if err := a.d.Settings.Save(s); err != nil {
 		return domain.Settings{}, fmt.Errorf("save settings: %w", err)
 	}
 	return s, nil
 }
 
-// setLanguage saves the interface language, unless dryRun. "auto" and an empty
-// value clear it, so the locale decides.
-func (a *App) setLanguage(value string, dryRun bool) error {
+// setLanguageContext saves the interface language, unless dryRun. "auto" and
+// an empty value clear it, so the locale decides.
+func (a *App) setLanguageContext(ctx context.Context, value string, dryRun bool) error {
 	lang := strings.ToLower(strings.TrimSpace(value))
 	switch lang {
 	case "auto":
@@ -112,6 +135,11 @@ func (a *App) setLanguage(value string, dryRun bool) error {
 	if dryRun {
 		return nil
 	}
+	_, done, err := critical.Enter(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	if err := store.SetLanguage(lang); err != nil {
 		return fmt.Errorf("save the language: %w", err)
 	}

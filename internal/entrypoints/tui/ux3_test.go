@@ -179,8 +179,8 @@ func TestTheSummaryAndTheStateFilters(t *testing.T) {
 			t.Errorf("the filter %s shows %d rows, want %d", f.name, m.RowCountForTest(), f.n)
 		}
 	}
-	// «ignoradas» (UX4) comes after «con actualización».
-	for range 5 {
+	// «ignoradas» (UX4) and «parecidas» (v4) come after «con actualización».
+	for range 6 {
 		pressRun(m, "f")
 	}
 	for _, name := range warned {
@@ -188,9 +188,10 @@ func TestTheSummaryAndTheStateFilters(t *testing.T) {
 			t.Errorf("the problems filter lacks %s, which warns:\n%s", name, screen(m))
 		}
 	}
-	pressRun(m, "f")
-	pressRun(m, "f")
-	pressRun(m, "f")
+	pressRun(m, "f") // con actualización
+	pressRun(m, "f") // ignoradas
+	pressRun(m, "f") // parecidas
+	pressRun(m, "f") // todas
 	if m.RowCountForTest() != total || !strings.Contains(screen(m), fmt.Sprintf("Skills (%d)", total)) {
 		t.Errorf("f did not come back to every skill:\n%s", screen(m))
 	}
@@ -615,7 +616,7 @@ func TestGoldenUX3(t *testing.T) {
 		pressRun(m, "f")
 		pressRun(m, "f")
 		shot("SkillsDisabled")
-		for range 4 {
+		for range 5 {
 			pressRun(m, "f")
 		}
 		selectSkill(t, m, "agent-browser")
@@ -632,6 +633,10 @@ func TestGoldenUX3(t *testing.T) {
 		shot("Health")
 		pressRun(m, "1")
 		pressRun(m, "g")
-		shot("AgentFilter")
+		t.Run(fmt.Sprintf("AgentFilter%d", width), func(t *testing.T) {
+			// Codex's estimate depends on the temp home path length.
+			got := codexEstimateRE.ReplaceAllString(screen(m), "${1}<CODEX>")
+			teatest.RequireEqualOutput(t, stable(mc, got))
+		})
 	}
 }

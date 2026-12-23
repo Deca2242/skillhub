@@ -34,6 +34,11 @@ jobs:
       - name: go vet
         run: go vet ./...
 
+      - name: go vet for macOS
+        run: |
+          GOOS=darwin GOARCH=arm64 go vet ./...
+          GOOS=darwin GOARCH=amd64 go vet ./...
+
       # -count=1 skips the test cache: recording every file the TUI tests
       # touch for the cache key takes gigabytes of memory.
       - name: go test
@@ -41,3 +46,22 @@ jobs:
 
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  # macOS is not supported yet: this job tells what is missing and does not
+  # block the others. Drop continue-on-error once it passes.
+  test-macos:
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache-dependency-path: go.sum
+
+      # The default temporary directory is under /var, a symbolic link.
+      - name: go test
+        run: TMPDIR="$RUNNER_TEMP" go test -p 2 -count=1 ./...

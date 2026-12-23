@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -136,6 +137,9 @@ func (r *runner) summarizeEach(out, errOut io.Writer, a *app.App, cfg app.AIConf
 	for i, s := range skills {
 		summary, reused, err := a.SummarizeWithAI(r.ctx, s, cfg)
 		if err != nil {
+			if isInterruptedErr(err) || errors.Is(err, context.DeadlineExceeded) {
+				return err
+			}
 			if !batch {
 				return aiError(s.Name, err)
 			}
@@ -157,6 +161,9 @@ func aiError(name string, err error) error {
 	case errors.Is(err, app.ErrAIOff):
 		return failText(strings.TrimRight(text.AIOff(), "\n"))
 	case errors.Is(err, app.ErrInvalidSettingValue):
+		return err
+	}
+	if isInterruptedErr(err) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
 	if themes := themesError(err); themes != err {

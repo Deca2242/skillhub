@@ -16,8 +16,6 @@ var (
 	shellChainPattern = regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^;\n]*(?:&&|;)\s*(?:(?:sudo(?:\s+-[a-zA-Z0-9-]+)*|env)\s+)*(?:[a-zA-Z0-9_./-]*/)?(?:sh|bash|zsh|dash|eval)\b`)
 	shellSubPattern   = regexp.MustCompile(`(?i)\b(?:sh|bash|zsh|dash|eval)\b[^(\n]*(?:\$\(|<\()\s*(?:curl|wget)\b`)
 
-	base64Pattern = regexp.MustCompile(`[A-Za-z0-9+/_-]{199,}={0,2}`)
-
 	sensitivePathPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)(?:~/|\$HOME/|/root/|/home/[^/\s]+/)?\.(?:ssh|aws|kube|gnupg)(?:/|\b)`),
 		regexp.MustCompile(`(?i)(?:^|[\s"'` + "`" + `=(/*])(?:\.env(?:\.[a-zA-Z0-9_-]+)?|[a-zA-Z0-9_*-]+\.env)(?:$|[\s"'` + "`" + `),:;])`),
@@ -102,22 +100,42 @@ func isSuspiciousLine(line string) bool {
 }
 
 func hasBareDomain(line string, knownPaths map[string]struct{}) bool {
+	found := false
+	forEachBareDomain(line, knownPaths, func(_, _ int) bool {
+		found = true
+		return false
+	})
+	return found
+}
+
+// forEachBareDomain calls fn for every bare domain match in line that is not
+// an exempt non-TLD extension or a plain mention of a known skill file.
+// Iteration stops when fn returns false.
+func forEachBareDomain(line string, knownPaths map[string]struct{}, fn func(start, end int) bool) {
 	names := bareDomainPattern.FindAllStringIndex(line, -1)
 	if len(names) == 0 {
-		return false
+		return
 	}
-	use := newNameUse(line)
+	var use nameUse
+	useReady := false
 	for _, loc := range names {
 		name := line[loc[0]:loc[1]]
 		if isExemptNonTLDLabel(name[strings.LastIndexByte(name, '.')+1:]) {
 			continue
 		}
-		if matchesKnownPath(name, knownPaths) && use.isFile(loc[0], loc[1]) {
-			continue
+		if matchesKnownPath(name, knownPaths) {
+			if !useReady {
+				use = newNameUse(line)
+				useReady = true
+			}
+			if use.isFile(loc[0], loc[1]) {
+				continue
+			}
 		}
-		return true
+		if !fn(loc[0], loc[1]) {
+			return
+		}
 	}
-	return false
 }
 
 func matchesKnownPath(candidate string, knownPaths map[string]struct{}) bool {
@@ -149,12 +167,28 @@ func isMixedCase(s string) bool {
 }
 
 func hasBareIP(line string) bool {
-	for _, m := range bareIPPattern.FindAllStringSubmatch(line, -1) {
-		if isValidIPv4Octets(m[1:5]) {
-			return true
+	found := false
+	forEachBareIP(line, func(_, _ int, _ string) bool {
+		found = true
+		return false
+	})
+	return found
+}
+
+// forEachBareIP calls fn for every valid IPv4 match in line, passing its byte
+// range and the bare dotted-quad address without port or path.
+func forEachBareIP(line string, fn func(start, end int, ip string) bool) {
+	for _, m := range bareIPPattern.FindAllStringSubmatchIndex(line, -1) {
+		o1 := line[m[2]:m[3]]
+		o2 := line[m[4]:m[5]]
+		o3 := line[m[6]:m[7]]
+		o4 := line[m[8]:m[9]]
+		if isValidIPv4Octets([]string{o1, o2, o3, o4}) {
+			if !fn(m[0], m[1], line[m[2]:m[9]]) {
+				return
+			}
 		}
 	}
-	return false
 }
 
 func isValidIPv4Octets(octets []string) bool {
@@ -173,27 +207,46 @@ func hasShellFetch(line string) bool {
 		shellSubPattern.MatchString(line)
 }
 
+// hasLongBase64 reports whether line contains a base64-like run longer than
+// 200 bytes (including up to two trailing '=' padding bytes) with more than
+// 100 alphanumeric bytes. Scanning directly avoids the 199-state NFA overhead
+// of a regexp quantifier on large single-line inputs.
 func hasLongBase64(line string) bool {
-	for _, m := range base64Pattern.FindAllString(line, -1) {
-		if len(m) > 200 && countAlnum(m) > 100 {
-			return true
+	n := len(line)
+	for i := 0; i < n; {
+		if !isBase64Char(line[i]) {
+			i++
+			continue
+		}
+		start := i
+		alnum := 0
+		for i < n && isBase64Char(line[i]) {
+			c := line[i]
+			if (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') {
+				alnum++
+			}
+			i++
+		}
+		runLen := i - start
+		if runLen >= 199 {
+			pad := 0
+			for pad < 2 && i+pad < n && line[i+pad] == '=' {
+				pad++
+			}
+			if runLen+pad > 200 && alnum > 100 {
+				return true
+			}
+			i += pad
 		}
 	}
 	return false
 }
 
-func countAlnum(s string) int {
-	n := 0
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		isDigit := c >= '0' && c <= '9'
-		isUpper := c >= 'A' && c <= 'Z'
-		isLower := c >= 'a' && c <= 'z'
-		if isDigit || isUpper || isLower {
-			n++
-		}
-	}
-	return n
+func isBase64Char(c byte) bool {
+	return (c >= 'A' && c <= 'Z') ||
+		(c >= 'a' && c <= 'z') ||
+		(c >= '0' && c <= '9') ||
+		c == '+' || c == '/' || c == '_' || c == '-'
 }
 
 func hasInstructionOverride(line string) bool {

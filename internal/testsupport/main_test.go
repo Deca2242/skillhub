@@ -109,8 +109,8 @@ func TestShimsBlockRealTools(t *testing.T) {
 		t.Fatalf("the first PATH entry %q is not the shim directory of the test root", shimDir)
 	}
 	// The tools named in docs/design.md section 11, and curl, which the
-	// skills.sh adapter runs (S14).
-	for _, tool := range []string{"gh", "git", "npx", "claude", "gentle-ai", "notify-send", "systemctl", "orca", "curl"} {
+	// skills.sh adapter runs (S14); launchctl and osascript, their macOS peers.
+	for _, tool := range []string{"gh", "git", "npx", "claude", "gentle-ai", "notify-send", "systemctl", "orca", "curl", "launchctl", "osascript"} {
 		t.Run(tool, func(t *testing.T) {
 			if realTools[tool] {
 				t.Skipf("the real %s is allowed by a build tag", tool)

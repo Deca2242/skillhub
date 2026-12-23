@@ -31,18 +31,24 @@ type manage struct {
 	promptKey    string
 
 	// plan is the plan waiting for confirmation, shown in planView.
-	plan     app.Proposal
-	planView viewport.Model
+	plan           app.Proposal
+	planView       viewport.Model
+	planCaps       []app.SkillProfile
+	planCapsErr    error
+	planCapsLoaded bool
 
 	source      textinput.Model
 	pickChoices []app.InstallChoice
 	revision    app.Revision
 	// checks are the agent check boxes on screen (checks.go), of a skill or
 	// of an install's step 3; chain is the rest of a choice of agents.
-	checks        checks
-	chain         chain
-	review        viewport.Model
-	reviewContent string
+	checks           checks
+	chain            chain
+	review           viewport.Model
+	reviewContent    string
+	reviewCaps       []app.SkillProfile
+	reviewCapsErr    error
+	reviewCapsLoaded bool
 
 	findings       []app.Finding
 	findingsLoaded bool
@@ -85,6 +91,8 @@ type pendingResolve struct {
 	ctx    context.Context
 	source string
 	id     int
+	// run, when set, is what waits instead of resolving source.
+	run tea.Cmd
 }
 
 // asked is a request in flight: its number, screen, and mode.
@@ -121,7 +129,10 @@ type plannedMsg struct {
 	p   app.Proposal
 	err error
 	// rev is the prepared copy a restore of a missing skill holds.
-	rev app.Revision
+	rev        app.Revision
+	caps       []app.SkillProfile
+	capsErr    error
+	capsLoaded bool
 }
 
 type appliedMsg struct {
@@ -132,12 +143,15 @@ type appliedMsg struct {
 }
 
 type resolvedMsg struct {
-	id      int
-	rev     app.Revision
-	review  string
-	targets []string
-	readers []string
-	err     error
+	id         int
+	rev        app.Revision
+	review     string
+	caps       []app.SkillProfile
+	capsErr    error
+	capsLoaded bool
+	targets    []string
+	readers    []string
+	err        error
 }
 
 type findingsMsg struct {
@@ -167,6 +181,11 @@ func (m *Model) updateManage(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		return m, m.handleApplied(msg), true
 	case resolvedMsg:
 		return m, m.handleResolved(msg), true
+	case lockReadMsg:
+		m.handleLockRead(msg)
+		return m, nil, true
+	case lockPreparedMsg:
+		return m, m.handleLockPrepared(msg), true
 	case findingsMsg:
 		m.handleFindings(msg)
 		return m, nil, true
@@ -243,7 +262,11 @@ func (m *Model) startPendingResolve() tea.Cmd {
 		return nil
 	}
 	m.v2.resolving++
-	return tea.Batch(resolveCmd(req.ctx, m.app, req.source, req.id), m.spinner.Tick)
+	run := req.run
+	if run == nil {
+		run = resolveCmd(req.ctx, m.app, req.source, req.id)
+	}
+	return tea.Batch(run, m.spinner.Tick)
 }
 
 func (m *Model) startResolve(source string) tea.Cmd {
@@ -266,6 +289,10 @@ func (m *Model) startResolve(source string) tea.Cmd {
 func (m *Model) discardRevision() tea.Cmd {
 	rev := m.v2.revision
 	m.v2.revision = app.Revision{}
+	m.v2.reviewContent = ""
+	m.v2.reviewCaps = nil
+	m.v2.reviewCapsErr = nil
+	m.v2.reviewCapsLoaded = false
 	return m.startDiscard(rev, m.v2.seq)
 }
 
@@ -290,6 +317,9 @@ func (m *Model) handlePlanned(msg plannedMsg) tea.Cmd {
 		if msg.req.Action == app.ActionCopy {
 			return discardProposalCmd(msg.p)
 		}
+		if msg.req.Action == app.ActionInstallBatch {
+			m.dropLockBatch()
+		}
 		return nil
 	}
 	if msg.err != nil || msg.p.PlanID == "" {
@@ -307,6 +337,9 @@ func (m *Model) handlePlanned(msg plannedMsg) tea.Cmd {
 			return cmd
 		}
 		m.status = explainManage(msg.err, msg.req)
+		if msg.req.Action == app.ActionInstallBatch {
+			m.backToLockList()
+		}
 		return cmd
 	}
 	p := msg.p
@@ -320,6 +353,9 @@ func (m *Model) handlePlanned(msg plannedMsg) tea.Cmd {
 	}
 	m.status = ""
 	m.details = false
+	m.v2.planCaps = msg.caps
+	m.v2.planCapsErr = msg.capsErr
+	m.v2.planCapsLoaded = msg.capsLoaded
 	m.showPlan(p)
 	return nil
 }
@@ -327,10 +363,9 @@ func (m *Model) handlePlanned(msg plannedMsg) tea.Cmd {
 // showPlan puts p in the confirmation.
 func (m *Model) showPlan(p app.Proposal) {
 	m.v2.plan = p
-	m.v2.planView.SetContent(text.Proposal(p) + "\n" + text.TUIPlanID(p.PlanID))
-	m.v2.planView.GotoTop()
 	m.mode = modePlan
 	m.layoutPlan()
+	m.v2.planView.GotoTop()
 }
 
 // planSummary is the plain summary of the plan waiting for confirmation.
@@ -338,18 +373,59 @@ func (m *Model) planSummary() text.Summary {
 	return text.TUIPlanSummary(m.v2.plan, m.app.AgentName)
 }
 
-// layoutPlan gives the technical detail the room the summary, the header
-// and the footer leave.
+func (m *Model) clearPlanCaps() {
+	m.v2.planCaps = nil
+	m.v2.planCapsErr = nil
+	m.v2.planCapsLoaded = false
+}
+
+func (m *Model) planViewContent(inner int) string {
+	var caps string
+	if m.v2.plan.Request.Action == app.ActionInstallBatch {
+		caps = m.lockBatchCapsBlock(inner)
+	} else {
+		caps = m.formatInstallCapsBlock(m.v2.planCaps, m.v2.planCapsErr, m.v2.planCapsLoaded, inner)
+	}
+	if !m.details {
+		return caps
+	}
+	detail := text.Proposal(m.v2.plan) + "\n" + text.TUIPlanID(m.v2.plan.PlanID)
+	if caps != "" {
+		return caps + "\n\n" + detail
+	}
+	return detail
+}
+
+// layoutPlan gives the technical detail (and restore or batch capabilities when
+// present) the room the summary, the header and the footer leave.
 func (m *Model) layoutPlan() {
 	w := m.boxWidth()
+	inner := max(1, w-m.styles.frame.GetHorizontalFrameSize())
 	summary := lipgloss.Height(m.renderSummary(w, m.planSummary()))
-	help := lipgloss.Height(m.styles.muted.Width(w).Render(text.TUIDetailsHelp))
+	hasCaps := m.v2.planCapsLoaded || m.hasLockBatchSummary()
+	// renderFooter already shows the scroll footer when details are hidden.
+	help := 0
+	if m.details {
+		help = lipgloss.Height(m.styles.muted.Width(w).Render(text.TUIDetailsHelp))
+	}
 	room := m.bodyHeight() - summary - m.styles.frame.GetVerticalFrameSize() - help
-	if m.v2.plan.Request.Action == app.ActionInstall || m.v2.chain.total > 1 {
+	if a := m.v2.plan.Request.Action; a == app.ActionInstall || a == app.ActionInstallBatch || m.v2.chain.total > 1 {
 		room-- // step label
 	}
-	m.v2.planView.SetWidth(w - m.styles.frame.GetHorizontalFrameSize())
-	m.v2.planView.SetHeight(max(1, room))
+	content := m.planViewContent(inner)
+	m.v2.planView.SetWidth(inner)
+	var h int
+	if !m.details && hasCaps {
+		lines := strings.Count(content, "\n") + 1
+		h = max(1, min(room, lines))
+	} else {
+		h = max(1, room)
+	}
+	m.v2.planView.SetHeight(h)
+	m.v2.planView.SetContent(content)
+	if m.v2.planView.TotalLineCount() > h && h > 1 {
+		m.v2.planView.SetHeight(h - 1)
+	}
 }
 
 func (m *Model) handlePlanKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -375,6 +451,7 @@ func (m *Model) handlePlanKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 		}
 		m.beginWrite()
 		m.mode = modeNormal
+		m.clearPlanCaps()
 		m.status = text.TUIApplying
 		p := m.v2.plan
 		if k == "a" {
@@ -383,10 +460,14 @@ func (m *Model) handlePlanKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd
 		return m, applyPlanCmd(m.app, p, m.ask())
 	case "n", "esc":
 		m.mode = modeNormal
+		m.clearPlanCaps()
 		m.status = sentence(text.NotConfirmed)
 		m.stopChain()
 		if holdsRevision(m.v2.plan.Request.Action) {
 			return m, m.discardRevision()
+		}
+		if m.v2.plan.Request.Action == app.ActionInstallBatch {
+			m.backToLockList()
 		}
 		if m.v2.plan.Request.Action == app.ActionCopy {
 			// The staged files of a plan that is not applied are discarded.
@@ -403,6 +484,10 @@ func (m *Model) handleApplied(msg appliedMsg) tea.Cmd {
 	m.finishWrite()
 	res := msg.res
 	var cmds []tea.Cmd
+	batch := msg.req.Action == app.ActionInstallBatch
+	// A batch that did not run goes back to the list, with the reason.
+	listAgain := batch && res.SnapshotID == "" && !res.ClosePending && m.fresh(msg.id) &&
+		!(errors.Is(msg.err, app.ErrPlanChanged) && res.Proposal.PlanID != "")
 	switch {
 	case res.ClosePending:
 		m.managedPending = true
@@ -439,6 +524,15 @@ func (m *Model) handleApplied(msg appliedMsg) tea.Cmd {
 		m.status = explainManage(msg.err, msg.req)
 		if holdsRevision(msg.req.Action) {
 			cmds = append(cmds, m.discardRevision())
+		}
+	}
+	if batch {
+		// Applied or not, nothing of the batch stays staged (the new plan of
+		// a changed one was returned above).
+		m.dropLockBatch()
+		if listAgain {
+			m.mode = modeLockList
+			m.statusKind = statusError
 		}
 	}
 	cmds = append(cmds, m.loadData())
@@ -671,6 +765,9 @@ func (m *Model) handleInstallInputKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 		}
 		input.Blur()
 		m.mode = modeNormal
+		if isLockPath(src) {
+			return m, m.startLockRead(src)
+		}
 		return m, m.startResolve(src)
 	case "esc":
 		input.Blur()
@@ -744,6 +841,9 @@ func (m *Model) handleResolved(msg resolvedMsg) tea.Cmd {
 	m.clearStatus()
 	m.v2.revision = msg.rev
 	m.v2.reviewContent = msg.review
+	m.v2.reviewCaps = msg.caps
+	m.v2.reviewCapsErr = msg.capsErr
+	m.v2.reviewCapsLoaded = msg.capsLoaded
 	m.v2.checks = installChecks(msg.targets, msg.readers)
 	m.mode = modeInstallReview
 	m.layoutInstallReview()
@@ -968,7 +1068,9 @@ func (m *Model) resizeManage() {
 	if m.mode == modeInstallReview {
 		m.layoutInstallReview()
 	}
-	m.layoutPlan()
+	if m.mode == modePlan {
+		m.layoutPlan()
+	}
 	m.syncDoctorScroll()
 }
 
@@ -991,17 +1093,25 @@ func PresentChoices(items []string, cursor int) string {
 func (m *Model) renderPlan(boxW int) string {
 	out := m.renderSummary(boxW, m.planSummary())
 	switch {
-	case m.v2.plan.Request.Action == app.ActionInstall:
+	case m.v2.plan.Request.Action == app.ActionInstall, m.v2.plan.Request.Action == app.ActionInstallBatch:
 		// The plan of an install is its last step.
 		out = m.styles.title.Render(text.TUIInstallStep(4)) + "\n" + out
 	case m.v2.chain.total > 1:
 		out = m.styles.title.Render(text.TUIChainStep(m.v2.chain.step(), m.v2.chain.total)) + "\n" + out
 	}
-	if !m.details {
+	hasCaps := m.v2.planCapsLoaded || m.hasLockBatchSummary()
+	if !m.details && !hasCaps {
 		return out
 	}
-	return out + "\n" + m.styles.frame.Width(boxW).Render(m.v2.planView.View()) + "\n" +
-		m.styles.muted.Width(boxW).Render(text.TUIDetailsHelp)
+	body := m.v2.planView.View()
+	if rng := m.viewportRangeLine(m.v2.planView); rng != "" {
+		body += "\n" + rng
+	}
+	out += "\n" + m.styles.frame.Width(boxW).Render(body)
+	if m.details {
+		out += "\n" + m.styles.muted.Width(boxW).Render(text.TUIDetailsHelp)
+	}
+	return out
 }
 
 func (m *Model) renderPrompt(boxW int) string {
@@ -1052,6 +1162,10 @@ func resolveCmd(ctx context.Context, a *app.App, source string, id int) tea.Cmd 
 		if err != nil {
 			return fail(err)
 		}
+		profiles, capsErr := a.RevisionCapabilities(ctx, rev)
+		if errors.Is(capsErr, context.Canceled) {
+			return fail(capsErr)
+		}
 		targets, err := a.ProposeTargets(ctx)
 		if err != nil {
 			return fail(err)
@@ -1060,7 +1174,16 @@ func resolveCmd(ctx context.Context, a *app.App, source string, id int) tea.Cmd 
 		if err != nil {
 			return fail(err)
 		}
-		return resolvedMsg{id: id, rev: rev, review: text.InstallReview(rev, diffs), targets: targets, readers: ch.ReadStore}
+		return resolvedMsg{
+			id:         id,
+			rev:        rev,
+			review:     text.InstallReview(rev, diffs),
+			caps:       profiles,
+			capsErr:    capsErr,
+			capsLoaded: true,
+			targets:    targets,
+			readers:    ch.ReadStore,
+		}
 	}
 }
 
@@ -1116,11 +1239,20 @@ func (m *Model) startRestore(name string, fromGlobal bool) tea.Cmd {
 		if err != nil {
 			return plannedMsg{id: id, req: req, err: err}
 		}
+		profiles, capsErr := a.RevisionCapabilities(context.Background(), rev.Revision)
 		p, err := a.PlanRestoreMissing(context.Background(), name, rev.Revision)
 		if err != nil {
 			return plannedMsg{id: id, req: req, err: errors.Join(err, a.DiscardRevision(rev.Revision))}
 		}
-		return plannedMsg{id: id, req: p.Request, p: p, rev: rev.Revision}
+		return plannedMsg{
+			id:         id,
+			req:        p.Request,
+			p:          p,
+			rev:        rev.Revision,
+			caps:       profiles,
+			capsErr:    capsErr,
+			capsLoaded: true,
+		}
 	}
 }
 

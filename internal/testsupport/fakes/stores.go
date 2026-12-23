@@ -150,7 +150,11 @@ func (s *SkillsLockStore) UpdateEntry(name string, update ports.LockEntryUpdate)
 		return err
 	}
 	e := s.entries[i]
-	e.SkillFolderHash = update.FolderHash
+	if update.WebDigest != "" {
+		e.WellKnownDigest, e.SourceURL = update.WebDigest, update.SourceURL
+	} else {
+		e.SkillFolderHash = update.FolderHash
+	}
 	e.UpdatedAt = update.UpdatedAt.UTC().Format(lockTimeLayout)
 	if e.Commit != "" {
 		e.Commit = update.Commit
@@ -176,6 +180,8 @@ func (s *SkillsLockStore) RestoreEntry(name string, raw []byte) error {
 		Commit          string `json:"commit"`
 		InstalledAt     string `json:"installedAt"`
 		UpdatedAt       string `json:"updatedAt"`
+		SourceBaseURL   string `json:"sourceBaseUrl"`
+		WellKnownDigest string `json:"wellKnownDigest"`
 	}
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return fmt.Errorf("restore %s: %w", name, err)
@@ -190,6 +196,7 @@ func (s *SkillsLockStore) RestoreEntry(name string, raw []byte) error {
 		Name: name, Source: fields.Source, SourceType: fields.SourceType, SourceURL: fields.SourceURL,
 		SkillPath: fields.SkillPath, SkillFolderHash: fields.SkillFolderHash, Ref: fields.Ref,
 		Commit: fields.Commit, InstalledAt: fields.InstalledAt, UpdatedAt: fields.UpdatedAt,
+		SourceBaseURL: fields.SourceBaseURL, WellKnownDigest: fields.WellKnownDigest,
 		Raw: slices.Clone(raw),
 	}
 	s.revision++
@@ -209,6 +216,8 @@ func entryJSON(e domain.LockEntry) []byte {
 	set("sourceUrl", e.SourceURL, true)
 	set("skillPath", e.SkillPath, true)
 	set("skillFolderHash", e.SkillFolderHash, true)
+	set("sourceBaseUrl", e.SourceBaseURL, false)
+	set("wellKnownDigest", e.WellKnownDigest, false)
 	set("ref", e.Ref, false)
 	set("commit", e.Commit, false)
 	set("installedAt", e.InstalledAt, true)
