@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 var updateGolden = flag.Bool("update", false, "rewrite the Overview golden file")
@@ -40,6 +41,8 @@ func TestOverviewOfTheRichMachineIsPinned(t *testing.T) {
 	must(t, err)
 	// The home is a temporary directory: keep the golden file independent of it.
 	got := bytes.ReplaceAll(raw, []byte(strings.ReplaceAll(m.h.Root(), `\`, `\\`)), []byte("<home>"))
+	// The golden file is the Linux one: it offers to remove the clone.
+	testsupport.RequireCloneMetadata(t)
 	golden := filepath.Join("testdata", "overview_rich_machine.golden.json")
 	if *updateGolden {
 		must(t, os.MkdirAll("testdata", 0o755))

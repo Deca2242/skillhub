@@ -264,7 +264,7 @@ func Similar(docs []Doc) []Pair {
 			if b.norm == 0 {
 				continue
 			}
-			score := dotProduct(a.terms, b.terms) / (a.norm * b.norm)
+			score := roundScore(dotProduct(a.terms, b.terms) / (a.norm * b.norm))
 			if score < similarThreshold || isExcludedPair(*a, *b) {
 				continue
 			}
@@ -290,6 +290,12 @@ func Similar(docs []Doc) []Pair {
 		return cmp.Compare(a.B, b.B)
 	})
 	return pairs
+}
+
+// roundScore drops the last bits of a score, which change with the order of
+// the terms and with the processor, so equal pairs tie everywhere.
+func roundScore(score float64) float64 {
+	return math.Round(score*1e9) / 1e9
 }
 
 func dotProduct(a, b []weightedTerm) float64 {

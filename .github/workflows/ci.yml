@@ -64,7 +64,10 @@ jobs:
 
       # The default temporary directory is under /var, a symbolic link, and
       # RUNNER_TEMP is inside the home, where the test guard refuses to run.
+      # New entries take the group of their folder, and macOS drops a setgid
+      # bit for a group the user is not in, such as the one of /private/tmp.
       - name: go test
         run: |
           mkdir -m 700 /private/tmp/skillhub-ci
+          chgrp "$(id -gn)" /private/tmp/skillhub-ci
           TMPDIR=/private/tmp/skillhub-ci go test -p 2 -count=1 ./...

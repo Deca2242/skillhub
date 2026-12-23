@@ -17,6 +17,11 @@ func TestReservedNameIsWhatTheGraphNeverLists(t *testing.T) {
 		"shared": false, "_shared-2": false, "_Shared": false, ".github": false, "git": false, "off": false, "plain": false,
 	}
 	h := testsupport.NewHome(t)
+	if testsupport.FoldsCase(t, h.Root()) {
+		// These would be the same folders as OFF and _shared.
+		delete(names, "off")
+		delete(names, "_Shared")
+	}
 	for name := range names {
 		h.WriteFile(".agents/skills/"+name+"/SKILL.md", graphtest.SkillMD("skill", "in "+name))
 	}

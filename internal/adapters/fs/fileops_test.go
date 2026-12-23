@@ -5,6 +5,7 @@ import (
 	iofs "io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -449,14 +450,23 @@ func TestRealFileOpsChmodRejectsFinalSymlink(t *testing.T) {
 		t.Fatal("Chmod(brokenLink) succeeded, want error")
 	}
 
-	// Chmod on a mode-0000 file must succeed without needing read permissions.
+	// A mode-0000 file needs no read permission on Linux. macOS can only change
+	// the mode through an open file, so there it refuses and changes nothing.
 	lockedFile := filepath.Join(base, "locked.txt")
 	mustNoErr(t, "write locked", os.WriteFile(lockedFile, []byte("x"), 0o000))
-	mustNoErr(t, "Chmod(0000 -> 0644)", ops.Chmod(lockedFile, 0o644))
+	wantPerm := iofs.FileMode(0o644)
+	if runtime.GOOS == "darwin" {
+		wantPerm = 0
+		if err := ops.Chmod(lockedFile, 0o644); !errors.Is(err, iofs.ErrPermission) {
+			t.Fatalf("Chmod(0000 -> 0644) = %v, want a permission refusal", err)
+		}
+	} else {
+		mustNoErr(t, "Chmod(0000 -> 0644)", ops.Chmod(lockedFile, 0o644))
+	}
 	linfo, err := os.Lstat(lockedFile)
 	mustNoErr(t, "lstat lockedFile", err)
-	if linfo.Mode().Perm() != 0o644 {
-		t.Fatalf("lockedFile perm = %04o, want 0644", linfo.Mode().Perm())
+	if linfo.Mode().Perm() != wantPerm {
+		t.Fatalf("lockedFile perm = %04o, want %04o", linfo.Mode().Perm(), wantPerm)
 	}
 
 	// Chmod through an intermediate symlinked directory (non-final) is allowed.

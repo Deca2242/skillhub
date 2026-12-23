@@ -11,6 +11,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/graph/graphtest"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 // App plans, applies and undoes exact removals of independent non-Git global
@@ -382,9 +383,12 @@ func TestSkillActionsProviderAttribution(t *testing.T) {
 	if pluginAct.Provider != app.ProviderClaudePlugin {
 		t.Errorf("karpathy Provider = %q, want %q", pluginAct.Provider, app.ProviderClaudePlugin)
 	}
-	if !pluginAct.Remove || pluginAct.RemoveKey != "git:"+graphtest.KarpathySkill || pluginAct.Manual {
-		t.Errorf("karpathy Remove=%v RemoveKey=%q Manual=%v, want true, %q, false", pluginAct.Remove, pluginAct.RemoveKey, pluginAct.Manual, "git:"+graphtest.KarpathySkill)
-	}
+	t.Run("the plugin clone offers Remove", func(t *testing.T) {
+		testsupport.RequireCloneMetadata(t)
+		if !pluginAct.Remove || pluginAct.RemoveKey != "git:"+graphtest.KarpathySkill || pluginAct.Manual {
+			t.Errorf("karpathy Remove=%v RemoveKey=%q Manual=%v, want true, %q, false", pluginAct.Remove, pluginAct.RemoveKey, pluginAct.Manual, "git:"+graphtest.KarpathySkill)
+		}
+	})
 
 	for _, id := range []string{
 		"dir:.claude/skills/custom-git",

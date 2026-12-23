@@ -7,6 +7,7 @@ import (
 
 	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestTUIProviderSkillShowsBadgeGuidanceRemoveWarnsAndUndoes(t *testing.T) {
@@ -81,6 +82,7 @@ func TestTUIProviderSkillShowsBadgeGuidanceRemoveWarnsAndUndoes(t *testing.T) {
 }
 
 func TestTUIProviderGitCloneRemoveWarnsConfirmsAndUndoes(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	mc := newMachine(t)
 	relFile := graphtest.KarpathySkill + "/SKILL.md"
 	origBytes, err := os.ReadFile(mc.h.Path(relFile))

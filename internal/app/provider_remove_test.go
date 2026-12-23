@@ -10,6 +10,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/app"
 	"github.com/Deca2242/skillhub/internal/graph/graphtest"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestAppProviderRemoveLifecycleAndSkillActions(t *testing.T) {
@@ -83,10 +84,13 @@ func TestAppProviderRemoveLifecycleAndSkillActions(t *testing.T) {
 			t.Errorf("local-plugin = %+v, want Provider=%q Remove=true RemoveKey=%q", localPlugin, app.ProviderClaudePlugin, "dir:.claude/skills/local-plugin")
 		}
 
-		karpathy := acts["git:"+graphtest.KarpathySkill]
-		if karpathy.Provider != app.ProviderClaudePlugin || !karpathy.Remove || karpathy.RemoveKey != "git:"+graphtest.KarpathySkill {
-			t.Errorf("karpathy = %+v, want Provider=%q Remove=true RemoveKey=%q", karpathy, app.ProviderClaudePlugin, "git:"+graphtest.KarpathySkill)
-		}
+		t.Run("the plugin clone too", func(t *testing.T) {
+			testsupport.RequireCloneMetadata(t)
+			karpathy := acts["git:"+graphtest.KarpathySkill]
+			if karpathy.Provider != app.ProviderClaudePlugin || !karpathy.Remove || karpathy.RemoveKey != "git:"+graphtest.KarpathySkill {
+				t.Errorf("karpathy = %+v, want Provider=%q Remove=true RemoveKey=%q", karpathy, app.ProviderClaudePlugin, "git:"+graphtest.KarpathySkill)
+			}
+		})
 		// Shared _shared and profile skills must never offer Remove.
 		if a := acts["dir:.claude/skills/_shared"]; a.Remove || a.RemoveGroup {
 			t.Errorf("_shared skill offered removal: %+v", a)
@@ -107,6 +111,7 @@ func TestAppProviderRemoveLifecycleAndSkillActions(t *testing.T) {
 			t.Fatalf("default PlanRemove(%q) = %v, want ErrForeignZone", target, err)
 		}
 
+		testsupport.RequireCloneMetadata(t)
 		p, err := m.app.Plan(bg, app.Request{
 			Action:        app.ActionRemove,
 			Key:           target,

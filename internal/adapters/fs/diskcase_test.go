@@ -231,15 +231,21 @@ func TestScannerLinuxKeepsDistinctCaseAndSkipsParentReads(t *testing.T) {
 	base := t.TempDir()
 	skills := filepath.Join(base, "skills")
 	mustNoErr(t, "mkdir Skill", os.MkdirAll(filepath.Join(skills, "Skill"), 0o755))
-	mustNoErr(t, "mkdir skill", os.MkdirAll(filepath.Join(skills, "skill"), 0o755))
 	mustNoErr(t, "write Skill", os.WriteFile(filepath.Join(skills, "Skill", "SKILL.md"), []byte("x"), 0o644))
-	mustNoErr(t, "write skill", os.WriteFile(filepath.Join(skills, "skill", "SKILL.md"), []byte("x"), 0o644))
 
-	got, err := fsadapter.NewScanner(paths.NewGuard("")).Scan(skills)
-	mustNoErr(t, "Scan", err)
-	if len(got) != 2 || got[0].Name != "Skill" || got[1].Name != "skill" || got[0].ResolvedPath == got[1].ResolvedPath {
-		t.Fatalf("got = %+v, want two distinct entries Skill and skill", got)
-	}
+	t.Run("keeps two names that differ in case", func(t *testing.T) {
+		testsupport.RequireCaseSensitive(t, skills)
+		both := filepath.Join(t.TempDir(), "skills")
+		for _, name := range []string{"Skill", "skill"} {
+			mustNoErr(t, "mkdir "+name, os.MkdirAll(filepath.Join(both, name), 0o755))
+			mustNoErr(t, "write "+name, os.WriteFile(filepath.Join(both, name, "SKILL.md"), []byte("x"), 0o644))
+		}
+		got, err := fsadapter.NewScanner(paths.NewGuard("")).Scan(both)
+		mustNoErr(t, "Scan", err)
+		if len(got) != 2 || got[0].Name != "Skill" || got[1].Name != "skill" || got[0].ResolvedPath == got[1].ResolvedPath {
+			t.Fatalf("got = %+v, want two distinct entries Skill and skill", got)
+		}
+	})
 
 	var readDirs []string
 	ops := fsadapter.ScannerOps{
@@ -249,7 +255,7 @@ func TestScannerLinuxKeepsDistinctCaseAndSkipsParentReads(t *testing.T) {
 			return os.ReadDir(d)
 		},
 	}
-	_, err = fsadapter.NewScannerWithOps(paths.NewGuard(""), ops).Scan(skills)
+	_, err := fsadapter.NewScannerWithOps(paths.NewGuard(""), ops).Scan(skills)
 	mustNoErr(t, "Scan counting reads", err)
 	if len(readDirs) != 1 || readDirs[0] != filepath.Clean(skills) {
 		t.Errorf("readDirs = %v, want only [%s]", readDirs, filepath.Clean(skills))

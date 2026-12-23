@@ -44,6 +44,7 @@ func TestExcludedProviderCaseInsensitiveVolume(t *testing.T) {
 
 	t.Run("linux keeps .Claude and .claude distinct when not same dir", func(t *testing.T) {
 		h := testsupport.NewHome(t)
+		testsupport.RequireCaseSensitive(t, h.Root())
 		h.WriteFile(".Claude/plugins/marketplaces/mk/SKILL.md", skillMD("mk", "distinct dir"))
 		h.WriteFile(".claude/plugins/marketplaces/real/SKILL.md", skillMD("real", "provider"))
 		got, _ := scanHome(t, h, fakes.NewGit())
@@ -61,7 +62,10 @@ func TestExcludedProviderCaseInsensitiveVolume(t *testing.T) {
 		h := testsupport.NewHome(t)
 		h.WriteFile(".claude/plugins/marketplaces/mk/SKILL.md", skillMD("mk", "provider clone"))
 		h.Mkdir(".claude/plugins/marketplaces/mk/.git")
-		h.Symlink(".Claude", ".claude")
+		// A folding volume already finds .claude as .Claude.
+		if !testsupport.FoldsCase(t, h.Root()) {
+			h.Symlink(".Claude", ".claude")
+		}
 		// Link from a scanned agent dir to the provider clone via .Claude.
 		h.Symlink(".codex/skills/mk", "../../.Claude/plugins/marketplaces/mk")
 

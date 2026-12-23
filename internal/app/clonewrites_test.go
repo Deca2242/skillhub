@@ -9,6 +9,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/graph/graphtest"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 	"github.com/Deca2242/skillhub/internal/updates"
 )
@@ -97,6 +98,7 @@ func TestRefusingClonesNeverUndoesAnApply(t *testing.T) {
 }
 
 func TestRefusingClonesNeverRemovesOrRestoresOne(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	m := newMachine(t)
 	target := "git:" + graphtest.KarpathySkill
 	req := app.Request{Action: app.ActionRemove, Key: target, AllowProvider: true}

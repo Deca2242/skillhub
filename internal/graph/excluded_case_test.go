@@ -24,6 +24,8 @@ type sameFileWrap struct {
 func (w sameFileWrap) SameFile(a, b string) (bool, error) { return w.fn(a, b) }
 
 func TestGraphLinkCaseSensitivityUsesSameFile(t *testing.T) {
+	// Every case puts two spellings of one name on disk.
+	testsupport.RequireCaseSensitive(t, t.TempDir())
 	tests := []struct {
 		name      string
 		second    string
@@ -166,6 +168,7 @@ func TestGraphDedupesLinksAcrossSharedDirs(t *testing.T) {
 func TestGraphProviderExclusionAndFoldedGit(t *testing.T) {
 	t.Run("linux keeps .GIT distinct from .git when not same dir", func(t *testing.T) {
 		h := testsupport.NewHome(t)
+		testsupport.RequireCaseSensitive(t, h.Root())
 		h.WriteFile(".claude/skills/upper-git/.GIT/SKILL.md", graphtest.SkillMD("nested", "distinct dir on linux"))
 		if inventory.IsGitName(h.Paths(), h.Path(".claude/skills/upper-git"), ".GIT", fsadapter.NewFileOps(h.Paths().Guard()).SameFile) {
 			t.Fatalf("Linux must not fold .GIT to .git when not same dir")
@@ -178,9 +181,17 @@ func TestGraphProviderExclusionAndFoldedGit(t *testing.T) {
 
 	t.Run("linux skips .GIT when it is symlink to .git", func(t *testing.T) {
 		h := testsupport.NewHome(t)
-		h.Mkdir(".claude/skills/repo/.git")
-		h.WriteFile(".claude/skills/repo/.git/SKILL.md", graphtest.SkillMD("hidden", "inside git"))
-		h.Symlink(".claude/skills/repo/.GIT", ".git")
+		// A folding volume has .GIT and .git as one folder, so store it as .GIT.
+		folds := testsupport.FoldsCase(t, h.Root())
+		gitDir := ".claude/skills/repo/.git"
+		if folds {
+			gitDir = ".claude/skills/repo/.GIT"
+		}
+		h.Mkdir(gitDir)
+		h.WriteFile(gitDir+"/SKILL.md", graphtest.SkillMD("hidden", "inside git"))
+		if !folds {
+			h.Symlink(".claude/skills/repo/.GIT", ".git")
+		}
 		guard := h.Paths().Guard()
 		harnesses := []data.Harness{
 			{ID: "claude-code", GlobalDir: ".claude/skills", LinkDir: ".claude/skills", FollowsLinks: data.Yes, ReadRoots: []data.ReadRoot{{Dir: ".claude/skills", Depth: 4}}},

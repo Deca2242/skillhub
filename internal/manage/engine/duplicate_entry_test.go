@@ -10,6 +10,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/shared/foldname"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 type sameFileOverride struct {
@@ -29,6 +30,17 @@ type hidingDirs struct {
 func (h hidingDirs) Scan(dir string) ([]ports.DirEntry, error) {
 	entries, err := h.Dirs.Scan(dir)
 	return slices.DeleteFunc(entries, func(e ports.DirEntry) bool { return e.Name == h.hidden }), err
+}
+
+// hardLinkSymlink gives a symbolic link a second name, or skips where link(2)
+// follows the link, as on macOS, and refuses the folder it leads to.
+func hardLinkSymlink(t *testing.T, oldPath, newPath string) {
+	t.Helper()
+	err := os.Link(oldPath, newPath)
+	if errors.Is(err, os.ErrPermission) {
+		t.Skipf("this system cannot hard-link a symbolic link: %v", err)
+	}
+	must(t, err)
 }
 
 func TestEngineRefusesDuplicateEntrySteps(t *testing.T) {
@@ -129,6 +141,7 @@ func TestEngineRefusesDuplicateEntrySteps(t *testing.T) {
 
 	t.Run("distinct case spellings on Linux are not confused", func(t *testing.T) {
 		e, fp := newEnv(t)
+		testsupport.RequireCaseSensitive(t, e.home.Root())
 		e.home.Symlink(".Claude/skills/alpha", "../../.agents/skills/alpha")
 		b := e.engine().NewBuilder(engine.Meta{Action: "remove", Targets: []string{"claude-code"}})
 		_ = b.Unlink(fp.link, "../../.agents/skills/alpha")
@@ -156,6 +169,7 @@ func TestEngineRefusesDuplicateEntrySteps(t *testing.T) {
 
 	t.Run("case-folding volume rejects folded duplicate via SameFile", func(t *testing.T) {
 		e, fp := newEnv(t)
+		testsupport.RequireCaseSensitive(t, e.home.Root())
 		upper := e.home.Path(".claude/skills/Alpha")
 		e.home.Symlink(".claude/skills/Alpha", "../../.agents/skills/alpha")
 		guard := e.p.Guard()
@@ -176,6 +190,7 @@ func TestEngineRefusesDuplicateEntrySteps(t *testing.T) {
 
 	t.Run("SameFile error does not merge folded names in engine", func(t *testing.T) {
 		e, fp := newEnv(t)
+		testsupport.RequireCaseSensitive(t, e.home.Root())
 		upper := e.home.Path(".claude/skills/Alpha")
 		e.home.Symlink(".claude/skills/Alpha", "../../.agents/skills/alpha")
 		guard := e.p.Guard()
@@ -200,7 +215,7 @@ func TestEngineRefusesDuplicateEntrySteps(t *testing.T) {
 		e, fp := newEnv(t)
 		e.home.Mkdir(".kiro/skills")
 		other := e.home.Path(".kiro/skills/alpha")
-		must(t, os.Link(fp.link, other))
+		hardLinkSymlink(t, fp.link, other)
 		if same, err := fsadapter.NewFileOps(e.p.Guard()).SameFile(fp.link, other); err != nil || !same {
 			t.Fatalf("SameFile = %v, %v; the case needs one inode", same, err)
 		}
@@ -215,8 +230,9 @@ func TestEngineRefusesDuplicateEntrySteps(t *testing.T) {
 
 	t.Run("two hard-linked names listed in one folder are two entries", func(t *testing.T) {
 		e, fp := newEnv(t)
+		testsupport.RequireCaseSensitive(t, e.home.Root())
 		upper := e.home.Path(".claude/skills/ALPHA")
-		must(t, os.Link(fp.link, upper))
+		hardLinkSymlink(t, fp.link, upper)
 
 		b := e.engine().NewBuilder(engine.Meta{Action: "remove", Targets: []string{"claude-code"}})
 		_ = b.Unlink(fp.link, fp.linkTarget)

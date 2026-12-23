@@ -8,6 +8,7 @@ import (
 
 	"github.com/Deca2242/skillhub/internal/graph/graphtest"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 func TestCLIProviderRemoveRequiresAllowProviderAndWarnsAndUndoes(t *testing.T) {
@@ -120,6 +121,7 @@ func TestCLIProviderCloneRemoveRequiresAllowProviderWarnsAndUndoes(t *testing.T)
 		t.Fatal("refused provider clone removal wrote something")
 	}
 
+	testsupport.RequireCloneMetadata(t)
 	shown := m.ok("skills", "remove", target, "--allow-provider", "--dry-run")
 	for _, want := range []string{
 		"Aviso de proveedor (Claude Code (plugin))",

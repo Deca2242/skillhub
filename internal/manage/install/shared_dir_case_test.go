@@ -11,6 +11,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/data"
 	"github.com/Deca2242/skillhub/internal/manage/install"
 	"github.com/Deca2242/skillhub/internal/shared/foldname"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 type statSameFile struct {
@@ -25,9 +26,11 @@ func TestInstallLinksCaseSensitivityUsesSameFile(t *testing.T) {
 		name      string
 		sameFile  func(a, b string) (bool, error)
 		wantLinks int
+		twoDirs   bool // needs .claude and .Claude apart on disk
 	}{
 		{
 			name:      "non-folding volume keeps .claude and .Claude separate",
+			twoDirs:   true,
 			sameFile:  func(a, b string) (bool, error) { return a == b, nil },
 			wantLinks: 2,
 		},
@@ -44,6 +47,7 @@ func TestInstallLinksCaseSensitivityUsesSameFile(t *testing.T) {
 		},
 		{
 			name:      "SameFile error does not merge .claude and .Claude",
+			twoDirs:   true,
 			sameFile:  func(a, b string) (bool, error) { return false, errors.New("stat failed") },
 			wantLinks: 2,
 		},
@@ -51,6 +55,9 @@ func TestInstallLinksCaseSensitivityUsesSameFile(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSite(t, true)
+			if tt.twoDirs {
+				testsupport.RequireCaseSensitive(t, s.home.Root())
+			}
 			s.home.Mkdir(".Claude/skills")
 			s.publish("acme/tool", "main", tool)
 			rev := s.review("acme/tool")

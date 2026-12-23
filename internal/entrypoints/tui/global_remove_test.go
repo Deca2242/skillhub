@@ -18,6 +18,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 	"github.com/Deca2242/skillhub/internal/graph/graphtest"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
@@ -259,38 +260,45 @@ func TestTUIPluginSkillShowsProviderAndGuidance(t *testing.T) {
 		"claude plugin list",
 		"claude plugin uninstall",
 		"plugin completo",
-		text.TUIActionRemove,
-		text.TUIKeyRemove,
 	} {
 		if !strings.Contains(flat(got), flat(want)) {
 			t.Errorf("karpathy-guidelines screen lacks %q:\n%s", want, got)
 		}
 	}
 
-	before := mc.hash()
-	pressRun(m, "e")
-	if !m.InPlanForTest() {
-		t.Fatalf("e on plugin skill did not open confirmation plan; status=%q", m.StatusForTest())
-	}
-	if mc.hash() != before {
-		t.Fatal("opening plan on plugin skill wrote something")
-	}
-
-	confirm := strings.ReplaceAll(flat(screen(m)), "- ", "-")
-	for _, want := range []string{
-		"Aviso de proveedor (Claude Code (plugin))",
-		mc.h.Path(graphtest.KarpathyClone),
-		"karpathy-guidelines",
-	} {
-		if !strings.Contains(confirm, flat(want)) {
-			t.Errorf("plugin confirmation lacks %q:\n%s", want, screen(m))
+	t.Run("offers removal of the whole clone", func(t *testing.T) {
+		testsupport.RequireCloneMetadata(t)
+		for _, want := range []string{text.TUIActionRemove, text.TUIKeyRemove} {
+			if !strings.Contains(flat(got), flat(want)) {
+				t.Errorf("karpathy-guidelines screen lacks %q:\n%s", want, got)
+			}
 		}
-	}
 
-	pressRun(m, "n")
-	if m.InPlanForTest() || mc.hash() != before {
-		t.Fatal("cancelling plugin removal left plan open or wrote something")
-	}
+		before := mc.hash()
+		pressRun(m, "e")
+		if !m.InPlanForTest() {
+			t.Fatalf("e on plugin skill did not open confirmation plan; status=%q", m.StatusForTest())
+		}
+		if mc.hash() != before {
+			t.Fatal("opening plan on plugin skill wrote something")
+		}
+
+		confirm := strings.ReplaceAll(flat(screen(m)), "- ", "-")
+		for _, want := range []string{
+			"Aviso de proveedor (Claude Code (plugin))",
+			mc.h.Path(graphtest.KarpathyClone),
+			"karpathy-guidelines",
+		} {
+			if !strings.Contains(confirm, flat(want)) {
+				t.Errorf("plugin confirmation lacks %q:\n%s", want, screen(m))
+			}
+		}
+
+		pressRun(m, "n")
+		if m.InPlanForTest() || mc.hash() != before {
+			t.Fatal("cancelling plugin removal left plan open or wrote something")
+		}
+	})
 }
 
 // Grouped copies outside the store do not guess provider ownership in the TUI.

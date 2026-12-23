@@ -13,6 +13,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/manage/remove"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 // Default Remove rejects provider zones (ZoneGentle, ZonePlugin, ZoneProvider),
@@ -296,6 +297,7 @@ func TestProviderRemoveGitCloneAllowedWithOptInAndUndo(t *testing.T) {
 			t.Fatalf("default Remove(%q) = %v, want ErrForeignZone", target, err)
 		}
 
+		testsupport.RequireCloneMetadata(t)
 		plan, err := e.remover().RemoveWithOptions(target, remove.Options{AllowProvider: true})
 		if err != nil {
 			t.Fatalf("RemoveWithOptions(%q): %v", target, err)

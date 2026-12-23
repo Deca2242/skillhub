@@ -20,6 +20,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 	"github.com/Deca2242/skillhub/internal/shared/treehash"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 	"github.com/Deca2242/skillhub/internal/testsupport/fakes"
 )
 
@@ -79,6 +80,7 @@ func TestOrdinaryGuardsStillRejectClones(t *testing.T) {
 }
 
 func TestRemoveCloneSnapshotApplyVerifyAndUndoPreservesEverythingByteForByte(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	e, _ := newEnv(t)
 	cloneDir := cloneFixture(t, e, ".agents/skills/pack")
 	harnessLink := e.home.Path(".claude/skills/one")
@@ -150,6 +152,7 @@ func TestRemoveCloneSnapshotApplyVerifyAndUndoPreservesEverythingByteForByte(t *
 }
 
 func TestCloneVerificationCatchesWhatTreeHashIgnores(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	cases := map[string]func(t *testing.T, copyDir string){
 		"git metadata byte changed": func(t *testing.T, copyDir string) {
 			must(t, os.WriteFile(filepath.Join(copyDir, ".git", "HEAD"), []byte("ref: refs/heads/other\n"), 0o644))
@@ -224,6 +227,7 @@ func TestCloneVerificationCatchesWhatTreeHashIgnores(t *testing.T) {
 }
 
 func TestRestoreStagingTamperIsRejectedBeforePublish(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	e, _ := newEnv(t)
 	cloneDir := cloneFixture(t, e, ".agents/skills/pack")
 	eng := e.engine()
@@ -477,6 +481,7 @@ func TestRemoveCloneFailsClosedWithoutDirReader(t *testing.T) {
 }
 
 func TestCloneUndoRefusesChangedDestinationWithoutTouchingIt(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	e, _ := newEnv(t)
 	cloneDir := cloneFixture(t, e, ".agents/skills/pack")
 	eng := e.engine()
@@ -499,6 +504,7 @@ func TestCloneUndoRefusesChangedDestinationWithoutTouchingIt(t *testing.T) {
 }
 
 func TestCloneApplyAndUndoRecoverFromFailuresAndCrashes(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	runApply := func(t *testing.T) (*env, func(*engine.Engine) error, string) {
 		t.Helper()
 		e, _ := newEnv(t)
@@ -588,6 +594,7 @@ func TestCloneApplyAndUndoRecoverFromFailuresAndCrashes(t *testing.T) {
 }
 
 func TestCloneUndoRollsBackRestoreCloneWhenLaterStepFails(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	e, _ := newEnv(t)
 	cloneDir := cloneFixture(t, e, ".agents/skills/pack")
 	link := e.home.Path(".claude/skills/one")
@@ -800,6 +807,7 @@ func TestRemoveCloneFailsClosedOnUnsupportedMetadata(t *testing.T) {
 }
 
 func TestMixedCloneAndGenericStepsRejected(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	clonePlan := func(t *testing.T, e *env, cloneDir string) engine.Plan {
 		t.Helper()
 		b := e.clean().NewBuilder(engine.Meta{Action: "remove-clone"})
@@ -1155,6 +1163,10 @@ func TestRemoveCloneFailsClosedWhenMetadataInspectionUnavailable(t *testing.T) {
 
 	for name, tc := range targets {
 		t.Run(name, func(t *testing.T) {
+			if tc.rel != "" {
+				// The real adapter refuses the folders above this path first.
+				testsupport.RequireCloneMetadata(t)
+			}
 			e, _ := newEnv(t)
 			cloneDir := cloneFixture(t, e, ".agents/skills/pack")
 			before := observeWorld(t, e)
@@ -1183,6 +1195,7 @@ func TestRemoveCloneFailsClosedWhenMetadataInspectionUnavailable(t *testing.T) {
 }
 
 func TestCloneSnapshotBeginVerifyAndUndoRefuseMetadataChanges(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	mutations := map[string]func(t *testing.T, dir string){
 		"hard link": func(t *testing.T, dir string) {
 			must(t, os.Link(filepath.Join(dir, "shared", "ref.md"), filepath.Join(dir, "shared", "ref-hard.md")))
@@ -1271,6 +1284,7 @@ func TestCloneSnapshotBeginVerifyAndUndoRefuseMetadataChanges(t *testing.T) {
 }
 
 func TestCloneRemovePlusUnlinkRecoversAcrossRepeatedInterruptions(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	setupApply := func(t *testing.T) (*env, func(*engine.Engine) error, string) {
 		t.Helper()
 		e, _ := newEnv(t)

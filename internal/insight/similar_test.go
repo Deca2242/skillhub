@@ -241,6 +241,21 @@ func TestSimilarNameWeightDouble(t *testing.T) {
 	}
 }
 
+// The last bits of a sum depend on the order of its terms and on whether the
+// processor fuses the multiplication and the addition (arm64 does, amd64 does
+// not), so a score carries none of them.
+func TestSimilarScoresCarryNoRoundingNoise(t *testing.T) {
+	pairs := Similar(loadSimilarFixtures(t))
+	if len(pairs) == 0 {
+		t.Fatal("the fixtures give no pair")
+	}
+	for _, p := range pairs {
+		if want := math.Round(p.Score*1e9) / 1e9; p.Score != want {
+			t.Errorf("%s and %s: Score = %v, want %v", p.A, p.B, p.Score, want)
+		}
+	}
+}
+
 func TestSimilarOrderIndependenceAndTies(t *testing.T) {
 	// Two disjoint identical-structure pairs produce the exact same score and
 	// must break ties lexicographically by A, then B.

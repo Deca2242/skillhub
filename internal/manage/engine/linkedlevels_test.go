@@ -13,6 +13,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/adapters/statefile"
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/testsupport"
 )
 
 // These tests cover the store, ~/.agents/.skillhub and the parking zone kept
@@ -304,6 +305,7 @@ func TestALinkBelowAnOwnFolderIsStillRefused(t *testing.T) {
 // folder the plan requires to be the same link, whether the engine adds that
 // step or a composed plan brings it first; it is never there twice.
 func TestACloneInALinkedStoreIsRemovedAndRestored(t *testing.T) {
+	testsupport.RequireCloneMetadata(t)
 	for _, composed := range []bool{false, true} {
 		t.Run(map[bool]string{false: "added by Build", true: "already in the plan"}[composed], func(t *testing.T) {
 			e, _ := newEnv(t)
