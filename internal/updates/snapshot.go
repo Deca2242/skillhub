@@ -68,6 +68,13 @@ func (s *Service) folderSHA(target, dir string) (string, error) {
 	return tree.SHA, nil
 }
 
+// validSnapshotID accepts what newSnapshotID makes: one path element of the
+// characters sanitize keeps. An id read from a file, such as the operation
+// record or the journal, passes through here before it reaches snapshotDir;
+// with "", "." or ".." that path is the root of every snapshot or above it.
+func validSnapshotID(id string) bool { return validName(id) && sanitize(id) == id }
+
+// snapshotDir is the directory of a snapshot; id must be a validSnapshotID.
 func (s *Service) snapshotDir(id string) string { return filepath.Join(s.d.Paths.SnapshotsDir(), id) }
 
 // tmpRoot holds the folders an apply, an undo or a recover swaps in and out
@@ -168,7 +175,7 @@ func (s *Service) writeSnapshot(rec snapshotRecord) error {
 // one that does not exist, is ErrSnapshotNotFound. Paths are rebuilt from
 // the id and checked rather than trusted from the file.
 func (s *Service) readSnapshot(id string) (snapshotRecord, error) {
-	if id == "" || sanitize(id) != id {
+	if !validSnapshotID(id) {
 		return snapshotRecord{}, fmt.Errorf("%q: %w", id, ErrSnapshotNotFound)
 	}
 	data, err := s.d.Files.ReadFile(filepath.Join(s.snapshotDir(id), snapshotMeta))

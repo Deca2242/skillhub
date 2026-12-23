@@ -52,11 +52,14 @@ func TestTUIHelpNamesTheVersion2Keys(t *testing.T) {
 // TestEveryAppRefusalIsListed keeps it complete.
 var refusalKinds = map[string]error{
 	"ErrUnreadable":         app.ErrUnreadable,
+	"ErrAgentsLink":         app.ErrAgentsLink,
+	"ErrDamagedRecord":      app.ErrDamagedRecord,
 	"ErrPlanChanged":        app.ErrPlanChanged,
 	"ErrNoPlan":             app.ErrNoPlan,
 	"ErrInvalidRequest":     app.ErrInvalidRequest,
 	"ErrInvalidKey":         app.ErrInvalidKey,
 	"ErrNotFound":           app.ErrNotFound,
+	"ErrLinkedOutside":      app.ErrLinkedOutside,
 	"ErrForeignZone":        app.ErrForeignZone,
 	"ErrAmbiguous":          app.ErrAmbiguous,
 	"ErrAlias":              app.ErrAlias,
@@ -121,6 +124,7 @@ var refusalKinds = map[string]error{
 	"ErrProjectLinked":      app.ErrProjectLinked,
 	"ErrWrongProject":       app.ErrWrongProject,
 	"ErrCrossDevice":        app.ErrCrossDevice,
+	"ErrSameFile":           app.ErrSameFile,
 
 	"ErrNotMissing":            app.ErrNotMissing,
 	"ErrNotRestorable":         app.ErrNotRestorable,

@@ -267,3 +267,58 @@ func TestAdoptNeverLinksOverAForeignZone(t *testing.T) {
 	}
 	m.noWrite(before)
 }
+
+// TestAdoptIsNotOfferedForAKeyTheGraphSetsAside: the adopted folder would be
+// <store>/<frontmatter name>, which the graph does not list for _shared and
+// .git: the skill could never be removed or disabled again. The name is not
+// changed behind the user's back; the finding is only reported. Any other
+// name, whatever it starts with, is still adopted and stays in the graph.
+func TestAdoptIsNotOfferedForAKeyTheGraphSetsAside(t *testing.T) {
+	for name, reserved := range map[string]bool{
+		"_shared": true, ".git": true, "OFF": true, "_other": false, ".hidden": false, "synced": false,
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := newMachine(t)
+			must(t, removeAll(m.h.Path(".agents/skills/_shared"))) // the key is free
+			must(t, removeAll(m.h.Path(".agents/skills/OFF")))
+			m.h.WriteFile(".codex/skills/notes-dir/SKILL.md", graphtest.SkillMD(name, "notes"))
+			f := m.finding("unmanaged_skill:" + string(domain.DirID(".codex/skills/notes-dir")))
+			before := m.snap()
+
+			offer, err := m.planner().Repairs(m.graph(), f)
+			must(t, err)
+			pr, err := m.planner().Plan(f, repair.Adopt, repair.Options{})
+			m.noWrite(before)
+
+			if reserved {
+				if len(offer.Repairs) != 0 || offer.Reason != repair.ReasonForeignZone {
+					t.Errorf("Repairs() = %+v, want none and %s", offer, repair.ReasonForeignZone)
+				}
+				if !errors.Is(err, repair.ErrNotOffered) || len(pr.Plan.Steps) != 0 {
+					t.Errorf("Plan() = %+v, %v; want ErrNotOffered and no plan", pr.Plan.Steps, err)
+				}
+				return
+			}
+			if err != nil || !slices.Equal(offer.Repairs, []repair.Kind{repair.Adopt}) {
+				t.Fatalf("Repairs() = %+v, Plan() error = %v; want adopt", offer, err)
+			}
+			m.apply(pr)
+			skillID(t, m.graph(), name)
+		})
+	}
+}
+
+// TestAdoptNeverLinksInAProviderZone: the npx link of the key synced would be
+// ~/.claude/skills/synced, a provider's folder, even when it is not there yet.
+func TestAdoptNeverLinksInAProviderZone(t *testing.T) {
+	m := newMachine(t)
+	must(t, removeAll(m.h.Path(".claude/skills/synced")))
+	m.h.WriteFile(".claude/skills/notes-dir/SKILL.md", graphtest.SkillMD("synced", "notes"))
+	f := m.finding("unmanaged_skill:" + string(domain.DirID(".claude/skills/notes-dir")))
+	before := m.snap()
+	pr, err := m.planner().Plan(f, repair.Adopt, repair.Options{})
+	if !errors.Is(err, repair.ErrForeignZone) || len(pr.Plan.Steps) != 0 {
+		t.Errorf("Plan() = %+v, %v; want ErrForeignZone and no plan", pr.Plan.Steps, err)
+	}
+	m.noWrite(before)
+}

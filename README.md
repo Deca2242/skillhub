@@ -28,18 +28,18 @@ skillhub   1 Skills (17)  2 Updates  3 Install  4 Health (26)   h history • c 
 17 skills · 12 enabled · 5 disabled · 0 with update · 11 with problems
 ╭─────────────────────────────────────────╮╭───────────────────────────────────────────────────────╮
 │ Skills (17)                             ││ tui-design                                            │
-│ ▾ Design & UI (2)                       ││ What it is for: designing terminal user interfaces,   │
-│   ● bubbletea-code-review  Reviews B…   ││ creating TUI layouts, choosing TUI color schemes      │
-│   ● tui-design             designing…   ││ Theme: Design & UI                                    │
-│ ▾ Testing (1)                           ││                                                       │
-│   ⚠ go-testing             Go tests, …  ││ In skillhub: enabled                                  │
-│ ▸ Security (2)                          ││ Available in: Claude Code, Codex and Pi               │
-│ ▾ Other (3)                             ││ Source: owner/tui-design                              │
-│   ● grill-me               grill-me     ││ Activity in skillhub: no activity recorded            │
-│   ⚠ humanizer              own copy     ││                                                       │
-│                                         ││ [x] Ignore   [enter] See all                          │
-│                                         ││                                                       │
-│                                         ││ Original description: Use this skill when designing…  │
+│ ── Global (14) ──                       ││ What it is for: designing terminal user interfaces,   │
+│ ▾ Design & UI (2)                       ││ creating TUI layouts, choosing TUI color schemes      │
+│   ● bubbletea-code-review  Reviews B…   ││ Theme: Design & UI                                    │
+│   ● tui-design             designing…   ││                                                       │
+│ ▸ Security (2)                          ││ In skillhub: enabled                                  │
+│ ▾ Other (3)                             ││ Available in: Claude Code, Codex and Pi               │
+│   ● grill-me               grill-me     ││ Source: owner/tui-design                              │
+│   ⚠ humanizer              own copy     ││ Activity in skillhub: no activity recorded            │
+│ ── Current project (3) ──               ││                                                       │
+│ ▾ Testing (1)                           ││ [x] Ignore   [enter] See all                          │
+│   ● go-testing             Go tests, …  ││                                                       │
+│ ▸ Security (2)                          ││ Original description: Use this skill when designing…  │
 ╰─────────────────────────────────────────╯╰───────────────────────────────────────────────────────╯
 d disable • e remove • l choose agents • enter see all • v view SKILL.md • x ignore • /
 search • f filter • g view by agent • w view as list • ? help • q quit
@@ -671,32 +671,35 @@ skillhub from. Nothing is copied until you approve the plan.
   in the same tab. Lists move with the arrows, PgUp, PgDn, `home` and `end`. The bottom line always shows
   the keys of the tab and of the current row; `?` opens the help of the tab.
 - **Skills:** at the top, a summary (“17 skills · 12 enabled · 5 disabled · 2 with update · 3 with
-  problems”, plus “· 2 ignored” when you ignore any). On the left, the skills organized by theme (the
-  default view; see below), with an icon per row (`●` enabled, `↑` with an update, `○` disabled, `⚠`
-  with problems, `-` ignored); on the right, the skill panel: first what it is for, its theme and its
-  technologies; then its situation and the recommended step, the agents that really see it, its source
-  and the actions it admits; at the end, the complete original description. The panel only offers actions
-  that the app can plan for that row; the skills managed by a provider or plugin (such as a Claude Code
-  plugin or `gentle-ai`) show the `provider` label and say who manages them and which surface to go to,
-  and when they belong to a confirmed provider they allow removing them with `e`, showing an explicit
-  warning before confirming (for plugins or provider skills installed as a Git clone, it removes the
-  whole folder of the clone reversibly, saying which skills it includes). `/` searches, `f` filters by
-  status (all, enabled, disabled, with problems, with update, ignored) and `g` shows only what an agent
-  sees (“What Claude Code sees”). Below 100 columns, the panel goes under the list.
-- **Skills by theme:** the Skills tab opens grouped by theme, without you having to classify anything:
-  each heading (`▾ Testing (4)`) says how many skills it has, the themes with the most skills come first
-  (on a tie, in alphabetical order) and “Other” is always last. Each row shows its icon, the name and
-  what it is for. A skill with two themes appears in both: it is the same skill, so any action (remove,
-  disable, choose agents…) done from one of the two places is seen in both and plans exactly the same
-  as from the flat list. `space` or `enter` on a heading folds or unfolds its theme (`←` folds the theme
-  of the row and `→` unfolds it; all start unfolded and the folding is not saved on exit). `/`, `f` and
-  `g` filter inside each theme and hide the themes that end up empty. `w` toggles between this view and
-  the earlier flat list, with its “Global” and “Current project” sections. (`w` was chosen because `v`
-  already opens the skill's `SKILL.md`.) `t` on a skill opens its theme checkboxes (“Which themes does it
-  belong to?”): `↑/↓` choose, `space` marks, `enter` saves (nothing is saved without at least one
-  theme), `a` goes back to the automatic themes and `esc` cancels. A corrected skill carries a `✎` mark
-  next to its name and its panel says “Classification: corrected by you”, with “(may be out of date)”
-  if its content changed. Saving only writes `insights.json`; it touches no skill folder or lock.
+  problems”, plus “· 2 ignored” when you ignore any). On the left, the global skills and those of the
+  current project, each group organized by theme (the default view; see below), with an icon per row (`●`
+  enabled, `↑` with an update, `○` disabled, `⚠` with problems, `-` ignored); on the right, the skill panel:
+  first what it is for, its theme and its technologies; then its situation and the recommended step, the
+  agents that really see it, its source and the actions it admits; at the end, the complete original
+  description. The panel only offers actions that the app can plan for that row; the skills managed by a
+  provider or plugin (such as a Claude Code plugin or `gentle-ai`) show the `provider` label and say who
+  manages them and which surface to go to, and when they belong to a confirmed provider they allow removing
+  them with `e`, showing an explicit warning before confirming (for plugins or provider skills installed as
+  a Git clone, it removes the whole folder of the clone reversibly, saying which skills it includes). `/`
+  searches, `f` filters by status (all, enabled, disabled, with problems, with update, ignored) and `g`
+  shows only what an agent sees (“What Claude Code sees”). Below 100 columns, the panel goes under the list.
+- **Skills by theme:** the Skills tab opens grouped by theme, without you having to classify anything. The
+  global ones come first (“── Global (14) ──”) and then, inside a project, its own (“── Current project (3)
+  ──”), each section with its own themes; the number counts skills, so one with two themes counts once, and
+  a section without skills is not shown. Each theme heading (`▾ Testing (4)`) says how many skills it has in
+  that section, the themes with the most skills come first (on a tie, in alphabetical order) and “Other” is
+  always last. Each row shows its icon, the name and what it is for. A skill with two themes appears in
+  both: it is the same skill, so any action (remove, disable, choose agents…) done from one of the two
+  places is seen in both and plans exactly the same as from the flat list. `space` or `enter` on a heading
+  folds or unfolds its theme only in that section (`←` folds the theme of the row and `→` unfolds it; all
+  start unfolded and the folding is not saved on exit). `/`, `f` and `g` filter inside each theme and hide
+  the themes that end up empty. `w` toggles between this view and the earlier flat list, with the same two
+  sections. (`w` was chosen because `v` already opens the skill's `SKILL.md`.) `t` on a skill opens its
+  theme checkboxes (“Which themes does it belong to?”): `↑/↓` choose, `space` marks, `enter` saves (nothing
+  is saved without at least one theme), `a` goes back to the automatic themes and `esc` cancels. A corrected
+  skill carries a `✎` mark next to its name and its panel says “Classification: corrected by you”, with
+  “(may be out of date)” if its content changed. Saving only writes `insights.json`; it touches no skill
+  folder or lock.
 - **Skills keys:** `d` disable, `a` enable, `e` remove (available for store skills, disabled ones, ones in
   `OFF/`, independent global folders of an agent that are not git clones, real copies and Git clones of
   confirmed providers with an explicit warning and reversible backup, real folders directly in

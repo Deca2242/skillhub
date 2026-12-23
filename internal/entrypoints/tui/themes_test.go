@@ -67,7 +67,7 @@ func TestSkillsOpenByThemeWithTheBiggestThemesFirst(t *testing.T) {
 	mc := newMachine(t)
 	m := openSized(t, mc.newApp(), 100, 120)
 	scr := screen(m)
-	if strings.Contains(scr, "── Globales") {
+	if !strings.Contains(scr, "▾ ") {
 		t.Errorf("the default view is the plain list:\n%s", scr)
 	}
 	groups := themeGroupsOf(t, scr)
@@ -345,7 +345,7 @@ func TestWSwitchesBetweenThemesAndList(t *testing.T) {
 		t.Errorf("the skill was not kept selected across w:\n%s", scr)
 	}
 	pressRun(m, "w")
-	if scr := screen(m); !strings.Contains(scr, "▾ ") || strings.Contains(scr, "── Globales (") {
+	if scr := screen(m); !strings.Contains(scr, "▾ ") {
 		t.Errorf("a second w did not go back to the themes:\n%s", scr)
 	}
 	pressRun(m, "v")

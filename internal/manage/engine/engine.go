@@ -48,6 +48,13 @@ type EntryMetadataReader interface {
 	EntryMetadata(path string) (nlink uint64, hasXattrs, hasACLs bool, err error)
 }
 
+// SameFileChecker is an optional capability on Files that reports whether two
+// paths refer to the same directory entry on disk without following a final
+// symlink. fs.FileOps implements it.
+type SameFileChecker interface {
+	SameFile(a, b string) (bool, error)
+}
+
 // Links reads, creates and removes symlinks and moves folders, never
 // replacing an existing path (ports.LinkOps).
 type Links interface {
@@ -178,6 +185,10 @@ var (
 	// ErrPlanChanged reports a plan whose identifier is not the hash of its
 	// content, or a lock that changed since the plan was built.
 	ErrPlanChanged = errors.New("plan changed since it was shown")
+	// ErrSameFile reports that a plan would remove or move a folder that is
+	// the same directory entry on disk as the canonical folder or another path
+	// the plan keeps or links to.
+	ErrSameFile = errors.New("two paths refer to the same folder on disk")
 	// ErrUnsupportedTree reports a folder the snapshot cannot keep exactly: it
 	// holds a special file, it is a clone or a symlink stands where a folder
 	// was expected.
@@ -188,6 +199,11 @@ var (
 	// ErrSnapshotNotFound reports a snapshot that does not exist or is
 	// incomplete.
 	ErrSnapshotNotFound = errors.New("snapshot not found")
+	// ErrAgentsLink reports that ~/.agents, or one of its fixed folders (the
+	// store, .skillhub, the parking zone), is a symbolic link that leads to no
+	// folder: it is broken, a cycle or a link to a file. Nothing runs, rolls
+	// back or recovers until it leads to one again.
+	ErrAgentsLink = errors.New("the link does not lead to a folder")
 	// ErrV1OperationPending reports a version 1 operation that was not
 	// recovered; the engine refuses to start until it is.
 	ErrV1OperationPending = errors.New("a version 1 operation is pending")

@@ -156,3 +156,73 @@ func (m *Model) layoutInstallReview() {
 	m.v2.review.SetHeight(max(1, min(room, m.height-16)))
 	m.v2.review.SetContent(overflow + m.v2.reviewContent)
 }
+
+func (m *Model) resizeComponents() {
+	tableHeight := max(6, m.height-8)
+
+	m.skillsList.SetHeight(tableHeight)
+	m.updatesList.SetHeight(tableHeight)
+	m.historyList.SetHeight(tableHeight)
+
+	w := m.boxWidth()
+	m.diffViewport.SetWidth(w - 8)
+	m.diffViewport.SetHeight(max(8, m.height-10))
+	m.intervalInput.SetWidth(max(1, w-m.styles.box.GetHorizontalFrameSize()-lipgloss.Width(m.intervalInput.Prompt)))
+	if m.mode == modeSkillDetail {
+		m.layoutSkillDetail()
+	}
+	m.resizeManage()
+	m.layoutHelp()
+	m.syncAllScrolls()
+}
+
+func (m *Model) syncActiveScroll() {
+	switch m.mode {
+	case modeSkillDocument:
+		m.clampDocScroll()
+		return
+	case modeCompareAgents:
+		m.clampCompareScroll()
+		return
+	case modeCompareSkills:
+		m.clampSkillCompScroll()
+		return
+	}
+	switch m.screen {
+	case ScreenSkills:
+		m.syncSkillsScroll()
+	case ScreenUpdates:
+		m.syncUpdatesScroll()
+	case ScreenHistory:
+		m.syncHistoryScroll()
+	case ScreenInstall:
+		if m.app != nil && m.app.HasCatalog() {
+			m.syncCatalogScroll()
+		}
+	case ScreenDoctor:
+		if m.v2.findingsLoaded {
+			m.syncDoctorScroll()
+		}
+	}
+}
+
+func (m *Model) syncAllScrolls() {
+	m.syncSkillsScroll()
+	m.syncUpdatesScroll()
+	m.syncHistoryScroll()
+	if m.app != nil && m.app.HasCatalog() {
+		m.syncCatalogScroll()
+	}
+	if m.v2.findingsLoaded {
+		m.syncDoctorScroll()
+	}
+	if m.mode == modeSkillDocument {
+		m.clampDocScroll()
+	}
+	if m.mode == modeCompareAgents {
+		m.clampCompareScroll()
+	}
+	if m.mode == modeCompareSkills {
+		m.clampSkillCompScroll()
+	}
+}

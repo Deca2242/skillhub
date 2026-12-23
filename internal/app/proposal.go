@@ -223,6 +223,7 @@ type TogglePreview struct {
 	StillVisible  []Sighting
 	Visible       []Sighting
 	SharesDirWith []string
+	FolderShared  bool
 	Kept          []string
 }
 
@@ -319,6 +320,7 @@ type InstallPreview struct {
 	StagedPath           string
 	StorePath            string
 	Targets              []string
+	SharedWith           []string
 	Links                []LinkChange
 	LockEntry            []byte
 	LockCreated          bool

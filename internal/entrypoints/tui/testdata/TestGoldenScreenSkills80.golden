@@ -3,13 +3,13 @@ skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)
 Visibles: 15 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills (17)
+│ ── Globales (17) ──
 │ ▾ Herramientas del agente (3)
 │   ● agent-browser             agent-browser
 │   ● find-skills               find-skills
 │   ⚠ orchestration             orchestration
 │ ▾ Calidad de código (1)
 │   ⚠ web-quality-audit         web-quality-audit
-│ ▾ Diseño e interfaz (1)
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ find-skills

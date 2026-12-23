@@ -73,14 +73,8 @@ type Deps struct {
 // Planner plans the operations of this package.
 type Planner struct {
 	d Deps
-	// roots, set by Batch, holds the absolute directories of each harness, in
-	// table order, so harnessesAt does not resolve them again for every link.
-	roots []harnessRoots
-}
-
-type harnessRoots struct {
-	id   string
-	dirs []string
+	// index, set by Batch, caches resolved harness directories across a read-only batch.
+	index *RootIndex
 }
 
 // Batch returns a Planner for planning many things on one observation: it
@@ -89,23 +83,7 @@ type harnessRoots struct {
 // use it, so every plan of an application resolves the directories afresh.
 func (p *Planner) Batch() *Planner {
 	b := *p
-	b.roots = make([]harnessRoots, 0, len(p.d.Harnesses))
-	for _, h := range p.d.Harnesses {
-		hr := harnessRoots{id: h.ID}
-		rels := []string{h.LinkDir}
-		for _, r := range h.ReadRoots {
-			rels = append(rels, r.Dir)
-		}
-		for _, rel := range rels {
-			if rel == "" {
-				continue
-			}
-			if abs, err := p.d.Paths.Join(filepath.FromSlash(rel)); err == nil {
-				hr.dirs = append(hr.dirs, abs)
-			}
-		}
-		b.roots = append(b.roots, hr)
-	}
+	b.index = NewRootIndex(p.d.Paths, p.d.Harnesses, p.d.Dirs, p.d.Stat)
 	return &b
 }
 
@@ -179,6 +157,9 @@ type Preview struct {
 	// SharesDirWith are the other harnesses that read the directory Unlink
 	// or Link changes: the change reaches them too.
 	SharesDirWith []string
+	// FolderShared is true when SharesDirWith comes from a symlink that makes
+	// another agent's directory resolve to the same real folder.
+	FolderShared bool
 	// Kept are paths the plan saw and deliberately leaves alone: a loose
 	// file such as OFF/README.md, or a link in a read-only profile.
 	Kept []string
@@ -195,6 +176,9 @@ var (
 	ErrInvalidKey = errors.New("invalid skill key")
 	// ErrNotFound reports a key with no active skill folder in the store.
 	ErrNotFound = errors.New("no active skill with that key in the store")
+	// ErrLinkedOutside reports a key whose store entry is a link that leaves
+	// the known roots.
+	ErrLinkedOutside = errors.New("the skill folder is a link outside the known roots")
 	// ErrForeignZone reports a key whose folder belongs to a zone skillhub
 	// never touches: a plugin, gentle-ai, _shared or a provider folder.
 	ErrForeignZone = errors.New("the folder belongs to a zone skillhub never touches")

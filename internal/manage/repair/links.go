@@ -117,7 +117,7 @@ func (p *Planner) repoint(g graph.Graph, st domain.PersistedState, f doctor.Find
 	if !ok {
 		return Proposal{}, &StaleError{ID: f.ID}
 	}
-	b := p.d.Plans.NewBuilder(engine.Meta{Action: actionRepointLink, Targets: targets, Canonical: store})
+	b := p.d.Plans.NewBuilder(engine.Meta{Action: actionRepointLink, Targets: p.withSharing(targets, LinkChange{Path: l.Path}), Canonical: store})
 	// The skill the link will lead to must stay exactly as it was shown.
 	_ = b.Require(engine.Image{Path: store, State: engine.StateTree, TreeSHA: folder.TreeSHA})
 	removed, created, err := p.relink(b, l, key)
@@ -172,7 +172,7 @@ func (p *Planner) enableAndLink(g graph.Graph, st domain.PersistedState, f docto
 	meta := engine.Meta{Action: actionEnableAndLink, Targets: slices.Clone(enable.Plan.Targets), Canonical: enable.Plan.Canonical}
 	relinked := !recreated && l.Final != store
 	if relinked {
-		meta.Targets = sortedUnique(append(meta.Targets, p.linkHarnesses(filepath.Dir(l.Path))...))
+		meta.Targets = p.withSharing(sortedUnique(append(meta.Targets, p.linkHarnesses(filepath.Dir(l.Path))...)), LinkChange{Path: l.Path})
 	}
 	b := p.d.Plans.NewBuilder(meta)
 	steps := enable.Plan.Steps
@@ -216,7 +216,8 @@ func (p *Planner) enableAndLink(g graph.Graph, st domain.PersistedState, f docto
 func (p *Planner) seeded(seed func(*engine.Builder) error) *toggle.Planner {
 	return toggle.New(toggle.Deps{
 		Paths: p.d.Paths, Harnesses: p.d.Harnesses, Profiles: p.d.Profiles,
-		Plans: seededPlans{Plans: p.d.Plans, seed: seed}, State: p.d.State, Lock: p.d.Lock, Stat: p.d.Stat,
+		Plans: seededPlans{Plans: p.d.Plans, seed: seed}, State: p.d.State, Lock: p.d.Lock,
+		Dirs: p.d.Dirs, Stat: p.d.Stat,
 	})
 }
 

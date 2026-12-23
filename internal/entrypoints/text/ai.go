@@ -3,6 +3,8 @@ package text
 import (
 	"fmt"
 	"strings"
+
+	"github.com/Deca2242/skillhub/internal/app"
 )
 
 // The optional AI summary (docs/design-v3.md section 8), in neutral Spanish
@@ -86,10 +88,17 @@ func WithoutCredentials(u string) string {
 	return scheme + "://" + host
 }
 
-// AIInvalidSetting refuses an AI setting: the value is escaped and an
-// address loses its credentials; reason says why, when it is known.
+// AIInvalidSetting refuses an AI setting. For ai_key_env the value is never
+// repeated because a key may have been pasted there by mistake; other values
+// are escaped and an address loses its credentials. reason says why, when it
+// is known.
 func AIInvalidSetting(key, value, reason string) string {
-	msg := fmt.Sprintf(tr("valor no válido para %s: «%s»", "invalid value for %s: “%s”"), key, SafeLine(WithoutCredentials(value)))
+	var msg string
+	if key == app.KeyAIKeyEnv {
+		msg = fmt.Sprintf(tr("valor no válido para %s", "invalid value for %s"), key)
+	} else {
+		msg = fmt.Sprintf(tr("valor no válido para %s: «%s»", "invalid value for %s: “%s”"), key, SafeLine(WithoutCredentials(value)))
+	}
 	if reason != "" {
 		msg += ": " + AIReasonText(reason, 0, nil)
 	}

@@ -4,9 +4,9 @@ Visibles: 19 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 Búsqueda: go-testing
 ╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
 │ Skills (1)                                ││ go-testing
-│ ▾ Pruebas (1)                             ││ Para qué sirve: Go tests, go test coverage,
-│   ⚠ go-testing  Go tests, go test covera… ││ Bubbletea teatest, golden files.
-│                                           ││ Tema: Pruebas · Tecnologías: go
+│ ── Globales (1) ──                        ││ Para qué sirve: Go tests, go test coverage,
+│ ▾ Pruebas (1)                             ││ Bubbletea teatest, golden files.
+│   ⚠ go-testing  Go tests, go test covera… ││ Tema: Pruebas · Tecnologías: go
 │                                           ││
 │                                           ││ Instalación manual: skillhub no la gestiona ni la
 │                                           ││ actualiza.

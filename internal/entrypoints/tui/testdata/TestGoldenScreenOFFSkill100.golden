@@ -4,9 +4,9 @@ Visibles: 15 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 Búsqueda: git-guardrails-claude-code
 ╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
 │ Skills (1)                                ││ git-guardrails-claude-code
-│ ▾ Git y flujo de trabajo (1)              ││ Para qué sirve: git-guardrails-claude-code
-│   ⚠ git-guardrails-claude-c…  git-guardr… ││ Tema: Git y flujo de trabajo · Tecnologías: git
-│                                           ││
+│ ── Globales (1) ──                        ││ Para qué sirve: git-guardrails-claude-code
+│ ▾ Git y flujo de trabajo (1)              ││ Tema: Git y flujo de trabajo · Tecnologías: git
+│   ⚠ git-guardrails-claude-c…  git-guardr… ││
 │                                           ││ La desactivaste a mano moviéndola a OFF/, pero
 │                                           ││ Codex, OpenCode y Pi la siguen viendo porque buscan
 │                                           ││ en subcarpetas.

@@ -63,6 +63,15 @@ func (p Preparer) Prepare(ctx context.Context, r Resolved) (Review, error) {
 	if r.Key == "" || r.Key != StoreKey(r.Key) {
 		return Review{}, fmt.Errorf("prepare: store key %q is not a sanitized name", r.Key)
 	}
+	// Reject broken ~/.agents or ~/.agents/.skillhub links before creating
+	// the staging directory, with the same ErrAgentsLink the planner uses.
+	if stat, ok := p.Files.(Stat); ok {
+		for _, dir := range []string{filepath.Dir(p.Paths.StoreDir()), filepath.Dir(StagingRoot(p.Paths))} {
+			if _, err := checkOwnLink(stat, dir); err != nil {
+				return Review{}, err
+			}
+		}
+	}
 	var blobs staging.Blobs = p.GitHub
 	if r.Site != "" {
 		var err error

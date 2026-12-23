@@ -30,6 +30,10 @@ type CheckResult struct {
 	Report updates.CheckReport
 	// Failed is true when the check returned an error or a target failed.
 	Failed bool
+	// Unread are the directories or entries that could not be read while
+	// looking for git clones (docs/design-v3.md, rule R6). They do not make
+	// Failed true.
+	Unread []ReadWarning
 	// Notified is true when a notification was sent.
 	Notified bool
 }
@@ -61,6 +65,7 @@ func (a *App) Check(ctx context.Context, opts CheckOptions) (CheckResult, error)
 	if run {
 		res.Ran = true
 		res.Report, checkErr = a.upd.Check(ctx)
+		res.Unread = readWarnings(res.Report.Unread)
 		res.Failed = checkErr != nil || res.Report.Failed()
 		if checkErr != nil {
 			checkErr = fmt.Errorf("check: %w", checkErr)

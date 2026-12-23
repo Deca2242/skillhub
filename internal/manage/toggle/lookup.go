@@ -10,6 +10,8 @@ import (
 	"github.com/Deca2242/skillhub/internal/data"
 	"github.com/Deca2242/skillhub/internal/graph"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // active is a skill whose real folder is <store>/<key>, as the graph sees it.
@@ -34,6 +36,11 @@ func (p *Planner) activeSkill(g graph.Graph, key string) (active, error) {
 	}
 	i := slices.IndexFunc(g.Folders, func(f graph.Folder) bool { return f.Entry == store })
 	if i < 0 {
+		// An outside link is not in g.Folders because the graph does not follow
+		// it, so report it specifically instead of claiming the key is missing.
+		if j := slices.IndexFunc(g.Links, func(l graph.Link) bool { return l.Path == store && l.Status == graph.LinkOutside }); j >= 0 {
+			return active{}, fmt.Errorf("%w: %s links to %s", ErrLinkedOutside, store, g.Links[j].Final)
+		}
 		return active{}, fmt.Errorf("%w: %s", ErrNotFound, key)
 	}
 	folder := g.Folders[i].Path
@@ -122,36 +129,140 @@ func (p *Planner) linksTo(g graph.Graph, folder string) (remove []graph.Link, ke
 	return remove, keep, nil
 }
 
-// harnessesAt lists the harnesses whose link directory or a read root is
-// the directory holding path, or holds it: a link in ~/.claude/skills/OFF/
-// is Claude Code's to reload as much as one in ~/.claude/skills (L65).
-func (p *Planner) harnessesAt(path string) []string {
-	dir := filepath.Dir(path)
-	var out []string
-	if p.roots != nil {
-		for _, h := range p.roots {
-			if slices.ContainsFunc(h.dirs, func(abs string) bool { return within(dir, abs) }) {
-				out = append(out, h.id)
-			}
+// RootIndex resolves harness read/link directories once per instance so
+// repeated lookups share the same directory scans and stay consistent.
+type RootIndex struct {
+	r       Resolver
+	entries []harnessEntry
+	scans   map[string][]ports.DirEntry
+	real    map[string]string
+}
+
+type harnessEntry struct {
+	id   string
+	dirs []string
+}
+
+// NewRootIndex builds a RootIndex over harnesses. When dirs is nil, only
+// lexical containment is checked (same as before symlink resolution).
+func NewRootIndex(p paths.Paths, harnesses []data.Harness, dirs DirLister, stat Stat) *RootIndex {
+	entries := make([]harnessEntry, 0, len(harnesses))
+	for _, h := range harnesses {
+		he := harnessEntry{id: h.ID}
+		rels := []string{h.LinkDir}
+		for _, rr := range h.ReadRoots {
+			rels = append(rels, rr.Dir)
 		}
-		return sortedUnique(out)
-	}
-	for _, h := range p.d.Harnesses {
-		dirs := []string{h.LinkDir}
-		for _, r := range h.ReadRoots {
-			dirs = append(dirs, r.Dir)
-		}
-		for _, rel := range dirs {
+		for _, rel := range rels {
 			if rel == "" {
 				continue
 			}
-			if abs, err := p.d.Paths.Join(filepath.FromSlash(rel)); err == nil && within(dir, abs) {
-				out = append(out, h.ID)
-				break
+			if abs, err := p.Join(filepath.FromSlash(rel)); err == nil {
+				he.dirs = append(he.dirs, abs)
 			}
 		}
+		entries = append(entries, he)
 	}
-	return sortedUnique(out)
+	return &RootIndex{
+		r:       Resolver{Paths: p, Dirs: dirs, Stat: stat},
+		entries: entries,
+		scans:   map[string][]ports.DirEntry{},
+		real:    map[string]string{},
+	}
+}
+
+func (ri *RootIndex) realDir(dir string) string {
+	if ri.r.Dirs == nil {
+		return ""
+	}
+	clean := filepath.Clean(dir)
+	if got, ok := ri.real[clean]; ok {
+		return got
+	}
+	parent := filepath.Dir(clean)
+	entries, ok := ri.scans[parent]
+	if !ok {
+		var err error
+		entries, err = ri.r.Dirs.Scan(parent)
+		if err != nil {
+			ri.scans[parent] = nil
+			ri.real[clean] = ""
+			return ""
+		}
+		ri.scans[parent] = entries
+	}
+	var resolved string
+	if i := slices.IndexFunc(entries, func(e ports.DirEntry) bool { return filepath.Clean(e.Path) == clean }); i >= 0 {
+		resolved = entries[i].ResolvedPath
+	}
+	ri.real[clean] = resolved
+	return resolved
+}
+
+// AtDir lists every harness whose link directory or a read root contains dir
+// (lexically or after resolving symlinks). viaLink holds the harnesses that
+// match only through symlink resolution.
+func (ri *RootIndex) AtDir(dir string) (all, viaLink []string) {
+	return ri.match(dir, within)
+}
+
+// Exactly is AtDir without the directories below a root: only the harnesses
+// whose link directory or a read root is dir itself.
+func (ri *RootIndex) Exactly(dir string) (all, viaLink []string) {
+	return ri.match(dir, func(dir, root string) bool { return dir == root })
+}
+
+func (ri *RootIndex) match(dir string, in func(dir, root string) bool) (all, viaLink []string) {
+	cleanDir := filepath.Clean(dir)
+	realDir := ri.realDir(cleanDir)
+	for _, h := range ri.entries {
+		direct := false
+		resolved := false
+		for _, abs := range h.dirs {
+			if in(cleanDir, abs) {
+				direct = true
+				break
+			}
+			if realDir != "" {
+				if realAbs := ri.realDir(abs); realAbs != "" && in(realDir, realAbs) {
+					resolved = true
+				}
+			}
+		}
+		switch {
+		case direct:
+			all = append(all, h.id)
+		case resolved:
+			all = append(all, h.id)
+			viaLink = append(viaLink, h.id)
+		}
+	}
+	return sortedUnique(all), sortedUnique(viaLink)
+}
+
+// At is AtDir for the directory holding path.
+func (ri *RootIndex) At(path string) (all, viaLink []string) {
+	return ri.AtDir(filepath.Dir(path))
+}
+
+func (p *Planner) rootIndex() *RootIndex {
+	if p.index != nil {
+		return p.index
+	}
+	return NewRootIndex(p.d.Paths, p.d.Harnesses, p.d.Dirs, p.d.Stat)
+}
+
+// harnessesAt lists the harnesses whose link directory or a read root is
+// the directory holding path, or holds it (lexically or resolved): a link in
+// ~/.claude/skills/OFF/ is Claude Code's to reload as much as one in
+// ~/.claude/skills (L65).
+func (p *Planner) harnessesAt(path string) []string {
+	all, _ := p.rootIndex().At(path)
+	return all
+}
+
+func (p *Planner) harnessesWithShared(path string) (all, viaLink []string) {
+	return p.rootIndex().At(path)
 }
 
 // change describes a link the plan removes or creates.

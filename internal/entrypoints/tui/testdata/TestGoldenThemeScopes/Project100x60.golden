@@ -1,0 +1,60 @@
+skillhub   1 Skills (24)  2 Actualizar  3 Instalar  4 Salud (26)   h historial • c ajustes
+24 skills · 20 activas · 4 desactivadas · 0 con actualización · 15 con problemas
+Visibles: 19 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
+╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
+│ Skills (24)                               ││ Pruebas · Proyecto actual · 1 skill
+│ ── Globales (21) ──                       ││ Este tema está plegado: sus skills no se ven en la
+│ ▾ Diseño e interfaz (3)                   ││ lista.
+│   ⚠ accessibility             accessibil… ││
+│   ⚠ bubbletea-code-review     Reviews Bu… ││ Pulsa espacio (o enter) para plegar o desplegar
+│   ⚠ tui-design                designing … ││ este tema. Con ← lo pliegas y con → lo despliegas.
+│ ▾ Herramientas del agente (3)             ││
+│   ● agent-browser             agent-brow… ││
+│   ● find-skills               find-skills ││
+│   ⚠ orchestration             orchestrat… ││
+│ ▾ Calidad de código (2)                   ││
+│   ⚠ bubbletea-code-review     Reviews Bu… ││
+│   ⚠ web-quality-audit         web-qualit… ││
+│ ▾ Arquitectura (1)                        ││
+│   ⚠ codebase-design           Shared voc… ││
+│ ▾ Documentación y escritura (1)           ││
+│   ● grill-with-docs           grill-with… ││
+│ ▾ Git y flujo de trabajo (1)              ││
+│   ⚠ git-guardrails-claude-c…  git-guardr… ││
+│ ▾ Pruebas (1)                             ││
+│   ⚠ go-testing                Go tests, … ││
+│ ▾ Seguridad (1)                           ││
+│   ⚠ web-quality-audit         web-qualit… ││
+│ ▾ Otra (10)                               ││
+│   ● archify                   archify     ││
+│   ⚠ brainstorming             codex only  ││
+│   ⚠ computer-use              computer u… ││
+│   ⚠ domain-driven-design      domain-dri… ││
+│   ● grill-me                  grill-me    ││
+│   ⚠ humanizer                 own copy    ││
+│   ⚠ i-have-adhd               manual      ││
+│   ● karpathy-guidelines       plugin      ││
+│   ⚠ orca-cli                  orca-cli    ││
+│   ⚠ requirements-elicitation  copied by … ││
+│ ── Proyecto actual (3) ──                 ││
+│ ▾ Seguridad (2)                           ││
+│   ● security-audit            proyecto ·… ││
+│   ● web-quality-audit         proyecto ·… ││
+│ ▾ Calidad de código (1)                   ││
+│   ● web-quality-audit         proyecto ·… ││
+│ ▸ Pruebas (1)                             ││
+│                                           ││
+│                                           ││
+│                                           ││
+│                                           ││
+│                                           ││
+│                                           ││
+│                                           ││
+│                                           ││
+│                                           ││
+│                                           ││
+│                                           ││
+│                                           ││
+╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
+v ver SKILL.md • espacio plegar o desplegar • / buscar • f filtrar • g ver por agente • w ver como
+lista • ? ayuda • q salir

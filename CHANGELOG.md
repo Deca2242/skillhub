@@ -5,6 +5,8 @@ Notable changes to skillhub are recorded in this file, following
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-22
+
 First public beta (`v0.1.0`). Linux binaries for `amd64` and `arm64`; they also run inside Windows with WSL2.
 macOS and native Windows are not supported yet.
 
@@ -33,6 +35,11 @@ macOS and native Windows are not supported yet.
 
 - When a skills folder cannot be read, skillhub says so and refuses the plans that would depend on it, instead of
   treating the folder as empty.
+- The theme view separates your global skills from the ones of the current project.
+- Disabling and linking say the real reason when they refuse a skill whose folder is a link.
+- When agents share one skills folder through a link, every plan counts each link once, names all the agents it reaches
+  and warns that they share the folder.
+- `skillhub check` names the clones it could not read instead of leaving them out.
 - Faster inventory and checks; time and size limits on external queries.
 - Smoother terminal interface while loading data and reviewing changes; command-line help organized in groups, with
   examples and completion.
@@ -44,3 +51,14 @@ macOS and native Windows are not supported yet.
 ### Fixed
 
 - Validation of paths and links, and cleanup of incomplete copies when an operation fails.
+- A `.skill-lock.json`, `~/.agents` or skills folder kept behind a symbolic link is preserved, and an interrupted operation can be
+  recovered through it.
+- An interrupted operation can be recovered after another tool created, changed or deleted the skills lock meanwhile; the
+  entries of other tools are kept.
+- Health no longer offers to park lock entries that belong to a plugin or another provider.
+- Removing a skill never takes a disabled copy, nor its lock entry, while another one is active under the same name.
+- A skill cannot be installed under a name skillhub reserves.
+- A host named like a file of the skill no longer hides a network warning.
+- A damaged history record is refused instead of being used as a path.
+- The Skills tab keeps every ignored skill, and `r` retries a failed load.
+- A rejected `ai_key_env` value is no longer repeated in the message.

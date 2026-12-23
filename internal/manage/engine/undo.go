@@ -34,6 +34,17 @@ func (e *Engine) UndoPlan(id string) (Plan, error) {
 	if err := e.requireProjectGate(orig, "undo"); err != nil {
 		return Plan{}, err
 	}
+	if err := e.refuseBadLinks(orig); err != nil {
+		return Plan{}, err
+	}
+	// Not strict: a folder moved behind a link after the operation is fine as
+	// long as everything the operation left is still there, checked below.
+	var changed *ForeignStateError
+	if err := e.changedLink(orig, false); errors.As(err, &changed) {
+		return Plan{}, fmt.Errorf("%w: %s", ErrChangedSince, changed.Detail)
+	} else if err != nil {
+		return Plan{}, err
+	}
 	if orig.HasProjectBatch() {
 		return e.undoBatchPlan(id, snap)
 	}
@@ -152,8 +163,10 @@ func (b *Builder) inverse(orig Plan, snap Snapshot, i int) error {
 	case StepLockReplace:
 		return b.LockReplace(s.Name, s.Post[0].Raw, s.Pre[0].Raw)
 	case StepLockAdd:
-		if s.Pre[0].State == StateNoLock {
-			return b.LockRemoveLast(s.Name, s.Post[0].Raw)
+		if s.Pre[0].State == StateNoLock && !lockExistsAfterEarlier(orig, i) {
+			// The step created the lock: delete it too, if nobody else has
+			// written to it by then.
+			return b.lockRemoveAndDrop(s.Name, s.Post[0].Raw)
 		}
 		return b.LockRemove(s.Name, s.Post[0].Raw)
 	}

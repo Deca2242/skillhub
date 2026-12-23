@@ -64,45 +64,55 @@ func installPlan(t *testing.T, eng *engine.Engine, gp gammaPaths) engine.Plan {
 }
 
 func scenarios() map[string]scenario {
-	out := baseScenarios()
+	out := baseScenarios(func(*testing.T, *env) {})
 	replacementScenarios(out)
 	requireScenarios(out)
 	lockReplaceScenarios(out)
+	linkedScenarios(out)
+	globalBatchScenarios(out)
 	return out
 }
 
-func baseScenarios() map[string]scenario {
+// baseScenarios are the scenarios every home runs. link turns folders of the
+// home into links before anything is planned.
+func baseScenarios(link func(t *testing.T, e *env)) map[string]scenario {
 	return map[string]scenario{
 		"disable": {closeAction: "applied", setup: func(t *testing.T) (*env, func(*engine.Engine) error) {
 			e, fp := newEnv(t)
+			link(t, e)
 			plan := disableEffectPlan(t, e, e.engine(), fp)
 			return e, func(eng *engine.Engine) error { _, err := eng.Apply(t.Context(), plan); return err }
 		}},
 		"disable with no parking zone": {closeAction: "applied", setup: func(t *testing.T) (*env, func(*engine.Engine) error) {
 			e, fp := newEnv(t)
 			must(t, os.RemoveAll(e.home.Path(".agents/.skillhub")))
+			link(t, e)
 			plan := disableEffectPlan(t, e, e.engine(), fp)
 			return e, func(eng *engine.Engine) error { _, err := eng.Apply(t.Context(), plan); return err }
 		}},
 		"undo of disable": {closeAction: "undone", setup: func(t *testing.T) (*env, func(*engine.Engine) error) {
 			e, fp := newEnv(t)
+			link(t, e)
 			out, err := e.clean().Apply(t.Context(), disableEffectPlan(t, e, e.clean(), fp))
 			must(t, err)
 			return e, func(eng *engine.Engine) error { _, err := eng.Undo(t.Context(), out.SnapshotID); return err }
 		}},
 		"install with no lock": {closeAction: "applied", setup: func(t *testing.T) (*env, func(*engine.Engine) error) {
 			e, gp := installSetup(t)
+			link(t, e)
 			plan := installPlan(t, e.engine(), gp)
 			return e, func(eng *engine.Engine) error { _, err := eng.Apply(t.Context(), plan); return err }
 		}},
 		"undo of install with no lock": {closeAction: "undone", setup: func(t *testing.T) (*env, func(*engine.Engine) error) {
 			e, gp := installSetup(t)
+			link(t, e)
 			out, err := e.clean().Apply(t.Context(), installPlan(t, e.clean(), gp))
 			must(t, err)
 			return e, func(eng *engine.Engine) error { _, err := eng.Undo(t.Context(), out.SnapshotID); return err }
 		}},
 		"remove": {closeAction: "applied", setup: func(t *testing.T) (*env, func(*engine.Engine) error) {
 			e, fp := newEnv(t)
+			link(t, e)
 			lock, err := e.lock.Read()
 			must(t, err)
 			i := slices.IndexFunc(lock.Entries, func(en domain.LockEntry) bool { return en.Name == "beta" })

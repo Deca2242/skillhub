@@ -168,14 +168,14 @@ func (s *Store) Add(name string, raw []byte) error {
 
 // Hash implements ports.LockEntries.
 func (s *Store) Hash() (string, error) {
-	data, exists, err := s.readLock()
+	file, err := s.readLock()
 	if err != nil {
 		return "", fmt.Errorf("read skills lock: %w", err)
 	}
-	if !exists {
+	if !file.exists {
 		return "", nil
 	}
-	return revision(data), nil
+	return revision(file.data), nil
 }
 
 // writable parses a lock that a write may change: well formed and version 3.
@@ -209,19 +209,24 @@ func entryValue(name string, raw []byte) (*orderedjson.Value, error) {
 // DropEmpty deletes the lock file when its bytes are exactly the empty lock
 // Add creates when there is none, which is what Add and then Remove of the
 // same entry leave. Any other content, even an equal lock in another layout
-// or with a dismissed skill, fails with ports.ErrLockChanged and is kept. A
-// missing lock is left missing. The engine uses it to bring back the
+// or with a dismissed skill, fails with ports.ErrLockChanged and is kept, and
+// so does a lock that is a symlink: Add never creates one, and deleting it or
+// the file it leads to would lose the user's link. A missing lock is left
+// missing. The engine uses it to bring back the
 // preimage "the lock did not exist" (L35); it is not part of
 // ports.LockEntries.
 func (s *Store) DropEmpty() error {
-	data, exists, err := s.readLock()
+	file, err := s.readLock()
 	if err != nil {
 		return fmt.Errorf("read skills lock: %w", err)
 	}
-	if !exists {
+	if !file.exists {
 		return nil
 	}
-	if string(data) != emptyLock {
+	if file.linked {
+		return fmt.Errorf("drop the skills lock: it is a symlink: %w", ports.ErrLockChanged)
+	}
+	if string(file.data) != emptyLock {
 		return fmt.Errorf("drop the skills lock: it is not the empty lock: %w", ports.ErrLockChanged)
 	}
 	if err := s.files.RemoveTree(s.path); err != nil {

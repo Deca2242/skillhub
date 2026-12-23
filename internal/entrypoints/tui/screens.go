@@ -5,14 +5,17 @@ import (
 	"fmt"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Deca2242/skillhub/internal/app"
 	"github.com/Deca2242/skillhub/internal/entrypoints/text"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // The screens S13 gives the Skills treatment in UX2: Actualizaciones,
@@ -50,26 +53,73 @@ func (m *Model) syncUpdatesScroll() {
 
 func (m *Model) renderUpdates() string {
 	w := max(20, m.width)
-	unchecked := m.renderUncheckedUpdates(w)
+	extra := joinBlocks(m.renderUnreadUpdates(w), m.renderUncheckedUpdates(w))
 	if len(m.candidates) == 0 {
 		msg := text.TUIUpdatesNeverChecked
 		if !m.lastCheck.IsZero() {
 			msg = text.TUIUpdatesNoChanges(m.lastCheck, m.app.Now())
 		}
-		if unchecked == "" {
+		if extra == "" {
 			return msg
 		}
-		return msg + "\n\n" + unchecked
+		return msg + "\n\n" + extra
 	}
 	items := m.updatesItems()
 	list := func(width, height int) []string {
 		return m.listLines(text.TUIUpdatesTitle(len(items)), items, m.updatesList.Cursor(), m.updatesTop, width, height)
 	}
 	out := m.split("", w >= wideLayout, list, m.updatePanel)
-	if unchecked == "" {
+	if extra == "" {
 		return out
 	}
-	return out + "\n" + unchecked
+	return out + "\n" + extra
+}
+
+func joinBlocks(blocks ...string) string {
+	var kept []string
+	for _, b := range blocks {
+		if b != "" {
+			kept = append(kept, b)
+		}
+	}
+	return strings.Join(kept, "\n\n")
+}
+
+// renderUnreadUpdates shows warnings from the last update check that are not
+// already shown in the header banner, keeping the same format as unreadBanner.
+func (m *Model) renderUnreadUpdates(width int) string {
+	if len(m.unreadCheck) == 0 {
+		return ""
+	}
+	var missing []app.ReadWarning
+	for _, w := range m.unreadCheck {
+		inHeader := slices.ContainsFunc(m.unreadData, func(x app.ReadWarning) bool { return x.Path == w.Path }) ||
+			slices.ContainsFunc(m.unreadActions, func(x app.ReadWarning) bool { return x.Path == w.Path })
+		if inHeader || slices.ContainsFunc(missing, func(x app.ReadWarning) bool { return x.Path == w.Path }) {
+			continue
+		}
+		missing = append(missing, w)
+	}
+	if len(missing) == 0 {
+		return ""
+	}
+	const shown = 3
+	var lines []string
+	for i, w := range missing {
+		if i == shown {
+			lines = append(lines, text.TUIUnreadMore(len(missing)-shown))
+			break
+		}
+		lines = append(lines, text.UnreadWarning(w))
+	}
+	lines = append(lines, text.UnreadNote)
+	var out []string
+	for _, l := range lines {
+		for _, wrapped := range fitLines(l, width) {
+			out = append(out, m.styles.warnText.Render(wrapped))
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 func (m *Model) renderUncheckedUpdates(width int) string {
@@ -801,4 +851,81 @@ func (m *Model) problemLines(lines []string) []string {
 // wrapLines wraps a text to width, reusing the prebuilt base style.
 func (m *Model) wrapLines(width int) func(string) []string {
 	return m.styles.wrapLines(width)
+}
+
+func (m *Model) handleEditIntervalKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "enter":
+		if m.busy {
+			return m, nil
+		}
+		val := strings.TrimSpace(m.intervalInput.Value())
+		m.busy = true
+		return m, saveSettingCmd(m.app, app.KeyCheckInterval, val, text.TUIMsgSettingsSaved)
+	case "esc":
+		m.intervalInput.Blur()
+		m.mode = modeNormal
+		return m, nil
+	}
+	var cmd tea.Cmd
+	m.intervalInput, cmd = m.intervalInput.Update(msg)
+	return m, cmd
+}
+
+func (m *Model) handleHistoryKey(k string, _ tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if k == "u" && !m.busy {
+		idx := m.historyList.Cursor()
+		if idx >= 0 && idx < len(m.historyRows) {
+			row := m.historyRows[idx]
+			if row.CanUndo && strings.HasPrefix(row.Target, "v2:") {
+				return m, m.undoManaged(row)
+			}
+			if row.CanUndo {
+				m.beginWrite()
+				m.status = text.TUIMsgUndoing
+				return m, undoCmd(m.app, updates.UndoRequest{
+					Target:     row.Target,
+					SnapshotID: row.SnapshotID,
+				}, m.ask())
+			}
+		}
+		return m, nil
+	}
+	if m.historyList.HandleKey(k) {
+		m.syncHistoryScroll()
+	}
+	return m, nil
+}
+
+func (m *Model) handleSettingsKey(k string) (tea.Model, tea.Cmd) {
+	switch k {
+	case "up", "k":
+		if m.settingsCursor > 0 {
+			m.settingsCursor--
+		}
+		return m, nil
+	case "down", "j":
+		if m.settingsCursor < settingIgnored {
+			m.settingsCursor++
+		}
+		return m, nil
+	case "enter", "space", " ":
+		switch m.settingsCursor {
+		case 0:
+			m.intervalInput.SetValue("")
+			m.intervalInput.Focus()
+			m.mode = modeEditInterval
+			return m, nil
+		case settingIgnored:
+			m.openUnignore()
+			return m, nil
+		}
+		if !m.busy {
+			m.busy = true
+			nextVal := strconv.FormatBool(!m.settings.Notifications)
+			return m, saveSettingCmd(m.app, app.KeyNotifications, nextVal, text.TUIMsgSettingsSaved)
+		}
+		return m, nil
+	}
+	return m, nil
 }

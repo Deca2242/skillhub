@@ -4,11 +4,11 @@ Visibles: 19 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 Búsqueda: grill
 ╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
 │ Skills (2)                                ││ grill-with-docs
-│ ▾ Documentación y escritura (1)           ││ Para qué sirve: grill-with-docs
-│   ● grill-with-docs  grill-with-docs      ││ Tema: Documentación y escritura
-│ ▾ Otra (1)                                ││
-│   ● grill-me         grill-me             ││ En skillhub: activa
-│                                           ││ Disponible en: Claude Code, Codex, Cursor, Droid,
+│ ── Globales (2) ──                        ││ Para qué sirve: grill-with-docs
+│ ▾ Documentación y escritura (1)           ││ Tema: Documentación y escritura
+│   ● grill-with-docs  grill-with-docs      ││
+│ ▾ Otra (1)                                ││ En skillhub: activa
+│   ● grill-me         grill-me             ││ Disponible en: Claude Code, Codex, Cursor, Droid,
 │                                           ││ Gemini CLI, GitHub Copilot, Kilo Code, OpenCode y
 │                                           ││ Pi
 │                                           ││   Codex, Gemini CLI, OpenCode y Pi: directamente,

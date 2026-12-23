@@ -81,6 +81,12 @@ func (b *Builder) add(s Step, accept func(cur []Image) error) error {
 	return nil
 }
 
+// maxGlobalLockAdds caps the number of lockAdd steps in a single global plan
+// (docs/design-v4.md section 3).
+const maxGlobalLockAdds = 25
+
+// addStep checks pre against the plan's current state through accept, then
+// records the step.
 func (b *Builder) addStep(s Step, accept func(cur []Image) error) error {
 	if err := s.shape(); err != nil {
 		return err
@@ -93,6 +99,17 @@ func (b *Builder) addStep(s Step, accept func(cur []Image) error) error {
 	if b.meta.Batch != nil {
 		if err := b.validateBatchStep(s); err != nil {
 			return err
+		}
+	}
+	if s.Kind == StepLockAdd {
+		n := 0
+		for _, prev := range b.steps {
+			if prev.Kind == StepLockAdd {
+				n++
+			}
+		}
+		if n >= maxGlobalLockAdds {
+			return fmt.Errorf("%w: too many lockAdd steps (max %d)", ErrInvalidStep, maxGlobalLockAdds)
 		}
 	}
 	allowClone := stepAllowsClone(s)
@@ -357,6 +374,21 @@ func (b *Builder) LockReplace(name string, expectedRaw, raw []byte) error {
 // lock, which must hold no other entry: the inverse of an add that created
 // the lock (L35). Its bytes must be expectedRaw and carry no ref.
 func (b *Builder) LockRemoveLast(name string, expectedRaw []byte) error {
+	return b.lockRemoveDropping(name, expectedRaw, func() error {
+		if len(b.view.entries) != 1 {
+			return preconditionf("the lock holds %d entries, not only %s", len(b.view.entries), name)
+		}
+		return nil
+	})
+}
+
+// lockRemoveAndDrop is LockRemoveLast for an undo: other entries may be in
+// the lock, and it is deleted only if it ends up the empty one.
+func (b *Builder) lockRemoveAndDrop(name string, expectedRaw []byte) error {
+	return b.lockRemoveDropping(name, expectedRaw, func() error { return nil })
+}
+
+func (b *Builder) lockRemoveDropping(name string, expectedRaw []byte, others func() error) error {
 	s := Step{Kind: StepLockRemove, Name: name, Raw: slices.Clone(expectedRaw),
 		Pre:  []Image{{Entry: name}},
 		Post: []Image{{Entry: name, State: StateNoLock}}}
@@ -364,10 +396,7 @@ func (b *Builder) LockRemoveLast(name string, expectedRaw []byte) error {
 		if cur[0].State != StateEntry || string(cur[0].Raw) != string(expectedRaw) {
 			return preconditionf("lock entry %s is %s, not the entry expected", name, cur[0].describe())
 		}
-		if len(b.view.entries) != 1 {
-			return preconditionf("the lock holds %d entries, not only %s", len(b.view.entries), name)
-		}
-		return nil
+		return others()
 	})
 }
 
@@ -430,7 +459,9 @@ func (b *Builder) SetEffect(eff Effect) error {
 	return nil
 }
 
-// Build returns the plan with its identifier.
+// Build returns the plan with its identifier. It ends with a require step for
+// every folder of ~/.agents the plan relies on that the user keeps behind a
+// link (ownlinks.go).
 func (b *Builder) Build() (Plan, error) {
 	if b.err != nil {
 		return Plan{}, b.err
@@ -439,6 +470,9 @@ func (b *Builder) Build() (Plan, error) {
 		if err := b.e.requireProjectScopeGate(*b.meta.Project, "build"); err != nil {
 			return Plan{}, err
 		}
+	}
+	if err := b.requireLinks(); err != nil {
+		return Plan{}, err
 	}
 	meta := b.meta
 	if meta.Batch != nil {
@@ -462,6 +496,9 @@ func (b *Builder) Build() (Plan, error) {
 		p.LockSHA = b.view.lockHash
 	}
 	if err := p.validate(); err != nil {
+		return Plan{}, err
+	}
+	if err := b.e.checkSameFilePlan(p); err != nil {
 		return Plan{}, err
 	}
 	id, err := p.ComputeID()

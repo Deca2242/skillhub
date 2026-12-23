@@ -217,6 +217,8 @@ func init() {
 		"Checks even when skillhub is closed; it never applies anything. It is enabled with the command below.")
 	bind("TUIKeySettingsMove", &TUIKeySettingsMove, "↑/↓ choose")
 	bind("TUIKeySettingsChange", &TUIKeySettingsChange, "enter change")
+	bind("TUIStatusCheckDoneWithUnread", &TUIStatusCheckDoneWithUnread, "Review finished; some places could not be read.")
+	bind("TUIStatusCheckDoneWithErrorsAndUnread", &TUIStatusCheckDoneWithErrorsAndUnread, "Review finished with errors on some target; some places could not be read.")
 
 	bind("TUIKeyHelpQuit", &TUIKeyHelpQuit, "? help • q quit")
 	bind("TUIConfirmFooter", &TUIConfirmFooter, "esc no • ↑/↓ scroll the detail")

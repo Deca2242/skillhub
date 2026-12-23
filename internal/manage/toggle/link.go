@@ -10,6 +10,7 @@ import (
 
 	"github.com/Deca2242/skillhub/internal/data"
 	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/inventory"
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
@@ -123,12 +124,30 @@ func (p *Planner) resolver() Resolver {
 	return Resolver{Paths: p.d.Paths, Dirs: p.d.Dirs, Stat: p.d.Stat}
 }
 
-// linksIn are the links directly in dir that resolve to folder.
-func linksIn(g graph.Graph, dir, folder string) []graph.Link {
+// linksIn are the links directly in dir (or in another path resolving to the
+// same real directory) that resolve to folder.
+func (p *Planner) linksIn(g graph.Graph, dir, folder string) []graph.Link {
+	cleanDir := filepath.Clean(dir)
+	wantDir := cleanDir
+	if p.d.Dirs != nil {
+		if real, err := p.resolver().RealDir(cleanDir); err == nil {
+			wantDir = real
+		}
+	}
 	var out []graph.Link
 	for _, l := range g.Links {
-		if l.Status == graph.LinkOK && l.Folder == folder && filepath.Dir(l.Path) == dir {
+		if l.Status != graph.LinkOK || l.Folder != folder {
+			continue
+		}
+		parent := filepath.Clean(filepath.Dir(l.Path))
+		if parent == cleanDir {
 			out = append(out, l)
+			continue
+		}
+		if p.d.Dirs != nil {
+			if realParent, err := p.resolver().RealDir(parent); err == nil && realParent == wantDir {
+				out = append(out, l)
+			}
 		}
 	}
 	slices.SortFunc(out, func(x, y graph.Link) int { return cmp.Compare(x.Path, y.Path) })
@@ -179,7 +198,7 @@ func (p *Planner) Unlink(g graph.Graph, key, harness string) (Proposal, error) {
 	if err != nil {
 		return Proposal{}, err
 	}
-	links := linksIn(g, dir, a.folder)
+	links := p.linksIn(g, dir, a.folder)
 	if len(links) == 0 {
 		return Proposal{}, fmt.Errorf("%w: %s in %s", ErrNotLinked, key, harness)
 	}
@@ -190,10 +209,28 @@ func (p *Planner) Unlink(g graph.Graph, key, harness string) (Proposal, error) {
 
 	change := SkillChange{Key: key}
 	var removed []string
-	b := p.d.Plans.NewBuilder(engine.Meta{Action: string(ActionUnlink), Targets: []string{harness}, Canonical: a.store})
+	targets := []string{harness}
+	var shares []string
+	folderShared := false
 	for _, l := range links {
-		change.RemovedLinks = append(change.RemovedLinks, p.change(l.Path, l.Text, false))
+		at, viaLink := p.harnessesWithShared(l.Path)
+		change.RemovedLinks = append(change.RemovedLinks, LinkChange{Path: l.Path, Target: l.Text, Harnesses: at})
 		removed = append(removed, l.Path)
+		if len(viaLink) > 0 {
+			folderShared = true
+			targets = append(targets, at...)
+			for _, id := range at {
+				if id != harness {
+					shares = append(shares, id)
+				}
+			}
+		}
+	}
+	if !folderShared {
+		shares = slices.Clone(h.SharesDirWith)
+	}
+	b := p.d.Plans.NewBuilder(engine.Meta{Action: string(ActionUnlink), Targets: sortedUnique(targets), Canonical: a.store})
+	for _, l := range links {
 		_ = b.Unlink(l.Path, l.Text) // Build reports the first refused step
 	}
 	eff := targetsEffect(st, key, func(ts []string) []string {
@@ -204,7 +241,7 @@ func (p *Planner) Unlink(g graph.Graph, key, harness string) (Proposal, error) {
 	}
 	return p.build(b, Preview{
 		Action: ActionUnlink, Skills: []SkillChange{change}, Harness: harness,
-		StillVisible: sightings(a.skill, harness, removed), SharesDirWith: slices.Clone(h.SharesDirWith),
+		StillVisible: sightings(a.skill, harness, removed), SharesDirWith: sortedUnique(shares), FolderShared: folderShared,
 	})
 }
 
@@ -226,11 +263,16 @@ func (p *Planner) Link(g graph.Graph, key, harness string) (Proposal, error) {
 	if !slices.Contains(g.Harnesses, harness) {
 		return Proposal{}, fmt.Errorf("%w: %s", ErrHarnessNotDetected, harness)
 	}
+	// A provider folder is its provider's: nothing is created there, even
+	// while it is not on disk yet.
+	if at := filepath.Join(dir, key); inventory.Excluded(p.d.Paths, at) {
+		return Proposal{}, fmt.Errorf("%w: %s", ErrForeignZone, at)
+	}
 	a, err := p.activeSkill(g, key)
 	if err != nil {
 		return Proposal{}, err
 	}
-	if existing := linksIn(g, dir, a.folder); len(existing) > 0 {
+	if existing := p.linksIn(g, dir, a.folder); len(existing) > 0 {
 		return Proposal{}, fmt.Errorf("%w: %s", ErrAlreadyLinked, existing[0].Path)
 	}
 	path, target, err := StoreLink(p.resolver(), dir, key)
@@ -249,8 +291,22 @@ func (p *Planner) Link(g graph.Graph, key, harness string) (Proposal, error) {
 		return Proposal{}, err
 	}
 
-	change := SkillChange{Key: key, CreatedLinks: []LinkChange{p.change(path, target, false)}}
-	b := p.d.Plans.NewBuilder(engine.Meta{Action: string(ActionLink), Targets: []string{harness}, Canonical: a.store})
+	at, viaLink := p.harnessesWithShared(path)
+	targets := []string{harness}
+	var shares []string
+	folderShared := len(viaLink) > 0
+	if folderShared {
+		targets = append(targets, at...)
+		for _, id := range at {
+			if id != harness {
+				shares = append(shares, id)
+			}
+		}
+	} else {
+		shares = slices.Clone(h.SharesDirWith)
+	}
+	change := SkillChange{Key: key, CreatedLinks: []LinkChange{{Path: path, Target: target, Harnesses: at}}}
+	b := p.d.Plans.NewBuilder(engine.Meta{Action: string(ActionLink), Targets: sortedUnique(targets), Canonical: a.store})
 	_ = b.Link(path, target) // Build reports a refused step
 	eff := targetsEffect(st, key, func(ts []string) []string {
 		if !slices.Contains(ts, harness) {
@@ -264,6 +320,6 @@ func (p *Planner) Link(g graph.Graph, key, harness string) (Proposal, error) {
 	}
 	return p.build(b, Preview{
 		Action: ActionLink, Skills: []SkillChange{change}, Harness: harness,
-		Visible: sightings(a.skill, harness, nil), SharesDirWith: slices.Clone(h.SharesDirWith),
+		Visible: sightings(a.skill, harness, nil), SharesDirWith: sortedUnique(shares), FolderShared: folderShared,
 	})
 }

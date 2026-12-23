@@ -4,11 +4,11 @@ Visibles: 19 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 Búsqueda: web-quality-audit
 ╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
 │ Skills (1)                                ││ web-quality-audit
-│ ▾ Calidad de código (1)                   ││ Para qué sirve: web-quality-audit
-│   ⚠ web-quality-audit  web-quality-audit  ││ Temas: Calidad de código, Seguridad
-│ ▾ Seguridad (1)                           ││
-│   ⚠ web-quality-audit  web-quality-audit  ││ La desactivaste a mano moviéndola a OFF/, pero
-│                                           ││ Codex, OpenCode y Pi la siguen viendo porque buscan
+│ ── Globales (1) ──                        ││ Para qué sirve: web-quality-audit
+│ ▾ Calidad de código (1)                   ││ Temas: Calidad de código, Seguridad
+│   ⚠ web-quality-audit  web-quality-audit  ││
+│ ▾ Seguridad (1)                           ││ La desactivaste a mano moviéndola a OFF/, pero
+│   ⚠ web-quality-audit  web-quality-audit  ││ Codex, OpenCode y Pi la siguen viendo porque buscan
 │                                           ││ en subcarpetas.
 │                                           ││ Recomendado: [o] Desactivarla de verdad
 │                                           ││

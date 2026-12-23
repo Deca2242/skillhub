@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -99,15 +100,51 @@ func (r *Run) Execute() (Outcome, error) {
 	}
 	steps := r.rec.Plan.Steps
 	clones := cloneObjects(r.rec.Plan)
+	lockBatch := isGlobalLockBatch(r.rec.Plan)
+	lockSHA := r.rec.Plan.LockSHA
 	for i := r.rec.LastCompleted + 1; i < len(steps); i++ {
-		prog, seen, err := e.observe(r.rec.Plan, steps[i], clones)
+		var beforeLock *view
+		if lockBatch && steps[i].Kind == StepLockAdd {
+			v := e.newPlanViewOf(r.rec.Plan)
+			if err := v.loadLock(); err != nil {
+				return Outcome{}, r.rollback(snap, err)
+			}
+			if v.lockHash != lockSHA {
+				return Outcome{}, r.stop(&ForeignStateError{
+					Step:   i,
+					Kind:   steps[i].Kind,
+					Detail: fmt.Sprintf("the skills lock changed (is %q, expected %q)", v.lockHash, lockSHA),
+				})
+			}
+			beforeLock = v
+		}
+		prog, seen, err := e.observeAt(r.rec.Plan, i, clones)
 		if err != nil {
 			return Outcome{}, r.rollback(snap, err)
 		}
 		if prog != NotRun {
 			return Outcome{}, r.stop(foreign(r.rec.Plan, i, seen))
 		}
+		if err := e.checkSameFileStep(r.rec.Plan, i); err != nil {
+			return Outcome{}, r.rollback(snap, fmt.Errorf("step %d (%s): %w", i, steps[i].Kind, err))
+		}
 		taken, err := e.do(r.rec, i)
+		if err == nil && lockBatch && steps[i].Kind == StepLockAdd {
+			after := e.newPlanViewOf(r.rec.Plan)
+			if lErr := after.loadLock(); lErr != nil {
+				err = lErr
+			} else if cErr := checkAddedLock(beforeLock, after, steps[i]); cErr != nil {
+				err = cErr
+			} else {
+				lockSHA = after.lockHash
+			}
+		} else if err == nil && lockBatch && steps[i].touchesLock() && !r.rec.Plan.HasProjectBatch() {
+			if h, hErr := e.d.Lock.Hash(); hErr != nil {
+				err = hErr
+			} else {
+				lockSHA = h
+			}
+		}
 		if err == nil && taken != nil {
 			if want := neighbours(r.rec.Plan, snap, i); taken.Before != want.Before || taken.After != want.After {
 				// Somebody rewrote the lock between the check and the step:
@@ -230,9 +267,89 @@ func (e *Engine) verifiedSnapshot(rec Record) (Snapshot, error) {
 // empty lock is still there where the step's other image has no lock.
 const halfway Progress = "halfway"
 
+// isGlobalLockBatch reports whether p is a global plan with more than one
+// lockAdd step. Single-skill plans keep the pre-batch execution semantics.
+func isGlobalLockBatch(p Plan) bool {
+	n := 0
+	for _, s := range p.Steps {
+		if s.Kind == StepLockAdd {
+			n++
+			if n > 1 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// lockExistsAfterEarlier reports whether step i of p runs after an earlier
+// lockAdd step created the lock from no-lock (with no intervening removal back
+// to no-lock).
+func lockExistsAfterEarlier(p Plan, i int) bool {
+	created := false
+	for _, s := range p.Steps[:i] {
+		switch s.Kind {
+		case StepLockAdd:
+			if s.Pre[0].State == StateNoLock {
+				created = true
+			}
+		case StepLockRemove:
+			if s.Post[0].State == StateNoLock {
+				created = false
+			}
+		}
+	}
+	return created
+}
+
+// checkAddedLock verifies that a LockAdd step appended only its expected entry
+// in place and left every prior entry intact.
+func checkAddedLock(before, after *view, s Step) error {
+	if after.lockHash == "" {
+		return fmt.Errorf("lock disappeared after adding %s: %w", s.Name, ports.ErrLockChanged)
+	}
+	wantLen := len(before.keys) + 1
+	if len(after.keys) != wantLen {
+		return fmt.Errorf("lock holds %d entries after adding %s, want %d: %w", len(after.keys), s.Name, wantLen, ports.ErrLockChanged)
+	}
+	for i, k := range before.keys {
+		if after.keys[i] != k || !bytes.Equal(after.entries[k], before.entries[k]) {
+			return fmt.Errorf("lock entry %s changed while adding %s: %w", k, s.Name, ports.ErrLockChanged)
+		}
+	}
+	if after.keys[wantLen-1] != s.Name || !bytes.Equal(after.entries[s.Name], s.Post[0].Raw) {
+		return fmt.Errorf("lock entry %s does not match what was added: %w", s.Name, ports.ErrLockChanged)
+	}
+	return nil
+}
+
 // observe tells where step s stands on disk, using clones so clone-root
 // observation stays consistent across forward execution and rollback/recovery.
+// Every step is observed right before it runs or is undone, so this is also
+// where a folder whose link changed meanwhile stops the operation.
 func (e *Engine) observe(p Plan, s Step, clones map[string]bool) (Progress, []Image, error) {
+	seen, err := e.observeImages(p, s, clones)
+	if err != nil {
+		return "", nil, err
+	}
+	return classify(s, seen), seen, nil
+}
+
+// observeAt observes step i of p before it runs, knowing whether an earlier
+// lockAdd already created the global lock.
+func (e *Engine) observeAt(p Plan, i int, clones map[string]bool) (Progress, []Image, error) {
+	s := p.Steps[i]
+	seen, err := e.observeImages(p, s, clones)
+	if err != nil {
+		return "", nil, err
+	}
+	return classifyAt(s, seen, lockExistsAfterEarlier(p, i), false), seen, nil
+}
+
+func (e *Engine) observeImages(p Plan, s Step, clones map[string]bool) ([]Image, error) {
+	if err := e.changedLink(p, true); err != nil {
+		return nil, err
+	}
 	v := e.newPlanViewOf(p)
 	allowStep := stepAllowsClone(s)
 	seen := make([]Image, len(s.Pre))
@@ -240,32 +357,58 @@ func (e *Engine) observe(p Plan, s Step, clones map[string]bool) (Progress, []Im
 		allowClone := allowStep || clones[s.Pre[i].object()]
 		img, err := v.observe(s.Pre[i], allowClone)
 		if err != nil {
-			return "", nil, err
+			return nil, err
 		}
 		seen[i] = img
 	}
-	return classify(s, seen), seen, nil
+	return seen, nil
 }
 
-// sameAsImage is seen.same(want), except that for a step on the project lock
-// "no lock file" and "a lock without the entry" are the same absence: another
-// process may create or empty the file meanwhile, and what the step cares
-// about is only its own entries.
-func sameAsImage(s Step, seen, want Image) bool {
-	if (s.Kind == StepProjectLockAdd || s.Kind == StepProjectLockRemove) && seen.ProjectLock && want.ProjectLock &&
-		(seen.State == StateAbsent || seen.State == StateNoLock) && (want.State == StateAbsent || want.State == StateNoLock) &&
-		!(seen.emptyLock && want.State == StateNoLock) { // an empty lock file still has to go: halfway
-		return seen.Entry == want.Entry
+// sameAsImageAt is seen.same(want), except for the lock entries of a step,
+// where what counts is our own entry: other processes (npx skills) create,
+// empty, delete and add to a lock file at any time.
+//
+//   - For a step on the project lock, "no lock file" and "a lock without the
+//     entry" are the same absence.
+//   - For the global lock, they are the same absence walking backwards, in a
+//     rollback or a recovery, so both can always finish; and, running
+//     forward, for a lockAdd after an earlier one of the plan created the
+//     lock. Every other forward check stays exact.
+//
+// An empty lock a step still has to delete is not yet gone: halfway.
+func sameAsImageAt(s Step, seen, want Image, priorCreatedLock, backward bool) bool {
+	if sameAbsence(seen, want) {
+		drops := want.State == StateNoLock && seen.emptyLock
+		if want.ProjectLock {
+			if (s.Kind == StepProjectLockAdd || s.Kind == StepProjectLockRemove) && !drops {
+				return true
+			}
+		} else if priorCreatedLock && want.State == StateNoLock && seen.State == StateAbsent {
+			return true
+		} else if backward && !(s.Kind == StepLockAdd && drops) {
+			return true
+		}
 	}
 	return seen.same(want)
 }
 
+// sameAbsence reports whether both images say that one lock entry is not
+// there, in a lock file or with none.
+func sameAbsence(a, b Image) bool {
+	gone := func(i Image) bool { return i.State == StateAbsent || i.State == StateNoLock }
+	return a.Entry != "" && a.Entry == b.Entry && a.ProjectLock == b.ProjectLock && gone(a) && gone(b)
+}
+
 // classify compares what was seen with the step's images.
 func classify(s Step, seen []Image) Progress {
+	return classifyAt(s, seen, false, false)
+}
+
+func classifyAt(s Step, seen []Image, priorCreatedLock, backward bool) Progress {
 	pre, post := true, true
 	for i := range seen {
-		pre = pre && sameAsImage(s, seen[i], s.Pre[i])
-		post = post && sameAsImage(s, seen[i], s.Post[i])
+		pre = pre && sameAsImageAt(s, seen[i], s.Pre[i], priorCreatedLock, backward)
+		post = post && sameAsImageAt(s, seen[i], s.Post[i], priorCreatedLock, backward)
 	}
 	switch {
 	case pre:
@@ -274,7 +417,7 @@ func classify(s Step, seen []Image) Progress {
 		return Done
 	}
 	emptied := seen[0].Entry != "" && seen[0].State == StateAbsent && seen[0].emptyLock
-	if emptied && (((s.Kind == StepLockAdd || s.Kind == StepProjectLockAdd) && s.Pre[0].State == StateNoLock) ||
+	if emptied && (((s.Kind == StepLockAdd && !priorCreatedLock || s.Kind == StepProjectLockAdd) && s.Pre[0].State == StateNoLock) ||
 		((s.Kind == StepLockRemove || s.Kind == StepProjectLockRemove) && s.Post[0].State == StateNoLock)) {
 		return halfway
 	}
@@ -359,7 +502,9 @@ func (e *Engine) do(rec Record, i int) (*domain.ParkedEntry, error) {
 			return nil, err
 		}
 		if s.Post[0].State == StateNoLock {
-			if err := e.dropLock(); err != nil {
+			// A lock that is not the empty one Add creates holds somebody
+			// else's data, or is their link: it stays.
+			if err := e.dropLock(); err != nil && !errors.Is(err, ports.ErrLockChanged) {
 				return &entry, err
 			}
 		}
@@ -582,8 +727,9 @@ func (e *Engine) ensureDir(dir string) error {
 
 // ensureDirFrom creates every missing level of dir from base down, durably:
 // each level is made as a temporary sibling and published with a rename,
-// which syncs the parent. The directory above base must exist; the engine
-// never creates it.
+// which syncs the parent. The directory above base is ~/.agents and must
+// exist; the engine never creates it. A level that is there must be a folder,
+// itself or, when it is linkable, behind a link (folderMode).
 func (e *Engine) ensureDirFrom(dir, base string) error {
 	var levels []string
 	for d := dir; ; d = filepath.Dir(d) {
@@ -595,12 +741,14 @@ func (e *Engine) ensureDirFrom(dir, base string) error {
 			return fmt.Errorf("%w: %s is not under %s", ErrInvalidStep, dir, base)
 		}
 	}
-	if mode, err := e.d.Files.Mode(filepath.Dir(base)); err != nil || !mode.IsDir() {
-		return fmt.Errorf("create %s: %s is not a folder: %v", dir, filepath.Dir(base), err)
+	if mode, err := e.folderMode(e.agentsDir()); err != nil {
+		return fmt.Errorf("create %s: %w", dir, err)
+	} else if !mode.IsDir() {
+		return fmt.Errorf("create %s: %s is not a folder", dir, e.agentsDir())
 	}
 	for i := len(levels) - 1; i >= 0; i-- {
 		level := levels[i]
-		mode, err := e.d.Files.Mode(level)
+		mode, err := e.folderMode(level)
 		if err == nil {
 			if !mode.IsDir() {
 				return fmt.Errorf("create %s: %s is not a folder", dir, level)
@@ -608,7 +756,7 @@ func (e *Engine) ensureDirFrom(dir, base string) error {
 			continue
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("look at %s: %w", level, err)
+			return fmt.Errorf("create %s: %w", dir, err)
 		}
 		tmp := mkdirTemp(level)
 		if err := e.removeOwn(tmp); err != nil {
@@ -701,6 +849,23 @@ func finalImages(p Plan) []Image {
 	return out
 }
 
+// lockDeletedByPlan reports whether p ends with the global lock file removed
+// (a lockRemove leaving StateNoLock with no later lockAdd recreating it).
+func lockDeletedByPlan(p Plan) bool {
+	deleted := false
+	for _, s := range p.Steps {
+		switch s.Kind {
+		case StepLockRemove:
+			if s.Post[0].State == StateNoLock {
+				deleted = true
+			}
+		case StepLockAdd:
+			deleted = false
+		}
+	}
+	return deleted
+}
+
 // verify checks that every object is the plan's postimage: tree hashes, clone
 // digests, link targets, entry bytes and the lock's absence.
 func (e *Engine) verify(p Plan) error {
@@ -709,10 +874,16 @@ func (e *Engine) verify(p Plan) error {
 	}
 	v := e.newPlanViewOf(p)
 	clones := cloneObjects(p)
+	lockDeleted := lockDeletedByPlan(p)
 	for _, want := range finalImages(p) {
 		got, err := v.observe(want, clones[want.object()])
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrVerify, err)
+		}
+		// The plan's entry is gone either way: the lock it meant to delete
+		// stayed for somebody else's data, or went with the last entry.
+		if !want.ProjectLock && sameAbsence(got, want) && (want.State == StateNoLock || lockDeleted) {
+			continue
 		}
 		if !got.same(want) {
 			return fmt.Errorf("%w: %s is %s, the plan leaves %s", ErrVerify, want.object(), got.describe(), want.describe())

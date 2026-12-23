@@ -8,6 +8,8 @@ func init() {
 		"Press space (or enter) to fold or unfold this theme. Use ← to fold it and → to unfold it.")
 	bind("TUIPanelThemeFolded", &TUIPanelThemeFolded,
 		"This theme is folded: its skills are not shown in the list.")
+	bind("TUIThemeScopeGlobal", &TUIThemeScopeGlobal, "Global")
+	bind("TUIThemeScopeProject", &TUIThemeScopeProject, "Current project")
 	bind("TUIDetailDescriptionFormat", &TUIDetailDescriptionFormat, "Description: %s\n")
 	bind("TUIStaleNote", &TUIStaleNote, "may be out of date")
 	bind("TUIKeysEditThemes", &TUIKeysEditThemes,

@@ -151,7 +151,7 @@ func New(d Deps) (*App, error) {
 	upd, err := updates.New(updates.Deps{
 		Paths: d.Paths, Files: d.Files, Dirs: d.Dirs, Lock: d.Lock, State: d.State,
 		GitHub: d.GitHub, Clock: d.Clock, HashDir: d.HashDir,
-		Git: d.Git, Clones: a.clones,
+		Git: d.Git, ClonesPartial: a.clonesPartial,
 	})
 	if err != nil {
 		return nil, err
@@ -170,16 +170,16 @@ func (a *App) scan(ctx context.Context) ([]domain.Skill, error) {
 	return res.Skills, nil
 }
 
-// clones lists the git clones the inventory finds, with the ids of their
-// skills, for the update flow to check. A clone whose skills the user all
-// ignored is not checked.
-func (a *App) clones(ctx context.Context) ([]updates.Clone, error) {
-	skills, err := a.scan(ctx)
+// clonesPartial lists the git clones the inventory finds, with the ids of
+// their skills, plus any places that could not be read during the scan. A
+// clone whose skills the user all ignored is not checked.
+func (a *App) clonesPartial(ctx context.Context) ([]updates.Clone, []ports.Unreadable, error) {
+	res, err := a.scanPartial(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var out []updates.Clone
-	for _, s := range skills {
+	for _, s := range res.Skills {
 		if s.Origin.Kind != domain.OriginGitClone || s.Origin.GitClone == nil {
 			continue
 		}
@@ -191,7 +191,7 @@ func (a *App) clones(ctx context.Context) ([]updates.Clone, error) {
 		}
 		out[i].Skills = append(out[i].Skills, s.ID)
 	}
-	return out, nil
+	return out, res.Unread, nil
 }
 
 // cloneTarget is the update target of a clone skill: its clone, git:<root>.

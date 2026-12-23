@@ -30,7 +30,7 @@ var snapshotIDs = regexp.MustCompile(`op-[0-9A-Za-z._-]+`)
 
 func observeWorld(t *testing.T, e *env) world {
 	t.Helper()
-	w := world{agents: tree(t, e.home.Path(".agents")), claude: tree(t, e.home.Path(".claude")), lock: "<none>"}
+	w := world{agents: agentsTree(t, e), claude: tree(t, e.home.Path(".claude")), lock: "<none>"}
 	if data, err := os.ReadFile(e.p.SkillsLockFile()); err == nil {
 		w.lock = string(data)
 	} else if !errors.Is(err, os.ErrNotExist) {

@@ -7,12 +7,15 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Deca2242/skillhub/internal/data"
+	"github.com/Deca2242/skillhub/internal/inventory"
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/manage/toggle"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/foldname"
 	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 )
@@ -102,7 +105,10 @@ type Preview struct {
 	StorePath  string
 	// Targets are the harnesses the plan links the skill in, sorted.
 	Targets []string
-	Links   []LinkChange
+	// SharedWith are additional harnesses that share a symlinked folder with
+	// a created link and will also see the skill.
+	SharedWith []string
+	Links      []LinkChange
 	// LockEntry is the exact entry the plan adds to the lock, or, for a
 	// reinstall, puts in place of ReplacedEntry.
 	LockEntry []byte
@@ -229,7 +235,7 @@ func (p *Planner) plan(review Review, targets []string, reinstall bool) (Proposa
 		// Doctor reinstalls GitHub entries only; a website never replaces one.
 		return Proposal{}, fmt.Errorf("%w: a reinstall comes from GitHub, not from %s", ErrSourceMismatch, r.Site)
 	}
-	links, ids, err := p.links(key, targets)
+	links, ids, metaTargets, sharedWith, err := p.links(key, targets)
 	if err != nil {
 		return Proposal{}, err
 	}
@@ -272,7 +278,7 @@ func (p *Planner) plan(review Review, targets []string, reinstall bool) (Proposa
 		action = ActionReinstall
 	}
 	b := p.d.Plans.NewBuilder(engine.Meta{
-		Action: action, Targets: ids, Canonical: store,
+		Action: action, Targets: metaTargets, Canonical: store,
 		Source: r.SourceURL, ReviewedTreeSHA: review.TreeSHA,
 	})
 	_ = b.Move(review.StagedPath, store) // Build reports a refused step
@@ -301,7 +307,7 @@ func (p *Planner) plan(review Review, targets []string, reinstall bool) (Proposa
 		PlanID: plan.ID, Key: key, Name: r.Name,
 		Source: r.Repo, SourceURL: r.SourceURL, Commit: r.Commit, SkillPath: r.SkillPath,
 		TreeSHA: review.TreeSHA, StagedPath: review.StagedPath, StorePath: store,
-		Targets: ids, Links: links, LockEntry: entry, LockCreated: lockCreated,
+		Targets: metaTargets, SharedWith: sharedWith, Links: links, LockEntry: entry, LockCreated: lockCreated,
 		ReplacedEntry: replaced, FollowsDefaultBranch: r.Site == "", Site: r.Site,
 	}}, nil
 }
@@ -328,13 +334,17 @@ func (p *Planner) replaced(r Resolved) (*domain.LockEntry, error) {
 }
 
 // checkReview refuses a review that is not one Prepare returned for a
-// skill install can publish: a key that is not a store key, a name that is
-// not its key (L39), a pinned ref (L32), a tree that is not the resolved
-// folder's, or a staged path other than the one Prepare stages at.
+// skill install can publish: a key that is not a store key or that the graph
+// sets aside (checkManageable), a name that is not its key (L39), a pinned ref
+// (L32), a tree that is not the resolved folder's, or a staged path other than
+// the one Prepare stages at.
 func (p *Planner) checkReview(review Review) error {
 	r := review.Resolved
 	if r.Key == "" || r.Key != StoreKey(r.Key) || filepath.Base(r.Key) != r.Key {
 		return fmt.Errorf("%w: store key %q", ErrInvalidReview, r.Key)
+	}
+	if err := checkManageable(r.Key); err != nil {
+		return err
 	}
 	if r.Name != r.Key {
 		return fmt.Errorf("%w: name %q, store key %q", ErrNameMismatch, r.Name, r.Key)
@@ -351,56 +361,148 @@ func (p *Planner) checkReview(review Review) error {
 	return nil
 }
 
-// links resolves the targets to the links the plan creates, one per link
-// directory, sorted by path, and returns the target ids sorted.
-func (p *Planner) links(key string, targets []string) ([]LinkChange, []string, error) {
+// sameFileChecker is implemented by fs.FileOps.
+type sameFileChecker interface {
+	SameFile(a, b string) (bool, error)
+}
+
+// links resolves the targets to the links the plan creates, one per real
+// link directory, sorted by path, and returns the requested target ids, the
+// plan targets (expanded when a symlink makes another agent share the folder),
+// and any extra harnesses sharing the folder through a symlink.
+func (p *Planner) links(key string, targets []string) ([]LinkChange, []string, []string, []string, error) {
 	ids := slices.Clone(targets)
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
 	if ids == nil {
 		ids = []string{}
 	}
+	var list []*LinkChange
 	byPath := map[string]*LinkChange{}
+	byKey := map[string]*LinkChange{}
+	type foldedLink struct {
+		dir  string
+		link *LinkChange
+	}
+	byFoldKey := map[string][]foldedLink{}
+	var sameFile func(a, b string) (bool, error)
+	if sf, ok := p.d.Stat.(sameFileChecker); ok {
+		sameFile = sf.SameFile
+	}
+	r := p.resolver()
 	for _, id := range ids {
 		i := slices.IndexFunc(p.d.Harnesses, func(h data.Harness) bool { return h.ID == id })
 		if i < 0 {
-			return nil, nil, fmt.Errorf("%w: %s", ErrUnknownHarness, id)
+			return nil, nil, nil, nil, fmt.Errorf("%w: %s", ErrUnknownHarness, id)
 		}
 		h := p.d.Harnesses[i]
 		if h.LinkDir == "" {
-			return nil, nil, fmt.Errorf("%w: %s", ErrNotAdministrable, id)
+			return nil, nil, nil, nil, fmt.Errorf("%w: %s", ErrNotAdministrable, id)
 		}
 		dir, err := toggle.LinkDir(p.d.Paths, h)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		path := filepath.Join(dir, key)
 		if l, ok := byPath[path]; ok {
 			l.Harnesses = append(l.Harnesses, id)
 			continue
 		}
-		if err := p.checkDir(dir); err != nil {
-			return nil, nil, err
+		if inventory.Excluded(p.d.Paths, path) {
+			return nil, nil, nil, nil, fmt.Errorf("%w: %s", toggle.ErrForeignZone, path)
 		}
-		path, target, err := toggle.StoreLink(p.resolver(), dir, key)
+		if err := p.checkDir(dir); err != nil {
+			return nil, nil, nil, nil, err
+		}
+		realDir, err := r.RealDir(dir)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, nil, fmt.Errorf("link %s: %w", path, err)
+		}
+		linkKey := filepath.Join(realDir, key)
+		path, target, err := toggle.StoreLink(r, dir, key)
+		if err != nil {
+			return nil, nil, nil, nil, err
+		}
+		existing := byKey[linkKey]
+		if existing == nil && sameFile != nil {
+			fk := foldname.Path(linkKey)
+			for _, cand := range byFoldKey[fk] {
+				// The links do not exist yet, so the folders are compared.
+				if same, err := sameFile(cand.dir, realDir); err == nil && same {
+					existing = cand.link
+					break
+				}
+			}
+		}
+		if existing != nil {
+			existing.Harnesses = append(existing.Harnesses, id)
+			if p.symlinkCount(dir) < p.symlinkCount(filepath.Dir(existing.Path)) {
+				free, err := p.missing(path)
+				if err != nil {
+					return nil, nil, nil, nil, err
+				}
+				if !free {
+					return nil, nil, nil, nil, fmt.Errorf("%w: %s", ErrPathTaken, path)
+				}
+				existing.Path, existing.Target = path, target
+				byPath[path] = existing
+			}
+			continue
 		}
 		free, err := p.missing(path)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		if !free {
-			return nil, nil, fmt.Errorf("%w: %s", ErrPathTaken, path)
+			return nil, nil, nil, nil, fmt.Errorf("%w: %s", ErrPathTaken, path)
 		}
-		byPath[path] = &LinkChange{Path: path, Target: target, Harnesses: []string{id}}
+		lc := &LinkChange{Path: path, Target: target, Harnesses: []string{id}}
+		list = append(list, lc)
+		byPath[path] = lc
+		byKey[linkKey] = lc
+		fk := foldname.Path(linkKey)
+		byFoldKey[fk] = append(byFoldKey[fk], foldedLink{dir: realDir, link: lc})
 	}
-	out := []LinkChange{}
-	for _, l := range byPath {
+	metaTargets := slices.Clone(ids)
+	var sharedWith []string
+	ri := toggle.NewRootIndex(p.d.Paths, p.d.Harnesses, p.d.Dirs, p.d.Stat)
+	out := make([]LinkChange, 0, len(list))
+	for _, l := range list {
+		at, viaLink := ri.At(l.Path)
+		if len(viaLink) > 0 {
+			l.Harnesses = at
+			for _, id := range at {
+				if !slices.Contains(metaTargets, id) {
+					metaTargets = append(metaTargets, id)
+				}
+				if !slices.Contains(ids, id) && !slices.Contains(sharedWith, id) {
+					sharedWith = append(sharedWith, id)
+				}
+			}
+		}
 		out = append(out, *l)
 	}
+	slices.Sort(metaTargets)
+	slices.Sort(sharedWith)
 	slices.SortFunc(out, func(a, b LinkChange) int { return strings.Compare(a.Path, b.Path) })
-	return out, ids, nil
+	return out, ids, metaTargets, sharedWith, nil
+}
+
+func (p *Planner) symlinkCount(dir string) int {
+	home := p.d.Paths.Home()
+	count := 0
+	for cur := filepath.Clean(dir); cur != home; cur = filepath.Dir(cur) {
+		if p.d.Paths.Check(cur) == nil {
+			if mode, err := p.d.Stat.Mode(cur); err == nil && mode&iofs.ModeSymlink != 0 {
+				count++
+			}
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+	}
+	return count
 }
 
 // resolver reads the real path of a link directory.
@@ -456,18 +558,61 @@ func (p *Planner) missing(path string) (bool, error) {
 }
 
 // checkStore accepts a missing store, which the engine creates as its own
-// level (npx skills creates it too), when the directory above it is there;
-// a store that is not a directory is refused like any other.
+// level (npx skills creates it too), when the directory above it is there.
+// Both ~/.agents and the store may be user symlinks to folders (engine
+// ownlinks); a link that leads to no folder is engine.ErrAgentsLink.
 func (p *Planner) checkStore() error {
 	store := p.d.Paths.StoreDir()
+	agents := filepath.Dir(store)
+	linked, err := checkOwnLink(p.d.Stat, agents)
+	if err != nil {
+		return err
+	}
+	storeLinked, err := checkOwnLink(p.d.Stat, store)
+	if err != nil {
+		return err
+	}
+	if storeLinked {
+		return nil
+	}
 	missing, err := p.missing(store)
 	if err != nil {
 		return err
 	}
 	if missing {
-		return p.checkDir(filepath.Dir(store))
+		if linked {
+			return nil
+		}
+		return p.checkDir(agents)
 	}
 	return p.checkDir(store)
+}
+
+// checkOwnLink reports whether dir is a link that leads to a folder, as
+// engine.folderMode allows for ~/.agents, the store, and ~/.agents/.skillhub.
+// A link that leads to no folder is engine.ErrAgentsLink.
+func checkOwnLink(stat Stat, dir string) (bool, error) {
+	mode, err := stat.Mode(dir)
+	if errors.Is(err, iofs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("look at %s: %w", dir, err)
+	}
+	if mode&iofs.ModeSymlink == 0 {
+		return false, nil
+	}
+	// With "." as the last component the link before it is resolved;
+	// filepath.Join would drop the ".".
+	mode, err = stat.Mode(dir + string(filepath.Separator) + ".")
+	switch {
+	case err == nil && mode.IsDir():
+		return true, nil
+	case err == nil, errors.Is(err, iofs.ErrNotExist), errors.Is(err, syscall.ENOTDIR), errors.Is(err, syscall.ELOOP):
+		return false, fmt.Errorf("%w: %s", engine.ErrAgentsLink, dir)
+	default:
+		return false, fmt.Errorf("follow the link %s: %w", dir, err)
+	}
 }
 
 // checkDir refuses a store or link directory that is not a real directory:

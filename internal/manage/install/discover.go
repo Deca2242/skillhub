@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"fmt"
 	"path"
 	"regexp"
 	"slices"
@@ -10,6 +11,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
 	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
 
@@ -213,4 +216,15 @@ func StoreKey(name string) string {
 		return "unnamed-skill"
 	}
 	return key
+}
+
+// checkManageable refuses, with toggle.ErrForeignZone, a store key whose
+// folder the graph would never list as a skill: once installed it could not be
+// removed, disabled or updated. The key is not changed to a free one, since it
+// is the one npx skills would use.
+func checkManageable(key string) error {
+	if graph.ReservedName(key) {
+		return fmt.Errorf("%w: store key %q", toggle.ErrForeignZone, key)
+	}
+	return nil
 }

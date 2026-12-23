@@ -467,3 +467,178 @@ func (m *Model) renderAgentFilter(boxW int) string {
 	return m.renderChoiceBox(boxW, m.styles.title.Render(text.TUIAgentFilterQuestion), intro,
 		m.styles.muted.Render(text.TUIAgentFilterUndetected(undetected)), rows, cursor, 0)
 }
+
+// helpLines are the lines of the help: one per screen, so that a letter
+// means one thing in each.
+func (m *Model) helpLines() []string {
+	install := text.TUIHelpInstall
+	if m.app.HasCatalog() {
+		install = text.TUIHelpInstallCatalog
+	}
+	if m.inProject() {
+		install += " " + text.TUIHelpCopy
+	}
+	lines := []string{
+		text.TUIMsgHelpTitle,
+		"",
+		text.TUIHelpGlobal,
+		text.TUIHelpLists,
+		text.TUIHelpSkills,
+		text.TUIHelpSkills2,
+		text.TUISkillsExclusions,
+		text.TUIHelpUpdates,
+		text.TUIHelpDiff,
+		install,
+		text.TUIHelpDoctor,
+		text.TUIHelpHistory,
+		text.TUIHelpSetting,
+		text.TUIHelpPlan,
+		text.TUIMsgHelpClose,
+	}
+	if m.aiOn {
+		// The AI summary is listed only while it is configured (ai.go).
+		i := slices.Index(lines, text.TUIHelpSkills2) + 1
+		lines = slices.Insert(lines, i, text.TUIHelpAI)
+	}
+	return lines
+}
+
+// layoutHelp fits the help to the terminal: when it does not fit, it goes
+// in a viewport the arrows scroll, with a line that says so.
+func (m *Model) layoutHelp() {
+	boxW := max(20, m.width)
+	inner := max(10, boxW-4) // the frame's border and padding
+	wrapped := m.styles.plain.Width(inner).Render(strings.Join(m.helpLines(), "\n"))
+	footer := lipgloss.Height(m.renderFooter())
+	// header, frame border, and the footer
+	room := m.height - 1 - 2 - footer
+	m.v2.helpScroll = lipgloss.Height(wrapped) > room
+	if !m.v2.helpScroll {
+		return
+	}
+	m.v2.help.SetWidth(inner)
+	m.v2.help.SetHeight(max(3, room-1)) // the scroll hint takes a line
+	m.v2.help.SetContent(wrapped)
+}
+
+func (m *Model) renderHelp(boxW int) string {
+	if m.v2.helpScroll {
+		return m.styles.frame.Width(boxW).Render(m.v2.help.View()) + "\n" +
+			m.styles.muted.Width(boxW).Render(text.TUIHelpScroll)
+	}
+	return m.styles.frame.Width(boxW).Render(strings.Join(m.helpLines(), "\n"))
+}
+
+func (m *Model) renderFooter() string {
+	w := max(20, m.width)
+	var keys string
+	switch m.mode {
+	case modePlan:
+		// A confirmation shows its own keys, whatever the screen; a plan's
+		// detail scrolls.
+		keys = text.TUIConfirmFooter
+		if m.v2.plan.Missing != nil && m.v2.plan.Missing.NeedsApproval {
+			keys = text.TUIConfirmFooterWarn
+		}
+	case modeConfirmApply, modeConfirmApplyAll, modeConfirmUndo, modeAIConfirm:
+		keys = text.TUIConfirmFooterShort
+	case modeNormal, modeFilter, modeEditInterval:
+		keys = m.screenKeys()
+	case modeCatalogSearch:
+		keys = text.TUICatalogSearchKeys
+	case modeSkillDetail:
+		keys = text.TUIKeysSkillDetail
+		if m.selectedProj != nil {
+			keys = "enter/esc volver"
+		} else if _, _, ok := m.homonymPair(m.selectedSk.ID); ok {
+			keys = text.TUIKeysSkillDetailCompare
+		}
+		if m.detailScroll {
+			keys += text.TUIKeyScrollHint
+		}
+	case modeSkillDocument:
+		keys = text.TUIKeysDocument
+	case modeAgentFilter:
+		keys = text.TUIKeysAgentFilter
+	case modeCompareAgents:
+		keys = text.TUIKeysCompareAgents
+	case modeCompareSkills:
+		keys = text.TUIKeysCompareSkills
+	case modeChecks, modeInstallTargets, modeUnignore:
+		keys = text.TUIKeysChecks
+	case modeEditThemes:
+		keys = text.TUIKeysEditThemes
+	case modeInstallPick:
+		keys = text.TUIKeysInstallPick
+	case modeCopyOrigin:
+		keys = text.TUICopyKeys(true)
+	case modeCopy:
+		keys = text.TUICopyKeys(false)
+	}
+	var parts []string
+	if m.isSpinning() {
+		label := m.status
+		if label == "" && m.catalogLoading {
+			label = text.TUICatalogLoading
+		}
+		line := m.spinner.View()
+		if label != "" {
+			line += " " + label
+		}
+		parts = append(parts, m.styles.statusBar.Inherit(m.styles.infoText).Width(w).Render(line))
+	} else if m.status != "" {
+		parts = append(parts, m.renderSemanticStatus(w))
+	}
+	if m.mode == modeNormal && m.screen != ScreenHistory && m.screen != ScreenSettings && !m.headerFitsCompactShortcuts() {
+		if keys != "" {
+			keys += " • " + text.TUIHeaderShortcutsCompact
+		} else {
+			keys = text.TUIHeaderShortcutsCompact
+		}
+	}
+	if keys != "" {
+		parts = append(parts, m.styles.muted.Width(w).Render(keys))
+	}
+	return strings.Join(parts, "\n")
+}
+
+func (m *Model) renderSemanticStatus(w int) string {
+	switch m.statusKind {
+	case statusError:
+		return m.styles.errorText.Padding(0, 1).Width(w).Render("✗ " + m.status)
+	case statusWarn:
+		return m.styles.warnText.Padding(0, 1).Width(w).Render("! " + m.status)
+	case statusSuccess:
+		return m.styles.successText.Padding(0, 1).Width(w).Render("✓ " + m.status)
+	default:
+		return m.styles.statusBar.Width(w).Render(m.status)
+	}
+}
+
+// screenKeys are the keys of the active screen, and of its selected row.
+func (m *Model) screenKeys() string {
+	if !m.loaded && m.screen != ScreenSettings {
+		return text.TUIHelpGlobal
+	}
+	switch m.screen {
+	case ScreenSkills:
+		return m.skillsKeys()
+	case ScreenUpdates:
+		return m.updatesKeys()
+	case ScreenHistory:
+		return m.historyKeys()
+	case ScreenSettings:
+		return m.settingsKeys()
+	case ScreenInstall:
+		if m.app.HasCatalog() {
+			if entry, ok := m.selectedCatalogEntry(); ok && entry.Installable && !entry.Installed {
+				return m.withCopyKey(text.TUICatalogFooterInstall)
+			}
+			return m.withCopyKey(text.TUICatalogFooter)
+		}
+		return m.withCopyKey(text.TUIKeysInstallStart)
+	case ScreenDoctor:
+		return m.doctorKeys()
+	}
+	return text.TUIHelpGlobal
+}

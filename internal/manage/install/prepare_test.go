@@ -12,6 +12,7 @@ import (
 
 	fsadapter "github.com/Deca2242/skillhub/internal/adapters/fs"
 	"github.com/Deca2242/skillhub/internal/graph/graphtest"
+	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/manage/install"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/treehash"
@@ -404,4 +405,41 @@ func TestPrepareConservativeNonAnalyzableContent(t *testing.T) {
 			t.Errorf("labels = %v, want %v", rev.Labels, wantLabels)
 		}
 	})
+}
+
+// TestPrepareRefusesABrokenOwnLink: preparing with ~/.agents or
+// ~/.agents/.skillhub as a broken symlink fails with engine.ErrAgentsLink
+// before writing staging.
+func TestPrepareRefusesABrokenOwnLink(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		rel  string
+	}{
+		{"agents", ".agents"},
+		{"own", ".agents/.skillhub"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newWorld(t)
+			w.publish("acme/one", "main", map[string]string{"skills/only/SKILL.md": skillMD("only", "Only.")})
+			res, err := w.resolve("acme/one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			target := w.home.Path(tc.rel)
+			if err := os.RemoveAll(target); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target+".gone", target); err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = w.preparer().Prepare(context.Background(), res)
+			if !errors.Is(err, engine.ErrAgentsLink) {
+				t.Fatalf("Prepare() err = %v, want engine.ErrAgentsLink", err)
+			}
+		})
+	}
 }

@@ -638,12 +638,14 @@ func (m *manager) reload(plan engine.Plan, g *graph.Graph) ([]string, error) {
 	out := slices.Clone(plan.Targets)
 	store := m.a.d.Paths.StoreDir()
 	in := func(p string) bool { return p != "" && (p == store || strings.HasPrefix(p, store+"/")) }
+	ri := toggle.NewRootIndex(m.a.d.Paths, m.harnesses, m.a.d.Dirs, m.a.d.Files)
 	for _, s := range plan.Steps {
 		for _, p := range []string{s.Src, s.Dst, s.Path} {
 			if p == "" || (in(p) && s.Kind != engine.StepLink && s.Kind != engine.StepUnlink) {
 				continue
 			}
-			out = append(out, m.readersOf(filepath.Dir(p))...)
+			at, _ := ri.AtDir(filepath.Dir(p))
+			out = append(out, at...)
 		}
 	}
 	touches := slices.ContainsFunc(plan.Steps, func(s engine.Step) bool { return in(s.Src) || in(s.Dst) || in(s.Path) })
@@ -669,26 +671,10 @@ func (m *manager) reload(plan engine.Plan, g *graph.Graph) ([]string, error) {
 }
 
 // readersOf are the harnesses whose link directory or a read root is dir
-// or holds it.
+// or holds it (lexically or after resolving symlinks).
 func (m *manager) readersOf(dir string) []string {
-	var out []string
-	for _, h := range m.harnesses {
-		dirs := []string{h.LinkDir}
-		for _, r := range h.ReadRoots {
-			dirs = append(dirs, r.Dir)
-		}
-		for _, rel := range dirs {
-			if rel == "" {
-				continue
-			}
-			abs, err := m.a.d.Paths.Join(filepath.FromSlash(rel))
-			if err == nil && (dir == abs || strings.HasPrefix(dir, abs+string(filepath.Separator))) {
-				out = append(out, h.ID)
-				break
-			}
-		}
-	}
-	return out
+	all, _ := toggle.NewRootIndex(m.a.d.Paths, m.harnesses, m.a.d.Dirs, m.a.d.Files).AtDir(dir)
+	return all
 }
 
 // detected are the harnesses the graph sees on this machine.
@@ -902,6 +888,11 @@ func (a *App) RecoverOperation(ctx context.Context) (Recovery, error) {
 		res, err := a.upd.Recover(ctx)
 		if cleared && errors.Is(err, updates.ErrNoOperation) {
 			err = nil
+		}
+		// Only the damaged record is a refusal here: every other error of the
+		// version 1 flow keeps the words it already has.
+		if errors.Is(err, updates.ErrInvalidSnapshotID) {
+			err = refusal(err)
 		}
 		return Recovery{Version: 1, V1: res, Leftovers: cleared}, err
 	}

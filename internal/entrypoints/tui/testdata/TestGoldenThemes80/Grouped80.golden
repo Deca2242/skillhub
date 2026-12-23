@@ -3,13 +3,13 @@ skillhub   1 Skills (21)  2 Actualizar  3 Instalar  4 Salud (26)
 Visibles: 19 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills (21)
+│ ── Globales (21) ──
 │ ▾ Diseño e interfaz (3)
 │   ⚠ accessibility             accessibility
 │   ⚠ bubbletea-code-review     Reviews BubbleTea TUI code for proper Elm arc…
 │   ⚠ tui-design                designing terminal user interfaces, creating …
 │ ▾ Herramientas del agente (3)
 │   ● agent-browser             agent-browser
-│   ● find-skills               find-skills
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ accessibility

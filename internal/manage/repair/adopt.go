@@ -8,6 +8,7 @@ import (
 
 	"github.com/Deca2242/skillhub/internal/doctor"
 	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/inventory"
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/manage/toggle"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
@@ -17,7 +18,8 @@ import (
 // adoptOffer offers adopting the copies of a manageable skill whose folders
 // are all outside every foreign zone and profile. Identical copies of a skill
 // whose canonical folder is not a store folder (a clone, a folder in OFF/)
-// are never adopted.
+// are never adopted, nor is a skill whose store key the graph sets aside
+// (graph.ReservedName): it could not be removed or disabled afterwards.
 func (p *Planner) adoptOffer(g graph.Graph, f doctor.Finding) (Offer, error) {
 	s, ok := skillByID(g, f.Skill)
 	if !ok {
@@ -35,16 +37,29 @@ func (p *Planner) adoptOffer(g graph.Graph, f doctor.Finding) (Offer, error) {
 			return Offer{Reason: ReasonNotInStore}, nil
 		}
 	}
-	for _, path := range s.Folders {
+	for i, path := range s.Folders {
 		fo, ok := folderByPath(g, path)
 		if !ok {
 			return Offer{}, fmt.Errorf("%w: no folder %s", ErrNotOffered, path)
+		}
+		if i == 0 && graph.ReservedName(adoptKey(f.Kind, s, fo)) {
+			return Offer{Reason: ReasonForeignZone}, nil
 		}
 		if bad, err := p.foreign(g, fo.Entry); err != nil || bad {
 			return Offer{Reason: ReasonForeignZone}, err
 		}
 	}
 	return Offer{Repairs: []Kind{Adopt}}, nil
+}
+
+// adoptKey is the store key an adoption of s gives it: that of its store
+// folder for identical copies; otherwise its frontmatter name when that is a
+// folder name, or else the name of first, the skill's first folder.
+func adoptKey(kind doctor.Kind, s graph.Skill, first graph.Folder) string {
+	if kind != doctor.IdenticalCopies && validKey(s.Name) {
+		return s.Name
+	}
+	return filepath.Base(first.Entry)
 }
 
 // adoption is an adoption being planned.
@@ -86,7 +101,7 @@ func (p *Planner) adopt(g graph.Graph, st domain.PersistedState, f doctor.Findin
 		targets = append(targets, p.linkHarnesses(filepath.Dir(l.Path))...)
 	}
 	targets = sortedUnique(targets)
-	b := p.d.Plans.NewBuilder(engine.Meta{Action: actionAdopt, Targets: targets, Canonical: a.canonical.Entry})
+	b := p.d.Plans.NewBuilder(engine.Meta{Action: actionAdopt, Targets: p.withSharing(targets, a.links...), Canonical: a.canonical.Entry})
 	// Build reports the first refused step.
 	if !a.moves {
 		// The canonical folder the copies give way to must stay exactly as
@@ -156,20 +171,16 @@ func (p *Planner) choose(g graph.Graph, st domain.PersistedState, f doctor.Findi
 	if len(folders) == 0 {
 		return nil, &StaleError{ID: f.ID}
 	}
-	a := &adoption{linked: map[string]bool{}}
+	a := &adoption{key: adoptKey(f.Kind, s, folders[0]), linked: map[string]bool{}}
 	if f.Kind == doctor.IdenticalCopies {
 		a.canonical, a.copies = folders[0], folders[1:]
-		a.key, a.storePath = filepath.Base(a.canonical.Entry), a.canonical.Entry
+		a.storePath = a.canonical.Entry
 		if o.Canonical != "" && o.Canonical != a.canonical.Entry && o.Canonical != a.canonical.Path {
 			return nil, fmt.Errorf("%w: %s; the store folder %s is the canonical one", ErrBadCanonical, o.Canonical, a.canonical.Entry)
 		}
 		return a, nil
 	}
 
-	a.key = s.Name
-	if !validKey(a.key) {
-		a.key = filepath.Base(folders[0].Entry)
-	}
 	a.storePath = filepath.Join(g.Store, a.key)
 	candidates := slices.Clone(folders)
 	store, inStore := folderByEntry(g, a.storePath)
@@ -262,6 +273,7 @@ func (p *Planner) place(g graph.Graph, a *adoption) error {
 		freed[fo.Entry] = true
 	}
 	created := map[string]bool{}
+	r := p.resolver()
 	for _, fo := range gone {
 		if err := p.checkTouch(g, fo.Entry); err != nil {
 			return err
@@ -275,12 +287,22 @@ func (p *Planner) place(g graph.Graph, a *adoption) error {
 			}
 			continue
 		}
-		path, target, err := toggle.StoreLink(p.resolver(), dir, a.key)
+		path, target, err := toggle.StoreLink(r, dir, a.key)
 		if err != nil {
 			return err
 		}
-		if created[path] {
+		realDir, err := r.RealDir(dir)
+		if err != nil {
+			return err
+		}
+		linkKey := filepath.Join(realDir, a.key)
+		if created[linkKey] {
+			a.linked[fo.Entry] = true
 			continue
+		}
+		if inventory.Excluded(p.d.Paths, path) {
+			// A provider's folder is foreign even when nothing is there yet.
+			return fmt.Errorf("%w: %s", ErrForeignZone, path)
 		}
 		if err := p.checkTouch(g, path); err != nil {
 			return err
@@ -297,8 +319,9 @@ func (p *Planner) place(g graph.Graph, a *adoption) error {
 				return fmt.Errorf("%w: %s", ErrPathTaken, path)
 			}
 		}
-		created[path] = true
+		created[linkKey] = true
 		a.linked[path] = true
+		a.linked[fo.Entry] = true
 		a.links = append(a.links, LinkChange{Path: path, Target: target, Harnesses: p.harnessesAt(path)})
 	}
 	slices.SortFunc(a.links, func(x, y LinkChange) int { return cmp.Compare(x.Path, y.Path) })

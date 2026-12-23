@@ -3,6 +3,7 @@ skillhub   1 Skills (21)  2 Actualizar  3 Instalar  4 Salud (26)
 Visibles: 19 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills (21)
+│ ── Globales (21) ──
 │ ▸ Diseño e interfaz (3)
 │ ▾ Herramientas del agente (3)
 │   ● agent-browser             agent-browser
@@ -17,10 +18,9 @@ Visibles: 19 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 │   ● grill-with-docs           grill-with-docs
 │ ▾ Git y flujo de trabajo (1)
 │   ⚠ git-guardrails-claude-c…  git-guardrails-claude-code
-│ ▾ Pruebas (1)
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ Diseño e interfaz · 3 skills
+│ Diseño e interfaz · Globales · 3 skills
 │ Este tema está plegado: sus skills no se ven en la lista.
 │
 │ Pulsa espacio (o enter) para plegar o desplegar este tema. Con ← lo pliegas

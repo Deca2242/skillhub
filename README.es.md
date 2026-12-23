@@ -29,18 +29,18 @@ skillhub   1 Skills (17)  2 Actualizar  3 Instalar  4 Salud (26)   h historial �
 17 skills · 12 activas · 5 desactivadas · 0 con actualización · 11 con problemas
 ╭─────────────────────────────────────────╮╭───────────────────────────────────────────────────────╮
 │ Skills (17)                             ││ tui-design                                            │
-│ ▾ Diseño e interfaz (2)                 ││ Para qué sirve: designing terminal user interfaces,   │
-│   ● bubbletea-code-review  Reviews B…   ││ creating TUI layouts, choosing TUI color schemes      │
-│   ● tui-design             designing…   ││ Tema: Diseño e interfaz                               │
-│ ▾ Pruebas (1)                           ││                                                       │
-│   ⚠ go-testing             Go tests, …  ││ En skillhub: activa                                   │
-│ ▸ Seguridad (2)                         ││ Disponible en: Claude Code, Codex y Pi                │
-│ ▾ Otra (3)                              ││ Origen: owner/tui-design                              │
-│   ● grill-me               grill-me     ││ Actividad en skillhub: sin actividad registrada       │
-│   ⚠ humanizer              own copy     ││                                                       │
-│                                         ││ [x] Ignorar   [enter] Ver todo                        │
-│                                         ││                                                       │
-│                                         ││ Descripción original: Use this skill when designing…  │
+│ ── Globales (14) ──                     ││ Para qué sirve: designing terminal user interfaces,   │
+│ ▾ Diseño e interfaz (2)                 ││ creating TUI layouts, choosing TUI color schemes      │
+│   ● bubbletea-code-review  Reviews B…   ││ Tema: Diseño e interfaz                               │
+│   ● tui-design             designing…   ││                                                       │
+│ ▸ Seguridad (2)                         ││ En skillhub: activa                                   │
+│ ▾ Otra (3)                              ││ Disponible en: Claude Code, Codex y Pi                │
+│   ● grill-me               grill-me     ││ Origen: owner/tui-design                              │
+│   ⚠ humanizer              own copy     ││ Actividad en skillhub: sin actividad registrada       │
+│ ── Proyecto actual (3) ──               ││                                                       │
+│ ▾ Pruebas (1)                           ││ [x] Ignorar   [enter] Ver todo                        │
+│   ● go-testing             Go tests, …  ││                                                       │
+│ ▸ Seguridad (2)                         ││ Descripción original: Use this skill when designing…  │
 ╰─────────────────────────────────────────╯╰───────────────────────────────────────────────────────╯
 d desactivar • e eliminar • l elegir agentes • enter ver todo • v ver SKILL.md • x ignorar • /
 buscar • f filtrar • g ver por agente • w ver como lista • ? ayuda • q salir
@@ -666,7 +666,8 @@ ejecutas skillhub. No se copia nada hasta que apruebes el plan.
   `end`. La línea de abajo muestra siempre las teclas de la pestaña y de la fila actual; `?` abre la
   ayuda de la pestaña.
 - **Skills:** arriba, un resumen («17 skills · 12 activas · 5 desactivadas · 2 con actualización · 3 con
-  problemas», más «· 2 ignoradas» cuando ignoras alguna). A la izquierda, las skills organizadas por tema (la vista por defecto; ver abajo), con un ícono por fila
+  problemas», más «· 2 ignoradas» cuando ignoras alguna). A la izquierda, las skills globales y las del proyecto
+  actual, cada grupo organizado por tema (la vista por defecto; ver abajo), con un ícono por fila
   (`●` activa, `↑` con una actualización, `○` desactivada, `⚠` con problemas, `-` ignorada); a la
   derecha, el panel de la skill: primero para qué sirve, su tema y sus tecnologías; después su situación
   y el paso recomendado, los agentes que la ven de verdad, su origen y las acciones que admite; al final,
@@ -679,20 +680,23 @@ ejecutas skillhub. No se copia nada hasta que apruebes el plan.
   `f` filtra por estado (todas, activas, desactivadas, con
   problemas, con actualización, ignoradas) y `g` muestra solo lo que ve un agente («Qué ve Claude
   Code»). Por debajo de 100 columnas, el panel va debajo de la lista.
-- **Skills por tema:** la pestaña Skills se abre agrupada por tema, sin que tengas que clasificar nada: cada
-  encabezado (`▾ Pruebas (4)`) dice cuántas skills tiene, los temas con más skills van primero (con
-  empate, por orden alfabético) y «Otra» siempre al final. Cada fila muestra su ícono, el nombre y para qué
-  sirve. Una skill con dos temas aparece en los dos: es la misma skill, así que cualquier acción (eliminar,
-  desactivar, elegir agentes…) hecha desde uno de los dos lugares se ve en ambos y planifica exactamente lo
-  mismo que desde la lista plana. `espacio` o `enter` sobre un encabezado pliega o despliega su tema (`←` pliega
-  el tema de la fila y `→` lo despliega; todos empiezan desplegados y el pliegue no se guarda al salir).
-  `/`, `f` y `g` filtran dentro de cada tema y esconden los temas que quedan vacíos. `w` alterna entre
-  esta vista y la lista plana de antes, con sus secciones «Globales» y «Proyecto actual». (Se eligió `w`
-  porque `v` ya abre el `SKILL.md` de la skill.) `t` sobre una skill abre sus casillas de temas
-  («¿En qué temas va?»): `↑/↓` eligen, `espacio` marca, `enter` guarda (no se guarda sin al menos un tema), `a`
-  vuelve a los temas automáticos y `esc` cancela. Una skill corregida lleva una marca `✎` junto al nombre y su
-  panel dice «Clasificación: corregida por ti», con «(puede estar desactualizado)» si su contenido cambió.
-  Guardar solo escribe `insights.json`; no toca ninguna carpeta de skill ni lock.
+- **Skills por tema:** la pestaña Skills se abre agrupada por tema, sin que tengas que clasificar nada.
+  Primero van las globales («── Globales (14) ──») y después, dentro de un proyecto, las suyas («── Proyecto
+  actual (3) ──»), cada sección con sus propios temas; el número cuenta skills, así que una con dos temas
+  cuenta una vez, y una sección sin skills no se muestra. Cada encabezado de tema (`▾ Pruebas (4)`) dice
+  cuántas skills tiene en esa sección, los temas con más skills van primero (con empate, por orden
+  alfabético) y «Otra» siempre al final. Cada fila muestra su ícono, el nombre y para qué sirve. Una skill
+  con dos temas aparece en los dos: es la misma skill, así que cualquier acción (eliminar, desactivar,
+  elegir agentes…) hecha desde uno de los dos lugares se ve en ambos y planifica exactamente lo mismo que
+  desde la lista plana. `espacio` o `enter` sobre un encabezado pliega o despliega su tema solo en esa
+  sección (`←` pliega el tema de la fila y `→` lo despliega; todos empiezan desplegados y el pliegue no se
+  guarda al salir). `/`, `f` y `g` filtran dentro de cada tema y esconden los temas que quedan vacíos. `w`
+  alterna entre esta vista y la lista plana de antes, con las mismas dos secciones. (Se eligió `w` porque
+  `v` ya abre el `SKILL.md` de la skill.) `t` sobre una skill abre sus casillas de temas («¿En qué temas
+  va?»): `↑/↓` eligen, `espacio` marca, `enter` guarda (no se guarda sin al menos un tema), `a` vuelve a los
+  temas automáticos y `esc` cancela. Una skill corregida lleva una marca `✎` junto al nombre y su panel dice
+  «Clasificación: corregida por ti», con «(puede estar desactualizado)» si su contenido cambió. Guardar solo
+  escribe `insights.json`; no toca ninguna carpeta de skill ni lock.
 - **Teclas de Skills:** `d` desactivar, `a` activar, `e` eliminar (disponible para skills del almacén,
   desactivadas, en `OFF/`, carpetas globales independientes de un agente que no sean clones de git,
   copias reales y clones de Git de proveedores confirmados con aviso explícito y respaldo reversible,

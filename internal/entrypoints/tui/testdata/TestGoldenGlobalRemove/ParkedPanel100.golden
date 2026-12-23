@@ -4,9 +4,9 @@ Visibles: 14 · sin agente: 3 (4 desactivadas visibles, 2 activas sin agente)
 Búsqueda: agent-browser
 ╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
 │ Skills (1)                                ││ agent-browser
-│ ▾ Herramientas del agente (1)             ││ Desactivada desde 2026-11-22 10:00. Ningún agente
-│   ○ agent-browser  desactivada            ││ la ve.
-│                                           ││ Al activarla vuelve a estar en Claude Code y
+│ ── Globales (1) ──                        ││ Desactivada desde 2026-11-22 10:00. Ningún agente
+│ ▾ Herramientas del agente (1)             ││ la ve.
+│   ○ agent-browser  desactivada            ││ Al activarla vuelve a estar en Claude Code y
 │                                           ││ OpenCode.
 │                                           ││
 │                                           ││ En skillhub: desactivada

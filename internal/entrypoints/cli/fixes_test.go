@@ -260,3 +260,40 @@ func TestAFailedJournalWriteDuringAnInstallIsRecovered(t *testing.T) {
 		}
 	}
 }
+
+// Removing a lock skill whose copy is in OFF/ is refused when the store entry
+// of that key is a symlink to a plugin or a provider folder.
+func TestRemoveLockRefusedWhenStoreLinksToPluginOrProvider(t *testing.T) {
+	cases := map[string]func(m *machine){
+		"plugin symlink": func(m *machine) {
+			m.h.WriteFile(".claude/skills/real-plugin/SKILL.md", "---\nname: archify\ndescription: plugin\n---\n")
+			m.h.Mkdir(".claude/skills/real-plugin/.claude-plugin")
+			m.h.Symlink(".agents/skills/archify", "../../.claude/skills/real-plugin")
+		},
+		"provider symlink": func(m *machine) {
+			m.h.WriteFile(".claude/skills/synced/archify/SKILL.md", "---\nname: archify\ndescription: synced\n---\n")
+			m.h.Symlink(".agents/skills/archify", "../../.claude/skills/synced/archify")
+		},
+	}
+	for name, setup := range cases {
+		t.Run(name, func(t *testing.T) {
+			m := newMachine(t)
+			storePath := m.h.Path(".agents/skills/archify")
+			offPath := m.h.Path(".agents/skills/OFF/archify")
+			must(t, os.MkdirAll(filepath.Dir(offPath), 0o755))
+			must(t, os.Rename(storePath, offPath))
+			setup(m)
+			before := m.hash()
+
+			for _, target := range []string{"archify", "lock:archify", "dir:.agents/skills/OFF/archify"} {
+				r := m.run("", "skills", "remove", target, "--dry-run")
+				if r.code != 2 {
+					t.Errorf("skills remove %s --dry-run = exit %d, want 2\nstdout: %s\nstderr: %s", target, r.code, r.stdout, r.stderr)
+				}
+			}
+			if m.hash() != before {
+				t.Error("refused remove changed the home")
+			}
+		})
+	}
+}

@@ -17,9 +17,14 @@
 //     write re-reads the file right before writing and compares it with what
 //     it read first. A change is retried once from the new content; a second
 //     change fails with ports.ErrLockChanged and writes nothing.
+//   - A lock that is a symlink stays one, as with npx skills, whose plain
+//     write follows it: the file it leads to is read and rewritten, with its
+//     own mode. A link that leads to no regular file is ErrBrokenLockLink,
+//     never a missing lock.
 //
 // Every file access goes through ports.FileOps, whose WriteFileAtomic writes a
-// temporary file in the lock's directory and renames it into place.
+// temporary file in the directory of the file it replaces and renames it into
+// place.
 //
 // Store is also ports.LockEntries, the version 2 whole-entry moves allowed by
 // the lock exception of L32; lockentries.go states those rules.
@@ -44,6 +49,10 @@ var (
 	// ErrMalformedLock reports a lock that is valid JSON of the wrong shape,
 	// or not JSON at all.
 	ErrMalformedLock = ports.ErrMalformedLock
+	// ErrBrokenLockLink reports a lock that is a symlink leading to no
+	// regular file: dangling, in a cycle or to something else. It matches
+	// ErrMalformedLock, and never fs.ErrNotExist.
+	ErrBrokenLockLink = fmt.Errorf("%w: its symlink leads to no regular file", ErrMalformedLock)
 	// ErrRefMismatch reports a restore whose entry would add, change or
 	// remove the ref the lock holds now.
 	ErrRefMismatch = errors.New("restored skills lock entry would change its ref")
@@ -58,7 +67,7 @@ const (
 	timeLayout = "2006-01-02T15:04:05.000Z"
 	// missingRevision is the revision of a lock file that does not exist.
 	missingRevision = "missing"
-	// defaultPerm is the mode of a lock whose mode cannot be read.
+	// defaultPerm is the mode of a lock the store creates.
 	defaultPerm fs.FileMode = 0o644
 )
 
@@ -80,6 +89,15 @@ type Store struct {
 
 var _ ports.SkillsLockStore = (*Store)(nil)
 
+// linkResolver is what the store needs from its files to follow a lock that
+// is a symlink; the real adapter has it. With files that lack it, such a lock
+// is refused rather than replaced.
+type linkResolver interface {
+	// ResolveLink returns the guarded path of what path leads to, with every
+	// symlink in it followed.
+	ResolveLink(path string) (string, error)
+}
+
 // New builds a store for the lock at p.SkillsLockFile(); every read and write
 // goes through files.
 func New(p paths.Paths, files ports.FileOps) *Store {
@@ -90,18 +108,18 @@ func New(p paths.Paths, files ports.FileOps) *Store {
 // version 3. Another version is reported as found, not refused: only writes
 // refuse it. A version that is not an integer is reported as 0.
 func (s *Store) Read() (domain.SkillsLock, error) {
-	data, err := s.files.ReadFile(s.path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return domain.SkillsLock{Version: supportedVersion, Entries: []domain.LockEntry{}, Revision: missingRevision}, nil
-	}
+	file, err := s.readLock()
 	if err != nil {
 		return domain.SkillsLock{}, fmt.Errorf("read skills lock: %w", err)
 	}
-	p, err := parse(data)
+	if !file.exists {
+		return domain.SkillsLock{Version: supportedVersion, Entries: []domain.LockEntry{}, Revision: missingRevision}, nil
+	}
+	p, err := parse(file.data)
 	if err != nil {
 		return domain.SkillsLock{}, err
 	}
-	lock := domain.SkillsLock{Entries: p.entries, Revision: revision(data)}
+	lock := domain.SkillsLock{Entries: p.entries, Revision: revision(file.data)}
 	if v, ok := p.doc.Root().Get(keyVersion); ok {
 		if n, err := v.Int(); err == nil && n >= 0 && n <= math.MaxInt32 {
 			lock.Version = int(n)
@@ -176,32 +194,29 @@ func (s *Store) rewrite(name string, edit editFunc) error {
 type buildFunc func(data []byte, exists bool) ([]byte, error)
 
 // commit reads the lock, builds its next content and writes it if the file
-// did not change meanwhile, keeping its mode. A file that changed between
-// the read and the re-read before writing, appeared or disappeared included,
-// is built again from the new content once; a second change fails with
-// ErrLockChanged and writes nothing.
+// did not change meanwhile, keeping its mode and, when the lock is a symlink,
+// the link. A file that changed between the read and the re-read before
+// writing, appeared, disappeared or was linked elsewhere included, is built
+// again from the new content once; a second change fails with ErrLockChanged
+// and writes nothing.
 func (s *Store) commit(name string, build buildFunc) error {
 	for attempt := 0; attempt < 2; attempt++ {
-		read, exists, err := s.readLock()
+		read, err := s.readLock()
 		if err != nil {
 			return fmt.Errorf("read skills lock: %w", err)
 		}
-		next, err := build(read, exists)
+		next, err := build(read.data, read.exists)
 		if err != nil {
 			return err
 		}
-		again, existsAgain, err := s.readLock()
+		again, err := s.readLock()
 		if err != nil {
 			return fmt.Errorf("re-read skills lock: %w", err)
 		}
-		if existsAgain != exists || !bytes.Equal(again, read) {
+		if again.exists != read.exists || again.path != read.path || !bytes.Equal(again.data, read.data) {
 			continue // npx skills wrote meanwhile: start over from its lock
 		}
-		perm := defaultPerm
-		if mode, err := s.files.Mode(s.path); err == nil {
-			perm = mode.Perm()
-		}
-		if err := s.files.WriteFileAtomic(s.path, next, perm); err != nil {
+		if err := s.files.WriteFileAtomic(again.path, next, again.perm); err != nil {
 			return fmt.Errorf("write skills lock: %w", err)
 		}
 		return nil
@@ -209,16 +224,80 @@ func (s *Store) commit(name string, build buildFunc) error {
 	return fmt.Errorf("%s: %w", name, ports.ErrLockChanged)
 }
 
-// readLock reads the lock file; a missing file is not an error.
-func (s *Store) readLock() (data []byte, exists bool, err error) {
-	data, err = s.files.ReadFile(s.path)
+// lockFile is the lock as one read found it.
+type lockFile struct {
+	// path is the file that holds the lock: the lock path itself or, when
+	// that is a symlink, the file it leads to.
+	path   string
+	linked bool // the lock path is a symlink
+	exists bool // false, with no data, for a missing lock
+	data   []byte
+	perm   fs.FileMode
+}
+
+// readLock reads the lock file, following a symlink. A missing file is not an
+// error; a link that leads to no regular file is.
+func (s *Store) readLock() (lockFile, error) {
+	file := lockFile{path: s.path, perm: defaultPerm}
+	mode, err := s.files.Mode(s.path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist): // the read below tells
+	case err != nil:
+		return lockFile{}, err
+	case mode&fs.ModeSymlink != 0:
+		if file, err = s.followLink(); err != nil {
+			return lockFile{}, err
+		}
+	default:
+		file.perm = mode.Perm()
+	}
+	data, err := s.files.ReadFile(file.path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, false, nil
+		if file.linked {
+			return lockFile{}, brokenLink(err)
+		}
+		return file, nil
 	}
 	if err != nil {
-		return nil, false, err
+		return lockFile{}, err
 	}
-	return data, true, nil
+	file.data, file.exists = data, true
+	return file, nil
+}
+
+// followLink returns the regular file the lock's symlink leads to, not read
+// yet.
+func (s *Store) followLink() (lockFile, error) {
+	links, ok := s.files.(linkResolver)
+	if !ok {
+		return lockFile{}, fmt.Errorf("%w: %T cannot follow it", ErrBrokenLockLink, s.files)
+	}
+	target, err := links.ResolveLink(s.path)
+	if err != nil {
+		return lockFile{}, brokenLink(err)
+	}
+	mode, err := s.files.Mode(target)
+	if err != nil {
+		return lockFile{}, brokenLink(err)
+	}
+	if !mode.IsRegular() {
+		return lockFile{}, fmt.Errorf("%w: %s is a %s", ErrBrokenLockLink, target, mode.Type())
+	}
+	return lockFile{path: target, linked: true, perm: mode.Perm()}, nil
+}
+
+// brokenLink wraps why the lock's symlink could not be followed. A missing
+// target is told in the text only: matching fs.ErrNotExist, it would read as
+// a missing lock. A target that may not be reached is not known to be broken,
+// so its error stays as it is.
+func brokenLink(err error) error {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("%w: %v", ErrBrokenLockLink, err)
+	case errors.Is(err, fs.ErrPermission):
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrBrokenLockLink, err)
 }
 
 // edited returns the lock data with entry name edited, refusing a version

@@ -87,6 +87,31 @@ func TestForeignZonesAreRefused(t *testing.T) {
 	noWrite(t, m, world, st)
 }
 
+// TestLinkedOutsideIsRefused: a store entry that links outside the known roots
+// reports ErrLinkedOutside instead of ErrNotFound and writes nothing.
+func TestLinkedOutsideIsRefused(t *testing.T) {
+	m := newMachine(t)
+	m.h.WriteFile("projects/elsewhere/SKILL.md", graphtest.SkillMD("ext", "external"))
+	m.h.Symlink(".agents/skills/ext", "../../projects/elsewhere")
+	world, st := m.world(), m.state()
+	if _, err := m.planner().Disable(m.graph(), "ext"); !errors.Is(err, toggle.ErrLinkedOutside) {
+		t.Errorf("Disable(ext) error = %v, want ErrLinkedOutside", err)
+	}
+	if _, err := m.planner().Link(m.graph(), "ext", "junie"); !errors.Is(err, toggle.ErrLinkedOutside) {
+		t.Errorf("Link(ext) error = %v, want ErrLinkedOutside", err)
+	}
+	if _, err := m.planner().Unlink(m.graph(), "ext", "claude-code"); !errors.Is(err, toggle.ErrLinkedOutside) {
+		t.Errorf("Unlink(ext) error = %v, want ErrLinkedOutside", err)
+	}
+	if _, err := m.planner().Disable(m.graph(), "nope"); !errors.Is(err, toggle.ErrNotFound) {
+		t.Errorf("Disable(nope) error = %v, want ErrNotFound", err)
+	}
+	if _, err := m.planner().Link(m.graph(), "nope", "junie"); !errors.Is(err, toggle.ErrNotFound) {
+		t.Errorf("Link(nope) error = %v, want ErrNotFound", err)
+	}
+	noWrite(t, m, world, st)
+}
+
 // subtree keeps the entries of a world at rel or below it.
 func subtree(world map[string]string, rel string) map[string]string {
 	out := map[string]string{}

@@ -20,6 +20,7 @@ var notUserText = map[string]string{
 	"\" not set":          "pflag's English error text, matched to translate it",
 	"] are set they must all be set; missing [": "pflag's English error text, matched to translate it",
 	"encode JSON: %w": "an internal error of the JSON encoder, in English like every wrapped error",
+	"&amp;":           "a markup entity the notification body is escaped with, not a word",
 }
 
 var spanishLetters = regexp.MustCompile(`[ÁÉÍÓÚÑáéíóúñü¿¡«»]`)

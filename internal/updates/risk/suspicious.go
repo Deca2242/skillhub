@@ -74,7 +74,12 @@ func stringSet(names ...string) map[string]struct{} {
 func hasSuspiciousText(files []AddedFileLines, knownPaths map[string]struct{}) bool {
 	for _, f := range files {
 		for _, line := range f.Lines {
-			if isSuspiciousLine(line, knownPaths) {
+			if isSuspiciousLine(line) {
+				return true
+			}
+		}
+		for _, line := range joinContinued(f.Lines) {
+			if hasBareDomain(line, knownPaths) {
 				return true
 			}
 		}
@@ -82,14 +87,13 @@ func hasSuspiciousText(files []AddedFileLines, knownPaths map[string]struct{}) b
 	return false
 }
 
-func isSuspiciousLine(line string, knownPaths map[string]struct{}) bool {
+func isSuspiciousLine(line string) bool {
 	if line == "" {
 		return false
 	}
 	return urlPattern.MatchString(line) ||
 		hasBareIP(line) ||
 		localhostPattern.MatchString(line) ||
-		hasBareDomain(line, knownPaths) ||
 		hasShellFetch(line) ||
 		hasLongBase64(line) ||
 		matchesAny(sensitivePathPatterns, line) ||
@@ -98,15 +102,17 @@ func isSuspiciousLine(line string, knownPaths map[string]struct{}) bool {
 }
 
 func hasBareDomain(line string, knownPaths map[string]struct{}) bool {
-	for _, m := range bareDomainPattern.FindAllString(line, -1) {
-		if matchesKnownPath(m, knownPaths) {
+	names := bareDomainPattern.FindAllStringIndex(line, -1)
+	if len(names) == 0 {
+		return false
+	}
+	use := newNameUse(line)
+	for _, loc := range names {
+		name := line[loc[0]:loc[1]]
+		if isExemptNonTLDLabel(name[strings.LastIndexByte(name, '.')+1:]) {
 			continue
 		}
-		dot := strings.LastIndexByte(m, '.')
-		if dot < 0 {
-			continue
-		}
-		if isExemptNonTLDLabel(m[dot+1:]) {
+		if matchesKnownPath(name, knownPaths) && use.isFile(loc[0], loc[1]) {
 			continue
 		}
 		return true

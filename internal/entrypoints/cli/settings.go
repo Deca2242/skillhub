@@ -66,8 +66,7 @@ func (r *runner) settingsCmd() *cobra.Command {
 			if showJSON {
 				return writeJSON(cmd.OutOrStdout(), toSettingsShowJSON(s, ai))
 			}
-			printSettings(cmd, s)
-			fmt.Fprint(cmd.OutOrStdout(), text.SettingsAI(ai.BaseURL, ai.Model, ai.KeyEnv))
+			printSettings(cmd, s, ai)
 			return nil
 		},
 	}
@@ -98,7 +97,14 @@ func (r *runner) settingsCmd() *cobra.Command {
 			case err != nil:
 				return err
 			}
-			printSettings(cmd, s)
+			ai, err := a.AISettings()
+			if err != nil {
+				return err
+			}
+			if dryRun {
+				ai = withAISetting(ai, args[0], args[1])
+			}
+			printSettings(cmd, s, ai)
 			if dryRun {
 				fmt.Fprint(cmd.OutOrStdout(), text.CLIMsgDryRun)
 			} else {
@@ -111,7 +117,24 @@ func (r *runner) settingsCmd() *cobra.Command {
 	return group("settings", text.CLISettingsShort, show, set)
 }
 
-func printSettings(cmd *cobra.Command, s domain.Settings) {
+// withAISetting is ai with the setting key as "settings set" would save it;
+// any other key leaves ai as it is.
+func withAISetting(ai app.AIConfig, key, value string) app.AIConfig {
+	value = strings.TrimSpace(value)
+	switch key {
+	case app.KeyAIBaseURL:
+		ai.BaseURL = value
+	case app.KeyAIModel:
+		ai.Model = value
+	case app.KeyAIKeyEnv:
+		ai.KeyEnv = value
+	}
+	return ai
+}
+
+// printSettings prints the summary "settings show" and "settings set" share.
+// Of the AI key it prints the name of its variable, never the key.
+func printSettings(cmd *cobra.Command, s domain.Settings, ai app.AIConfig) {
 	ignore := text.CLIMsgNone
 	if len(s.Ignore) > 0 {
 		items := make([]string, len(s.Ignore))
@@ -121,6 +144,7 @@ func printSettings(cmd *cobra.Command, s domain.Settings) {
 		ignore = strings.Join(items, ", ")
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), text.CLIFmtSettings, formatDuration(s.CheckInterval), yesNo(s.Notifications), ignore)
+	fmt.Fprint(cmd.OutOrStdout(), text.SettingsAI(ai.BaseURL, ai.Model, ai.KeyEnv))
 }
 
 func (r *runner) backgroundCmd() *cobra.Command {

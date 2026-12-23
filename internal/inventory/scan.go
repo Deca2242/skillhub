@@ -13,8 +13,15 @@ import (
 	"sync"
 
 	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/foldname"
+	"github.com/Deca2242/skillhub/internal/shared/paths"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
+
+// sameFileChecker is implemented by fs.FileOps.
+type sameFileChecker interface {
+	SameFile(a, b string) (bool, error)
+}
 
 const maxCloneWorkers = 6
 
@@ -149,21 +156,164 @@ func (s *scan) homeRel(p string) string {
 }
 
 func (s *scan) excluded(p string) bool {
-	rel, ok := s.deps.Paths.HomeRel(p)
-	if !ok {
+	return excludedCheck(s.deps.Paths, p, foldname.VolumesFold, s.sameFileFn())
+}
+
+func (s *scan) sameFileFn() func(a, b string) (bool, error) {
+	if s.deps.Files == nil {
+		return nil
+	}
+	if sf, ok := s.deps.Files.(sameFileChecker); ok {
+		return sf.SameFile
+	}
+	return nil
+}
+
+func (s *scan) isGitName(dir, name string) bool {
+	return isGitEntry(s.deps.Paths, dir, name, foldname.VolumesFold, s.sameFileFn())
+}
+
+func isGitEntry(p paths.Paths, dir, name string, fold bool, sameFile func(a, b string) (bool, error)) bool {
+	if name == ".git" {
+		return true
+	}
+	if !foldname.IsGit(name) {
 		return false
 	}
+	if fold {
+		return true
+	}
+	if sameFile == nil {
+		return false
+	}
+	cand := filepath.Join(dir, name)
+	canon := filepath.Join(dir, ".git")
+	if p.Home() != "" && (p.Check(cand) != nil || p.Check(canon) != nil) {
+		return true
+	}
+	same, err := sameFile(cand, canon)
+	return err != nil || same
+}
+
+func pathSegs(p string) []string {
+	clean := filepath.ToSlash(filepath.Clean(p))
+	clean = strings.TrimPrefix(clean, "/")
+	if clean == "" {
+		return nil
+	}
+	return strings.Split(clean, "/")
+}
+
+func homeRelFold(home, p string, fold bool) (rel string, actualHome string, ok bool) {
+	if !filepath.IsAbs(p) || !filepath.IsAbs(home) {
+		return "", "", false
+	}
+	cleanHome := filepath.Clean(home)
+	cleanP := filepath.Clean(p)
+	if !fold {
+		r, err := filepath.Rel(cleanHome, cleanP)
+		if err != nil || !filepath.IsLocal(r) {
+			return "", "", false
+		}
+		return filepath.ToSlash(r), cleanHome, true
+	}
+	hSegs := pathSegs(cleanHome)
+	pSegs := pathSegs(cleanP)
+	if len(pSegs) <= len(hSegs) {
+		return "", "", false
+	}
+	for i := range hSegs {
+		if foldname.Fold(hSegs[i]) != foldname.Fold(pSegs[i]) {
+			return "", "", false
+		}
+	}
+	actual := string(filepath.Separator) + filepath.Join(pSegs[:len(hSegs)]...)
+	return strings.Join(pSegs[len(hSegs):], "/"), actual, true
+}
+
+func excludedMatch(rel string, fold bool) (matched bool, canonPrefix, candPrefix string) {
 	segs := strings.Split(rel, "/")
 	for _, pattern := range excludedDirs {
-		n := strings.Count(pattern, "/") + 1
+		pSegs := strings.Split(pattern, "/")
+		n := len(pSegs)
 		if len(segs) < n {
 			continue
 		}
-		if ok, _ := path.Match(pattern, strings.Join(segs[:n], "/")); ok {
-			return true
+		cand := strings.Join(segs[:n], "/")
+		test := cand
+		if fold {
+			test = foldname.Fold(cand)
+		}
+		if ok, _ := path.Match(pattern, test); ok {
+			canonSegs := make([]string, n)
+			for i, ps := range pSegs {
+				if ps == "*" {
+					canonSegs[i] = segs[i]
+				} else {
+					canonSegs[i] = ps
+				}
+			}
+			return true, strings.Join(canonSegs, "/"), cand
 		}
 	}
-	return false
+	return false, "", ""
+}
+
+func excludedCheck(p paths.Paths, target string, fold bool, sameFile func(a, b string) (bool, error)) bool {
+	home := p.Home()
+	if rel, _, ok := homeRelFold(home, target, false); ok {
+		if matched, _, _ := excludedMatch(rel, false); matched {
+			return true
+		}
+		matched, canonPrefix, candPrefix := excludedMatch(rel, true)
+		if !matched {
+			return false
+		}
+		if fold {
+			return true
+		}
+		if sameFile == nil {
+			return false
+		}
+		canonPath := filepath.Join(home, filepath.FromSlash(canonPrefix))
+		candPath := filepath.Join(home, filepath.FromSlash(candPrefix))
+		if p.Check(canonPath) != nil || p.Check(candPath) != nil {
+			return true
+		}
+		same, err := sameFile(canonPath, candPath)
+		return err != nil || same
+	}
+	// HOME itself may be spelled differently from what the disk reports.
+	rel, actualHome, ok := homeRelFold(home, target, true)
+	if !ok {
+		return false
+	}
+	matched, canonPrefix, candPrefix := excludedMatch(rel, true)
+	if !matched {
+		return false
+	}
+	if fold {
+		return true
+	}
+	if sameFile == nil {
+		return false
+	}
+	canonPath := filepath.Join(home, filepath.FromSlash(canonPrefix))
+	candPath := filepath.Join(actualHome, filepath.FromSlash(candPrefix))
+	if p.Check(canonPath) != nil || p.Check(candPath) != nil {
+		return true
+	}
+	same, err := sameFile(canonPath, candPath)
+	return err != nil || same
+}
+
+// linksToProvider reports whether u is only links whose target is a provider
+// folder: it is the provider's skill under another path, so it is left out
+// like the folder itself, as the graph does. A lock entry keeps its folder
+// (buildLockSkills), so the rule never hides one nor makes it missing.
+func (s *scan) linksToProvider(u *unit) bool {
+	best := u.best().entry
+	return best.Kind == ports.EntrySymlink && s.excluded(best.ResolvedPath)
 }
 
 type scannedDir struct {
@@ -314,7 +464,7 @@ func (s *scan) classifyClones() error {
 	var targets []*unit
 	for _, u := range s.units {
 		root := u.best()
-		if !root.broken() && root.entry.HasGit {
+		if !root.broken() && root.entry.HasGit && !s.linksToProvider(u) {
 			targets = append(targets, u)
 		}
 	}
@@ -479,7 +629,7 @@ func (s *scan) cloneSkillDirs(root ports.DirEntry) ([]ports.DirEntry, error) {
 			return err
 		}
 		for _, e := range entries {
-			if e.Name == ".git" || e.Kind != ports.EntryDir {
+			if s.isGitName(dir, e.Name) || e.Kind != ports.EntryDir {
 				continue
 			}
 			if e.HasSkillMD {
@@ -562,7 +712,8 @@ func (b *building) aliases() []string {
 // attachOriginless groups the remaining folders: a folder sharing a name
 // with a lock skill joins it, otherwise one sharing a name with exactly one
 // clone skill joins that; the rest group by name into skills without origin.
-// gentle-ai copies are left out here, so the rule never hides a lock entry.
+// gentle-ai copies and links to provider folders are left out here, so neither
+// rule hides a lock entry.
 func (s *scan) attachOriginless() error {
 	byName := map[string]*building{}
 	gitNames := map[string][]*building{}
@@ -586,7 +737,7 @@ func (s *scan) attachOriginless() error {
 
 	var rest []*unit
 	for _, u := range s.units {
-		if s.taken[u] || s.lockUnits[u] {
+		if s.taken[u] || s.lockUnits[u] || s.linksToProvider(u) {
 			continue
 		}
 		best := u.best()

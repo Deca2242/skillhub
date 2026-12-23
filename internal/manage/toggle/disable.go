@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/inventory"
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
@@ -108,7 +109,8 @@ func park(s *steps, key, from, parked string, unlink, restore []domain.LinkRecor
 // operation's snapshot recorded it. When a skill with the same key was
 // installed meanwhile, in the store or in the lock, it refuses with a
 // KeyReinstalledError and the user chooses. A record with the entry alone,
-// which park_entry leaves, gives back only the entry (unpark).
+// which park_entry leaves, gives back only the entry (unpark). A recorded
+// link in a provider folder is not created; the preview lists it as kept.
 func (p *Planner) Enable(key string) (Proposal, error) {
 	if err := validKey(key); err != nil {
 		return Proposal{}, err
@@ -154,17 +156,31 @@ func (p *Planner) Enable(key string) (Proposal, error) {
 	if entryOnly {
 		change.From, change.To = "", ""
 	}
-	var targets []string
+	// A record may hold a link in a provider folder, left by an earlier link:
+	// it is never created again, and the rest of the skill comes back.
+	var links []domain.LinkRecord
+	var kept, targets, sharedViaLink []string
+	folderShared := false
 	for _, l := range ps.Links {
-		lc := p.change(l.Path, l.Target, false)
+		if inventory.Excluded(p.d.Paths, l.Path) {
+			kept = append(kept, l.Path)
+			continue
+		}
+		links = append(links, l)
+		at, viaLink := p.harnessesWithShared(l.Path)
+		if len(viaLink) > 0 {
+			folderShared = true
+			sharedViaLink = append(sharedViaLink, viaLink...)
+		}
+		lc := LinkChange{Path: l.Path, Target: l.Target, Harnesses: at}
 		change.CreatedLinks = append(change.CreatedLinks, lc)
-		targets = append(targets, lc.Harnesses...)
+		targets = append(targets, at...)
 	}
 	b := p.d.Plans.NewBuilder(engine.Meta{Action: string(ActionEnable), Targets: sortedUnique(targets), Canonical: change.To})
 	if !entryOnly {
 		_ = b.Move(parked, store) // Build reports the first refused step
 	}
-	for _, l := range ps.Links {
+	for _, l := range links {
 		_ = b.Link(l.Path, l.Target)
 	}
 	if ps.Entry != nil {
@@ -173,7 +189,10 @@ func (p *Planner) Enable(key string) (Proposal, error) {
 	if err := b.SetEffect(engine.Effect{SetManaged: managed, DropParked: []string{key}}); err != nil {
 		return Proposal{}, err
 	}
-	return p.build(b, Preview{Action: ActionEnable, Skills: []SkillChange{change}})
+	return p.build(b, Preview{
+		Action: ActionEnable, Skills: []SkillChange{change}, Kept: kept,
+		SharesDirWith: sortedUnique(sharedViaLink), FolderShared: folderShared,
+	})
 }
 
 // checkReinstalled refuses a key that exists again in the store or the lock.

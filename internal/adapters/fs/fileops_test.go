@@ -656,3 +656,63 @@ func TestRealCopyFileRefusesSymlinkAndSwappedInode(t *testing.T) {
 		t.Fatalf("dst2 exists after refused copyFile: %v", err)
 	}
 }
+
+func TestRealFileOpsResolveLink(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	mustNoErr(t, "resolve the temporary directory", err)
+	forbidden := filepath.Join(base, "forbidden")
+	for _, dir := range []string{"data/deep/agents", "forbidden"} {
+		mustNoErr(t, "mkdir "+dir, os.MkdirAll(filepath.Join(base, dir), 0o755))
+	}
+	for _, file := range []string{"file", "data/deep/file", "forbidden/file"} {
+		mustNoErr(t, "write "+file, os.WriteFile(filepath.Join(base, file), []byte("x"), 0o644))
+	}
+	for name, target := range map[string]string{
+		"absolute":              filepath.Join(base, "file"),
+		"relative":              "file",
+		"chain":                 "data/hop",
+		"data/hop":              "../relative",
+		"via":                   "data/deep/agents",
+		"data/deep/agents/link": "../file",
+		"to-forbidden":          "data/hop-forbidden",
+		"data/hop-forbidden":    "../forbidden/file",
+		"dangling":              "gone",
+		"itself":                "itself",
+	} {
+		mustNoErr(t, "symlink "+name, os.Symlink(target, filepath.Join(base, name)))
+	}
+	ops := fsadapter.NewFileOps(paths.NewGuard(forbidden))
+
+	for _, tt := range []struct{ name, want string }{
+		{"absolute", "file"},
+		{"relative", "file"},
+		{"chain", "file"},
+		{"via/link", "data/deep/file"}, // counted from the directory that really holds the link
+		{"file", "file"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ops.ResolveLink(filepath.Join(base, tt.name))
+			if want := filepath.Join(base, tt.want); err != nil || got != want {
+				t.Errorf("ResolveLink = %q, %v; want %q", got, err, want)
+			}
+		})
+	}
+
+	for _, tt := range []struct {
+		name, path string
+		want       error // nil accepts any error
+	}{
+		{"dangling", filepath.Join(base, "dangling"), iofs.ErrNotExist},
+		{"cycle", filepath.Join(base, "itself"), nil},
+		{"into a forbidden prefix", filepath.Join(base, "to-forbidden"), paths.ErrForbidden},
+		{"under a forbidden prefix", filepath.Join(forbidden, "file"), paths.ErrForbidden},
+		{"not absolute", "relative", paths.ErrInvalidPath},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ops.ResolveLink(tt.path)
+			if err == nil || got != "" || (tt.want != nil && !errors.Is(err, tt.want)) {
+				t.Errorf("ResolveLink = %q, %v; want no path and %v", got, err, tt.want)
+			}
+		})
+	}
+}

@@ -103,8 +103,23 @@ type Resolved struct {
 // to a commit; then the one skill folder below src.Subpath, selected by
 // src.Skill when it is set (discover.go says how, as npx skills does).
 // No skill is ErrNoSkill and several are an *AmbiguousSkillError; GitHub
-// failures keep their ports error, such as ports.ErrRefNotFound.
+// failures keep their ports error, such as ports.ErrRefNotFound. A skill
+// whose store key is reserved (checkManageable) is refused here, before
+// anything is downloaded or staged.
 func (r Resolver) Resolve(ctx context.Context, src Source) (Resolved, error) {
+	res, err := r.resolve(ctx, src)
+	if err != nil {
+		return Resolved{}, err
+	}
+	if err := checkManageable(res.Key); err != nil {
+		return Resolved{}, err
+	}
+	return res, nil
+}
+
+// resolve is Resolve for any key: a project keeps its skills outside the
+// store, where no key is reserved (ResolveLocked).
+func (r Resolver) resolve(ctx context.Context, src Source) (Resolved, error) {
 	res := Resolved{Repo: src.Repo, Ref: src.Ref, Subpath: src.Subpath, SourceURL: "https://github.com/" + src.Repo + ".git"}
 	var err error
 	if res.Commit, err = r.commit(ctx, &res, src.Tree); err != nil {

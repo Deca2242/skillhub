@@ -33,7 +33,9 @@ const (
 	// UnmanagedSkill is a skill with a single folder, outside the store,
 	// and no origin.
 	UnmanagedSkill Kind = "unmanaged_skill"
-	// LockEntryWithoutFolder is a lock entry whose folder is not there.
+	// LockEntryWithoutFolder is a lock entry whose folder was checked not to
+	// be there. One behind a link that leaves the known roots was not checked
+	// (LinkOutsideRoots reports that link), and one in a foreign zone is there.
 	LockEntryWithoutFolder Kind = "lock_entry_without_folder"
 	// LockNameMismatch is a lock key that differs from the frontmatter name
 	// npx skills matches it by.
@@ -133,8 +135,7 @@ func Detect(g graph.Graph) []Finding {
 		case manageable && storeRead && s.Canonical == "" && s.Origin == domain.OriginNone && len(s.Folders) == 1:
 			out = append(out, about(UnmanagedSkill, slices.Clone(s.Folders)))
 		}
-		if s.LockKey != "" && s.Canonical == "" && !g.Unverified(filepath.Join(g.Store, s.LockKey)) &&
-			!g.Unverified(filepath.Join(g.Store, "OFF", s.LockKey)) {
+		if s.LockKey != "" && s.Canonical == "" && !g.LockFolderUnchecked(s.LockKey) && g.LockFolderZone(s.LockKey) == graph.ZoneNone {
 			out = append(out, about(LockEntryWithoutFolder, nil))
 		}
 		if s.LockKey != "" && s.Name != "" && s.Name != s.LockKey {

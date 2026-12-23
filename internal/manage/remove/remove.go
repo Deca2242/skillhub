@@ -662,11 +662,21 @@ func (o *observation) checkNestedGit(dir string, depth int) error {
 }
 
 func (o *observation) removeLegacy(key string) (Plan, error) {
+	if i := slices.IndexFunc(o.g.Skills, func(s graph.Skill) bool { return s.LockKey == key }); i >= 0 {
+		if err := o.checkActiveEntry(o.g.Skills[i]); err != nil {
+			return Plan{}, err
+		}
+	}
+	parked, isParked := o.st.Parked[key]
+	if isParked {
+		if err := o.checkStoreConflict(key, "parked:"+key); err != nil {
+			return Plan{}, err
+		}
+	}
 	active, err := o.activeFolder(key)
 	if err != nil {
 		return Plan{}, err
 	}
-	parked, isParked := o.st.Parked[key]
 	switch {
 	case active != nil && isParked:
 		return Plan{}, fmt.Errorf("%w: %s is both in the store and parked", ErrAmbiguous, key)
@@ -676,6 +686,60 @@ func (o *observation) removeLegacy(key string) (Plan, error) {
 		return o.planParked(key, parked)
 	}
 	return Plan{}, fmt.Errorf("%w: %s", ErrNotFound, key)
+}
+
+// checkActiveEntry refuses a lock skill whose canonical folder is not the
+// store entry of its key while that store entry holds another skill: a
+// foreign-zone folder (such as a plugin), a link to an existing folder
+// (plugin, provider, or another known folder), or a link leaving the known
+// roots. A broken link inside the known roots is no active skill and does not
+// refuse.
+func (o *observation) checkActiveEntry(s graph.Skill) error {
+	if s.LockKey == "" || s.Canonical == "" {
+		return nil
+	}
+	entry := filepath.Join(o.r.d.Paths.StoreDir(), s.LockKey)
+	if s.Canonical == entry {
+		return nil
+	}
+	// When ~/.agents or the store is a symlink, f.Path is the resolved target
+	// while f.Entry stays the lexical store entry being removed.
+	if fi := slices.IndexFunc(o.g.Folders, func(f graph.Folder) bool { return f.Path == s.Canonical }); fi >= 0 && o.g.Folders[fi].Entry == entry {
+		return nil
+	}
+	// A store symlink that resolves directly to the skill's own canonical
+	// folder is an alias of that skill, not another one; activeFolder still
+	// refuses bare-key removal with ErrAlias.
+	if slices.ContainsFunc(o.g.Links, func(l graph.Link) bool {
+		return l.Path == entry && l.Status == graph.LinkOK && l.Zone == graph.ZoneNone && l.Folder == s.Canonical
+	}) {
+		return nil
+	}
+	return o.checkStoreConflict(s.LockKey, s.Canonical)
+}
+
+// checkStoreConflict refuses to remove the copy of key at other while the
+// store entry of key is a foreign-zone folder (such as a plugin), a link that
+// resolves to an existing entry (plugin, provider, or another known folder),
+// or a link that leaves the known roots. A broken link inside the known roots
+// is no active skill, and a normal active store folder is left to the caller
+// (parked:<key> keeps it; bare <key> reports both in the store and parked).
+func (o *observation) checkStoreConflict(key, other string) error {
+	entry := filepath.Join(o.r.d.Paths.StoreDir(), key)
+	if zone := o.boundaryZone(entry); zone != graph.ZoneNone && zone != graph.ZoneFile {
+		return fmt.Errorf("%w: %s is %s and there is another folder at %s", ErrAmbiguous, entry, zone, other)
+	}
+	i := slices.IndexFunc(o.g.Links, func(l graph.Link) bool {
+		return l.Path == entry && (l.Status == graph.LinkOutside || l.Status == graph.LinkOK)
+	})
+	if i < 0 {
+		return nil
+	}
+	l := o.g.Links[i]
+	if l.Zone != graph.ZoneNone {
+		return fmt.Errorf("%w: %s links to %s (%s) and there is another copy at %s", ErrAmbiguous, entry, l.Final, l.Zone, other)
+	}
+	return fmt.Errorf("%w: %s links to %s and there is another copy at %s", ErrAmbiguous, entry, l.Final, other)
 }
 
 func (o *observation) removeParked(key string) (Plan, error) {
@@ -1238,6 +1302,11 @@ func (o *observation) planActive(a *active) (Plan, error) {
 // lock entry when it is the canonical folder of a lock skill. It never drops
 // Managed or Parked entries by basename.
 func (o *observation) planOff(entry string, f graph.Folder, owner *graph.Skill) (Plan, error) {
+	if owner != nil {
+		if err := o.checkActiveEntry(*owner); err != nil {
+			return Plan{}, err
+		}
+	}
 	base := filepath.Base(entry)
 	pv := Preview{Key: base, Off: true, Folder: entry, TreeSHA: f.TreeSHA}
 	var err error
@@ -1309,6 +1378,9 @@ func (o *observation) planHarnessWithProvider(entry string, f graph.Folder, prov
 // planParked removes a parked folder and the links that still reach it;
 // its lock entry is in Parked, which the effect drops.
 func (o *observation) planParked(key string, p domain.ParkedSkill) (Plan, error) {
+	if err := o.checkStoreConflict(key, "parked:"+key); err != nil {
+		return Plan{}, err
+	}
 	if p.Folder == "" && len(p.Links) == 0 && p.Entry != nil {
 		return o.planParkedEntry(key, p)
 	}
@@ -1668,9 +1740,10 @@ func (o *observation) openCandidates(id string) []string {
 // lockEntry reads the entry name from the lock and tells whether removing
 // it may delete the lock: only when the lock left would be, byte for byte,
 // the empty lock that an add on a missing lock and then a remove leave
-// (emptyLock), and the entry carries no ref, since the lock could only come
-// back through an add, which never writes a ref (L32). Any other lock keeps
-// its other keys and an empty "skills", as npx skills remove leaves it.
+// (emptyLock), the entry carries no ref, since the lock could only come back
+// through an add, which never writes a ref (L32), and the lock is a regular
+// file, since the store never deletes one that is a symlink. Any other lock
+// keeps its other keys and an empty "skills", as npx skills remove leaves it.
 func (o *observation) lockEntry(name string) (domain.LockEntry, bool, error) {
 	data, err := o.r.d.Files.ReadFile(o.r.d.Paths.SkillsLockFile())
 	if err != nil {
@@ -1689,7 +1762,11 @@ func (o *observation) lockEntry(name string) (domain.LockEntry, bool, error) {
 	if err != nil {
 		return domain.LockEntry{}, false, err
 	}
-	return entry, len(lock.Entries) == 1 && entry.Ref == "" && string(left) == emptyLock, nil
+	mode, err := o.r.d.Files.Mode(o.r.d.Paths.SkillsLockFile())
+	if err != nil {
+		return domain.LockEntry{}, false, fmt.Errorf("look at the skills lock: %w", err)
+	}
+	return entry, len(lock.Entries) == 1 && entry.Ref == "" && string(left) == emptyLock && mode.IsRegular(), nil
 }
 
 // emptyLock is the lock npx skills 1.9.0 creates when it has none, and so

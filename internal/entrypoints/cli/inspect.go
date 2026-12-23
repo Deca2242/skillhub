@@ -69,6 +69,13 @@ type checkJSON struct {
 	Targets       []checkTargetJSON `json:"targets"`
 	NewCandidates []string          `json:"new_candidates"`
 	Pending       int               `json:"pending"`
+	Unread        []checkUnreadJSON `json:"unread,omitempty"`
+}
+
+type checkUnreadJSON struct {
+	Path     string `json:"path"`
+	Vanished bool   `json:"vanished,omitempty"`
+	Cause    string `json:"cause,omitempty"`
 }
 
 type checkTargetJSON struct {
@@ -97,6 +104,7 @@ func (r *runner) checkCmd() *cobra.Command {
 				return err
 			}
 			res, checkErr := a.Check(r.ctx, app.CheckOptions{IfDue: ifDue, Notify: notify, Message: notification})
+			r.warnUnread(cmd.ErrOrStderr(), res.Unread)
 			cands, err := a.Candidates()
 			if err != nil {
 				return err
@@ -148,6 +156,9 @@ func toCheckJSON(res app.CheckResult, pending int) checkJSON {
 			tj.Error = t.Err.Error()
 		}
 		out.Targets = append(out.Targets, tj)
+	}
+	for _, u := range res.Unread {
+		out.Unread = append(out.Unread, checkUnreadJSON{Path: u.Path, Vanished: u.Vanished, Cause: u.Cause})
 	}
 	return out
 }
@@ -202,7 +213,12 @@ func outcomeName(t updates.TargetCheck) string {
 	}
 }
 
-// notification writes the one notification of a background run.
+// notificationMarkup escapes what a notification server that renders markup
+// would read as such, so a skill name shows as it is and cannot carry a link.
+var notificationMarkup = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
+// notification writes the one notification of a background run. Only its body
+// is escaped for markup: the terminal and the JSON never go through here.
 func notification(d background.Decision) (string, string) {
 	var lines []string
 	for _, reason := range d.Reasons {
@@ -222,5 +238,5 @@ func notification(d background.Decision) (string, string) {
 			lines = append(lines, text.CLINotifyInterrupted)
 		}
 	}
-	return text.CLINotifyTitle, strings.Join(lines, "\n")
+	return text.CLINotifyTitle, notificationMarkup.Replace(strings.Join(lines, "\n"))
 }

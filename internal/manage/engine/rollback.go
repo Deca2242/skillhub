@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
 
 // rollbackSteps undoes, in reverse order, every step of rec that ran, until
@@ -22,6 +23,12 @@ import (
 // foreign state anywhere leaves everything as it is.
 func (e *Engine) rollbackSteps(rec Record, snap Snapshot) error {
 	if err := e.requireProjectGate(rec.Plan, "rollback"); err != nil {
+		return err
+	}
+	if err := e.refuseBadLinks(rec.Plan); err != nil {
+		return err
+	}
+	if err := e.changedLink(rec.Plan, true); err != nil {
 		return err
 	}
 	steps := rec.Plan.Steps
@@ -42,12 +49,13 @@ func (e *Engine) rollbackSteps(rec Record, snap Snapshot) error {
 		default:
 			return foreign(rec.Plan, i, seen)
 		}
-		if err := e.undoStep(rec, snap, i, prog); err != nil {
+		kept, err := e.undoStep(rec, snap, i, prog)
+		if err != nil {
 			return fmt.Errorf("undo step %d (%s): %w", i, steps[i].Kind, err)
 		}
 		if prog, seen, err = e.observeBack(rec.Plan, i, clones); err != nil {
 			return err
-		} else if prog != NotRun {
+		} else if prog != NotRun && !(kept && seen[0].State == StateAbsent) {
 			return foreign(rec.Plan, i, seen)
 		}
 	}
@@ -56,7 +64,7 @@ func (e *Engine) rollbackSteps(rec Record, snap Snapshot) error {
 
 // observeBack observes step i of p for a rollback.
 func (e *Engine) observeBack(p Plan, i int, clones map[string]bool) (Progress, []Image, error) {
-	_, seen, err := e.observe(p, p.Steps[i], clones)
+	seen, err := e.observeImages(p, p.Steps[i], clones)
 	if err != nil {
 		return "", nil, err
 	}
@@ -71,7 +79,7 @@ func (e *Engine) observeBack(p Plan, i int, clones map[string]bool) (Progress, [
 // own preimage for it.
 func classifyBack(p Plan, i int, seen []Image) Progress {
 	s := p.Steps[i]
-	prog := classify(s, seen)
+	prog := classifyAt(s, seen, lockExistsAfterEarlier(p, i), true)
 	if prog != Foreign {
 		return prog
 	}
@@ -128,88 +136,118 @@ func (e *Engine) dryRollback(p Plan, last int, clones map[string]bool) error {
 }
 
 // undoStep brings the objects of step i back from its postimage (or from
-// half way) to its preimage.
-func (e *Engine) undoStep(rec Record, snap Snapshot, i int, prog Progress) error {
+// half way) to its preimage. kept is true when a created lock was deliberately
+// preserved because another tool changed it or turned it into a symlink.
+func (e *Engine) undoStep(rec Record, snap Snapshot, i int, prog Progress) (bool, error) {
 	s := rec.Plan.Steps[i]
 	if rec.Plan.HasProjectBatch() {
-		return e.undoBatchStep(rec, snap, i, prog)
+		return false, e.undoBatchStep(rec, snap, i, prog)
 	}
 	switch s.Kind {
 	case StepMove:
 		if err := e.ensureParent(s.Src); err != nil {
-			return err
+			return false, err
 		}
-		return e.d.Links.RenameNoReplace(s.Dst, s.Src)
+		return false, e.d.Links.RenameNoReplace(s.Dst, s.Src)
 	case StepLink:
 		if rec.Plan.HasProjectScope() {
 			proj := *rec.Plan.Project
 			root, name, ok := parseProjectSlot(proj.ProjectDir, s.Path)
 			if !ok {
-				return fmt.Errorf("%w: invalid project link path %q", ErrInvalidStep, s.Path)
+				return false, fmt.Errorf("%w: invalid project link path %q", ErrInvalidStep, s.Path)
 			}
-			return e.d.ProjectFS.RemoveLink(proj.ProjectDir, string(root), name, s.Target)
+			return false, e.d.ProjectFS.RemoveLink(proj.ProjectDir, string(root), name, s.Target)
 		}
-		return e.d.Links.RemoveLink(s.Path, s.Target)
+		return false, e.d.Links.RemoveLink(s.Path, s.Target)
 	case StepUnlink:
 		if rec.Plan.HasProjectScope() {
 			proj := *rec.Plan.Project
 			root, name, ok := parseProjectSlot(proj.ProjectDir, s.Path)
 			if !ok {
-				return fmt.Errorf("%w: invalid project link path %q", ErrInvalidStep, s.Path)
+				return false, fmt.Errorf("%w: invalid project link path %q", ErrInvalidStep, s.Path)
 			}
-			return e.d.ProjectFS.CreateLink(proj.ProjectDir, string(root), name, s.Target)
+			return false, e.d.ProjectFS.CreateLink(proj.ProjectDir, string(root), name, s.Target)
 		}
-		return e.d.Links.Symlink(s.Target, s.Path)
+		return false, e.d.Links.Symlink(s.Target, s.Path)
 	case StepRemoveTree:
 		t, ok := snap.treeCopy(s.Path)
 		if !ok {
-			return fmt.Errorf("%w: no copy of %s", ErrSnapshotNotFound, s.Path)
+			return false, fmt.Errorf("%w: no copy of %s", ErrSnapshotNotFound, s.Path)
 		}
 		copyDir := filepath.Join(e.SnapshotDir(snap.SnapshotID), filepath.FromSlash(t.Copy))
 		if rec.Plan.HasProjectScope() {
-			return e.restoreProjectTree(copyDir, *rec.Plan.Project, t.TreeSHA, e.staging(rec, i))
+			return false, e.restoreProjectTree(copyDir, *rec.Plan.Project, t.TreeSHA, e.staging(rec, i))
 		}
-		return e.publish(copyDir, s.Path, t.TreeSHA, e.staging(rec, i))
+		return false, e.publish(copyDir, s.Path, t.TreeSHA, e.staging(rec, i))
 	case StepRestoreTree:
 		if rec.Plan.HasProjectScope() {
-			return e.removeProjectTree(*rec.Plan.Project, e.trash(rec, i))
+			return false, e.removeProjectTree(*rec.Plan.Project, e.trash(rec, i))
 		}
-		return e.d.Files.RemoveTree(s.Path)
+		return false, e.d.Files.RemoveTree(s.Path)
 	case StepRemoveClone:
 		t, ok := snap.treeCopy(s.Path)
 		if !ok || t.CloneSHA == "" {
-			return fmt.Errorf("%w: no clone copy of %s", ErrSnapshotNotFound, s.Path)
+			return false, fmt.Errorf("%w: no clone copy of %s", ErrSnapshotNotFound, s.Path)
 		}
 		copyDir := filepath.Join(e.SnapshotDir(snap.SnapshotID), filepath.FromSlash(t.Copy))
-		return e.publishClone(copyDir, s.Path, t.CloneSHA, e.staging(rec, i))
+		return false, e.publishClone(copyDir, s.Path, t.CloneSHA, e.staging(rec, i))
 	case StepRestoreClone:
-		return e.removeTree(s.Path, e.trash(rec, i))
+		return false, e.removeTree(s.Path, e.trash(rec, i))
 	case StepRequire:
-		return nil // it changed nothing
+		return false, nil // it changed nothing
 	case StepLockPark, StepLockRemove:
-		if s.Post[0].State == StateNoLock {
-			// The lock held only this entry and is gone (or empty): adding
-			// the entry back creates it as it was. Such an entry has no ref.
-			return e.d.Lock.Add(s.Name, s.Raw)
-		}
-		return e.d.Lock.Unpark(takenEntry(rec, snap, i))
+		return false, e.putBack(rec, snap, i)
 	case StepLockUnpark:
 		_, err := e.d.Lock.Remove(s.Entry.Name, s.Post[0].Raw)
-		return err
+		return false, err
 	case StepLockReplace:
-		return e.d.Lock.RestoreEntry(s.Name, s.Pre[0].Raw)
+		return false, e.d.Lock.RestoreEntry(s.Name, s.Pre[0].Raw)
 	case StepLockAdd:
 		if prog == Done {
 			if _, err := e.d.Lock.Remove(s.Name, s.Post[0].Raw); err != nil {
-				return err
+				return false, err
 			}
 		}
-		if s.Pre[0].State == StateNoLock {
-			return e.dropLock()
+		if s.Pre[0].State == StateNoLock && !lockExistsAfterEarlier(rec.Plan, i) {
+			if err := e.dropLock(); errors.Is(err, ports.ErrLockChanged) {
+				// Another tool added entries, changed metadata/formatting, or
+				// replaced the lock with a symlink: keep the lock as it is.
+				return true, nil
+			} else if err != nil {
+				return false, err
+			}
 		}
-		return nil
+		return false, nil
 	}
-	return fmt.Errorf("%w: unknown kind %q", ErrInvalidStep, s.Kind)
+	return false, fmt.Errorf("%w: unknown kind %q", ErrInvalidStep, s.Kind)
+}
+
+// putBack returns to the lock the entry step i took out, whatever another
+// process did to the lock since: it goes between the neighbours that are
+// still there, and a lock that is gone is created again. Only an entry with a
+// ref cannot create it: the lock store never adds a ref (L32).
+func (e *Engine) putBack(rec Record, snap Snapshot, i int) error {
+	s := rec.Plan.Steps[i]
+	if s.Post[0].State == StateNoLock {
+		// The lock held only this entry: adding it back creates the lock as
+		// it was, or appends to the one that stayed or came since.
+		return e.d.Lock.Add(s.Name, s.Raw)
+	}
+	entry := takenEntry(rec, snap, i)
+	v := e.newView()
+	if err := v.loadLock(); err != nil {
+		return err
+	}
+	if v.lockHash == "" && !hasRef(entry.Raw) {
+		return e.d.Lock.Add(entry.Name, entry.Raw)
+	}
+	if !slices.Contains(v.keys, entry.Before) {
+		entry.Before = ""
+	}
+	if !slices.Contains(v.keys, entry.After) {
+		entry.After = ""
+	}
+	return e.d.Lock.Unpark(entry)
 }
 
 // takenEntry is the entry step i took out of the lock, with the neighbours
@@ -321,6 +359,16 @@ func (e *Engine) recover() (RecoverResult, error) {
 	}
 	if committed {
 		res.Committed = true
+		if err := e.refuseBadLinks(rec.Plan); err != nil {
+			return res, fmt.Errorf("%w: %w", ErrClosePending, err)
+		}
+		if err := e.changedLink(rec.Plan, true); err != nil {
+			var fe *ForeignStateError
+			if errors.As(err, &fe) {
+				err = e.stop(rec, fe)
+			}
+			return res, fmt.Errorf("%w: %w", ErrClosePending, err)
+		}
 		if _, err := e.closeCommitted(rec, snap); err != nil {
 			return res, fmt.Errorf("%w: %w", ErrClosePending, err)
 		}

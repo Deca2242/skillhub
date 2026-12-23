@@ -3,13 +3,13 @@ skillhub   1 Skills (21)  2 Updates  3 Install  4 Health (26)   h hist • c set
 Visible: 19 · no agent: 2 (4 disabled visible, 2 enabled with no agent)
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills (21)
+│ ── Global (21) ──
 │ ▾ Agent tools (3)
 │   ● agent-browser             agent-browser
 │   ● find-skills               find-skills
 │   ⚠ orchestration             orchestration
 │ ▾ Design & UI (3)
 │   ⚠ accessibility             accessibility
-│   ⚠ bubbletea-code-review     Reviews BubbleTea TUI code for proper Elm arc…
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ agent-browser

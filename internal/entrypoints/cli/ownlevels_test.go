@@ -123,3 +123,55 @@ func TestAStagingThatCannotBeEmptiedIsExplainedInSpanish(t *testing.T) {
 		t.Errorf("recover = exit %d\nstdout: %s\nstderr: %s\nwant it to start with %q", r.code, r.stdout, r.stderr, want)
 	}
 }
+
+// Installing with ~/.agents as a broken symlink fails before creating the
+// staging with the clear ErrAgentsLink message in both Spanish and English.
+func TestInstallWithBrokenAgentsLinkGivesClearMessage(t *testing.T) {
+	for _, tc := range []struct {
+		lang string
+		want string
+	}{
+		{"es", "no lleva a una carpeta"},
+		{"en", "does not lead to a folder"},
+	} {
+		t.Run(tc.lang, func(t *testing.T) {
+			if tc.lang == "en" {
+				useEnglish(t)
+			}
+			m := newMachine(t)
+			m.publishPinnable()
+			m.breakAgentsLink()
+			r := m.run("", "skills", "install", "acme/tools", "--dry-run")
+			if r.code != 2 {
+				t.Fatalf("exit = %d, want 2\nstdout: %s\nstderr: %s", r.code, r.stdout, r.stderr)
+			}
+			if !strings.Contains(r.stderr, tc.want) {
+				t.Errorf("stderr = %q, want %q", r.stderr, tc.want)
+			}
+		})
+	}
+}
+
+// Installing works when ~/.agents and ~/.agents/skills are symlinks to real
+// directories.
+func TestInstallWithLinkedAgentsAndStore(t *testing.T) {
+	m := newMachine(t)
+	m.publishPinnable()
+
+	realAgents := filepath.Join(m.h.Root(), "dotfiles", "agents")
+	must(t, os.MkdirAll(filepath.Dir(realAgents), 0o755))
+	must(t, os.Rename(filepath.Dir(m.p.StoreDir()), realAgents))
+	must(t, os.Symlink(realAgents, filepath.Dir(m.p.StoreDir())))
+
+	if r := m.run("", "skills", "install", "acme/tools", "--dry-run"); r.code != 0 {
+		t.Fatalf("install --dry-run with linked ~/.agents = exit %d\nstdout: %s\nstderr: %s", r.code, r.stdout, r.stderr)
+	}
+
+	realStore := filepath.Join(m.h.Root(), "dotfiles", "skills")
+	must(t, os.Rename(filepath.Join(realAgents, "skills"), realStore))
+	must(t, os.Symlink(realStore, filepath.Join(realAgents, "skills")))
+
+	if r := m.run("", "skills", "install", "acme/tools", "--dry-run"); r.code != 0 {
+		t.Fatalf("install --dry-run with linked ~/.agents/skills = exit %d\nstdout: %s\nstderr: %s", r.code, r.stdout, r.stderr)
+	}
+}

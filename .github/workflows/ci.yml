@@ -12,11 +12,15 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          # The newest patch release, for its security fixes, not the cached one.
+          check-latest: true
+          # setup-go keys the cache on go.mod by default since v6.3.
+          cache-dependency-path: go.sum
 
       - name: gofmt
         run: |

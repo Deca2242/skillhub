@@ -3,28 +3,28 @@ skillhub   1 Skills (21)  2 Updates  3 Install  4 Health (26)   h history • c 
 Visible: 19 · no agent: 2 (4 disabled visible, 2 enabled with no agent)
 ╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
 │ Skills (21)                               ││ agent-browser
-│ ▾ Agent tools (3)                         ││ What it is for: agent-browser
-│   ● agent-browser             agent-brow… ││ Theme: Agent tools
-│   ● find-skills               find-skills ││
-│   ⚠ orchestration             orchestrat… ││ In skillhub: enabled
-│ ▾ Design & UI (3)                         ││ Available in: Claude Code, Codex, Cursor, Droid,
-│   ⚠ accessibility             accessibil… ││ Gemini CLI, GitHub Copilot, Kilo Code, OpenCode and
-│   ⚠ bubbletea-code-review     Reviews Bu… ││ Pi
-│   ⚠ tui-design                designing … ││   Codex, Gemini CLI, OpenCode and Pi: directly,
-│ ▾ Code quality (2)                        ││ without a link
-│   ⚠ bubbletea-code-review     Reviews Bu… ││   Claude Code: through a link
-│   ⚠ web-quality-audit         web-qualit… ││   Cursor, Droid, GitHub Copilot, Kilo Code and
-│ ▾ Architecture (1)                        ││ OpenCode: undetermined (folder or links not
-│   ⚠ codebase-design           Shared voc… ││ verified)
-│ ▾ Docs & writing (1)                      ││ Source: owner/agent-browser
-│   ● grill-with-docs           grill-with… ││ Activity in skillhub: no activity recorded
-│ ▾ Git & workflow (1)                      ││
-│   ⚠ git-guardrails-claude-c…  git-guardr… ││ [d] Disable   [e] Remove
-│ ▾ Security (1)                            ││ [l] Choose agents   [x] Ignore
-│   ⚠ web-quality-audit         web-qualit… ││ [enter] See all
-│ ▾ Testing (1)                             ││
-│   ⚠ go-testing                Go tests, … ││ Original description: agent-browser
-│ ▾ Other (10)                              ││
+│ ── Global (21) ──                         ││ What it is for: agent-browser
+│ ▾ Agent tools (3)                         ││ Theme: Agent tools
+│   ● agent-browser             agent-brow… ││
+│   ● find-skills               find-skills ││ In skillhub: enabled
+│   ⚠ orchestration             orchestrat… ││ Available in: Claude Code, Codex, Cursor, Droid,
+│ ▾ Design & UI (3)                         ││ Gemini CLI, GitHub Copilot, Kilo Code, OpenCode and
+│   ⚠ accessibility             accessibil… ││ Pi
+│   ⚠ bubbletea-code-review     Reviews Bu… ││   Codex, Gemini CLI, OpenCode and Pi: directly,
+│   ⚠ tui-design                designing … ││ without a link
+│ ▾ Code quality (2)                        ││   Claude Code: through a link
+│   ⚠ bubbletea-code-review     Reviews Bu… ││   Cursor, Droid, GitHub Copilot, Kilo Code and
+│   ⚠ web-quality-audit         web-qualit… ││ OpenCode: undetermined (folder or links not
+│ ▾ Architecture (1)                        ││ verified)
+│   ⚠ codebase-design           Shared voc… ││ Source: owner/agent-browser
+│ ▾ Docs & writing (1)                      ││ Activity in skillhub: no activity recorded
+│   ● grill-with-docs           grill-with… ││
+│ ▾ Git & workflow (1)                      ││ [d] Disable   [e] Remove
+│   ⚠ git-guardrails-claude-c…  git-guardr… ││ [l] Choose agents   [x] Ignore
+│ ▾ Security (1)                            ││ [enter] See all
+│   ⚠ web-quality-audit         web-qualit… ││
+│ ▾ Testing (1)                             ││ Original description: agent-browser
+│   ⚠ go-testing                Go tests, … ││
 ╰───────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
 d disable • e remove • l choose agents • enter see all • v view SKILL.md • x ignore • / search • f
 filter • g view by agent • w view as list • ? help • q quit

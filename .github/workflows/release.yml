@@ -12,13 +12,17 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          # The newest patch release, for its security fixes, not the cached one.
+          check-latest: true
+          # setup-go keys the cache on go.mod by default since v6.3.
+          cache-dependency-path: go.sum
 
       # -count=1 skips the test cache: recording every file the TUI tests
       # touch for the cache key takes gigabytes of memory.
@@ -30,7 +34,7 @@ jobs:
 
       # The release is created as a draft: the maintainer reviews it on
       # GitHub, marks it as a pre-release and publishes it.
-      - uses: goreleaser/goreleaser-action@v6
+      - uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
           version: "~> v2"

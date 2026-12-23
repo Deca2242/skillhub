@@ -445,7 +445,11 @@ func writeList(b *strings.Builder, title string, items []string) {
 }
 
 func writeToggle(b *strings.Builder, t *app.TogglePreview, enabling bool) {
+	creating := enabling
 	for _, s := range t.Skills {
+		if len(s.CreatedLinks) > 0 && len(s.RemovedLinks) == 0 {
+			creating = true
+		}
 		if len(t.Skills) > 1 {
 			fmt.Fprintf(b, tr("Skill %s:\n", "Skill %s:\n"), SafeLine(s.Key))
 		}
@@ -474,7 +478,12 @@ func writeToggle(b *strings.Builder, t *app.TogglePreview, enabling bool) {
 		writeSightings(b, tr("Siguen viendo la skill (el plan no lo cambia)", "Still see the skill (the plan does not change this)"), t.StillVisible)
 	}
 	writeSightings(b, tr("Ya la ven antes de enlazar", "Already see it before linking"), t.Visible)
-	if len(t.SharesDirWith) > 0 {
+	switch {
+	case t.FolderShared && len(t.SharesDirWith) > 0 && creating:
+		fmt.Fprintf(b, tr("Comparten la carpeta, y también la verán: %s\n", "They share the folder, and will also see it: %s\n"), joinSafe(t.SharesDirWith))
+	case t.FolderShared && len(t.SharesDirWith) > 0:
+		fmt.Fprintf(b, tr("Comparten la carpeta, y también dejarán de verla: %s\n", "They share the folder, and will also stop seeing it: %s\n"), joinSafe(t.SharesDirWith))
+	case len(t.SharesDirWith) > 0:
 		fmt.Fprintf(b, tr("Comparten ese directorio, y también ven el cambio: %s\n", "They share that directory, and also see the change: %s\n"), joinSafe(t.SharesDirWith))
 	}
 	writeList(b, tr("No se tocan", "Not touched"), t.Kept)
@@ -628,6 +637,9 @@ func writeInstall(b *strings.Builder, in *app.InstallPreview) {
 	}
 	fmt.Fprintf(b, tr("Copia revisada: %s (árbol %s) → %s\n", "Reviewed copy: %s (tree %s) → %s\n"), SafeLine(in.StagedPath), SafeLine(short(in.TreeSHA)), SafeLine(in.StorePath))
 	writeLinks(b, tr("Enlaces que se crean", "Links that are created"), in.Links)
+	if len(in.SharedWith) > 0 {
+		fmt.Fprintf(b, tr("Comparten la carpeta, y también la verán: %s\n", "They share the folder, and will also see it: %s\n"), joinSafe(in.SharedWith))
+	}
 	if in.LockCreated {
 		b.WriteString(tr("El lock de skills no existe: se crea con esta entrada.\n", "The skills lock does not exist: it is created with this entry.\n"))
 	}
@@ -872,13 +884,23 @@ type refusalText struct {
 	text func(req app.Request, related []string) string
 }
 
+// foreignZoneRefusal tells a key in a zone skillhub does not manage. An
+// install has its own words: the skill is not installed yet.
+func foreignZoneRefusal(req app.Request, _ []string) string {
+	if req.Action == app.ActionInstall || req.Install != nil {
+		return tr("skillhub no puede gestionar una skill con esa clave: su carpeta o su enlace quedaría en una zona reservada; no se instaló nada", "skillhub cannot manage a skill with that key: its folder or its link would be in a reserved zone; nothing was installed")
+	}
+	return tr("la skill está en una zona que skillhub nunca toca (synced/, un plugin, .system, _shared/ o gentle-ai); solo se informa", "the skill is in a zone that skillhub never touches (synced/, a plugin, .system, _shared/ or gentle-ai); it is only reported")
+}
+
 var refusalTexts = []refusalText{
 	{app.ErrPlanChanged, trFixed("el plan cambió desde que lo viste; no se ejecutó nada", "the plan changed since you saw it; nothing was run")},
 	{app.ErrNoPlan, trFixed("esta reparación no tiene un plan propio que aplicar", "this repair has no plan of its own to apply")},
 	{app.ErrInvalidRequest, trFixed("la solicitud no es válida", "the request is not valid")},
 	{app.ErrInvalidKey, trKey("«%s» no es un nombre de skill válido: es el nombre de su carpeta en el almacén, sin barras", "“%s” is not a valid skill name: it is the name of its folder in the store, without slashes")},
 	{app.ErrNotFound, trKey("no hay ninguna skill administrable «%s»; «skillhub scan» lista las skills y «skillhub doctor», las que están fuera del almacén", "there is no manageable skill “%s”; “skillhub scan” lists the skills and “skillhub doctor”, those outside the store")},
-	{app.ErrForeignZone, trFixed("la skill está en una zona que skillhub nunca toca (synced/, un plugin, .system, _shared/ o gentle-ai); solo se informa", "the skill is in a zone that skillhub never touches (synced/, a plugin, .system, _shared/ or gentle-ai); it is only reported")},
+	{app.ErrLinkedOutside, trKey("la carpeta de «%s» es un enlace hacia otro lugar; skillhub no la gestiona y no se cambió nada", "the folder of “%s” is a link to another place; skillhub does not manage it and nothing was changed")},
+	{app.ErrForeignZone, foreignZoneRefusal},
 	{app.ErrAmbiguous, trKey("«%s» corresponde a más de una skill; skillhub nunca elige una por su nombre", "“%s” matches more than one skill; skillhub never picks one by its name")},
 	{app.ErrAlias, trKey("«%s» es un alias de otra carpeta de skill; usa el nombre de la carpeta real", "“%s” is an alias of another skill folder; use the name of the real folder")},
 	{app.ErrChanged, trFixed("la skill cambió mientras se observaba; vuelve a intentarlo", "the skill changed while it was being observed; try again")},
@@ -951,6 +973,10 @@ var refusalTexts = []refusalText{
 	{app.ErrLockedSkill, trFixed("la carpeta de una skill del lock nunca se reemplaza por una copia de origen desconocido", "the folder of a lock skill is never replaced by a copy of unknown source")},
 	{app.ErrLinkedCopy, trFixed("hay enlaces que llevan a una carpeta que la reparación movería o borraría", "there are links that lead to a folder that the repair would move or delete")},
 	{app.ErrNoPlacement, trFixed("un agente que no lee el almacén perdería la skill", "an agent that does not read the store would lose the skill")},
+	{app.ErrAgentsLink, trFixed("~/.agents, o una de sus carpetas (skills o .skillhub), es un enlace que no lleva a una carpeta. Revisa a dónde apunta y corrígelo. Si quedó una operación sin terminar, recupérala después.", "~/.agents, or one of its folders (skills or .skillhub), is a link that does not lead to a folder. Check where it points and fix it. If an operation was left unfinished, recover it afterwards.")},
+	{app.ErrDamagedRecord, func(_ app.Request, related []string) string {
+		return fmt.Sprintf(tr("el registro de la operación interrumpida está dañado: su id de snapshot «%s» no es válido. No se recuperó la operación. Revisa state.json en la carpeta de estado de skillhub.", "the record of the interrupted operation is damaged: its snapshot id “%s” is not valid. The operation was not recovered. Check state.json in the skillhub state folder."), strings.Join(related, ""))
+	}},
 	{app.ErrPrecondition, trFixed("algo que el plan esperaba cambió; no se cambió nada. Vuelve a ver el plan", "something the plan expected changed; nothing was changed. Review the plan again")},
 	{app.ErrForeignState, trFixed("otro programa cambió algo durante la operación; se conservaron los dos estados y no se sobrescribió nada. Ejecuta «skillhub recover» para ver el diagnóstico", "another program changed something during the operation; both states were kept and nothing was overwritten. Run “skillhub recover” to see the diagnosis")},
 	{app.ErrOperationPending, trFixed("hay una operación sin terminar; ejecuta «skillhub recover» antes de continuar", "there is an unfinished operation; run “skillhub recover” before continuing")},
@@ -1009,6 +1035,14 @@ var refusalTexts = []refusalText{
 	{app.ErrNoGlobalCopy, trFixed("ninguna skill global tiene el mismo origen y el mismo contenido que registra el lock; no se copió nada", "no global skill has the same origin and the same content the lock records; nothing was copied")},
 	{app.ErrProjectLockUnreadable, trFixed("no se pudo leer el skills-lock.json del proyecto (una versión que skillhub no lee, o un archivo dañado); no se decidió nada sobre él", "the skills-lock.json of the project could not be read (a version skillhub does not read, or a damaged file); nothing was decided about it")},
 	{app.ErrCrossDevice, trFixed("la carpeta de la skill y la papelera de skillhub están en sistemas de archivos distintos; no se movió nada", "the skill folder and the skillhub trash are on different file systems; nothing was moved")},
+	{app.ErrSameFile, func(req app.Request, _ []string) string {
+		if req.Action == app.ActionEnable {
+			return tr("dos rutas del plan apuntan a la misma carpeta en el disco; no se cambió nada. Separa los directorios enlazados o elimina la skill desactivada",
+				"two paths in the plan point to the same folder on disk; nothing was changed. Separate the linked directories or remove the disabled skill")
+		}
+		return tr("dos rutas del plan apuntan a la misma carpeta en el disco; no se cambió nada para no borrar ni reemplazar la carpeta original. Revisa si hay enlaces simbólicos en las carpetas padre o diferencias de mayúsculas en el nombre",
+			"two paths in the plan point to the same folder on disk; nothing was changed so as not to delete or replace the original folder. Check for symbolic links in the parent folders or case differences in the name")
+	}},
 	{app.ErrCopyOrigin, func(_ app.Request, _ []string) string {
 		return tr("el origen indicado no sirve: tiene que ser la carpeta de otro proyecto que exista (no el proyecto actual) o «global»; no se cambió nada", "the given origin cannot be used: it must be the folder of another project that exists (not the current project) or “global”; nothing was changed")
 	}},

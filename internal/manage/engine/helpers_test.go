@@ -386,6 +386,20 @@ func (f *faultFiles) EntryMetadata(path string) (uint64, bool, bool, error) {
 	return 0, false, false, fmt.Errorf("%w: %s: EntryMetadata not supported", engine.ErrUnsupportedTree, path)
 }
 
+func (f *faultFiles) SameFile(a, b string) (bool, error) {
+	if sc, ok := f.Files.(engine.SameFileChecker); ok {
+		return sc.SameFile(a, b)
+	}
+	return false, nil
+}
+
+func (f *faultFiles) ResolveLink(path string) (string, error) {
+	if lr, ok := f.Files.(interface{ ResolveLink(string) (string, error) }); ok {
+		return lr.ResolveLink(path)
+	}
+	return "", fmt.Errorf("resolve link not supported: %s", path)
+}
+
 // faultLinks, faultLock, faultDrop and faultState send the writes of the
 // other ports through the same fault plan as faultFiles, so a crash can hit
 // any write of an operation.

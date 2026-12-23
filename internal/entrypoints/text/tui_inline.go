@@ -25,6 +25,7 @@ var (
 	TUIHistoryVersions           = "Versiones: "
 	TUIHistoryWhen               = "Cuándo: %s (%s)"
 	TUIIntervalPrompt            = "Nuevo intervalo: "
+	TUILoadRetry                 = "Pulsa r para reintentar."
 	TUIKeyScrollHint             = " • ↑/↓ y RePág/AvPág desplazar"
 	TUILineAlias                 = "Alias: %s\n"
 	TUILineBranch                = "  Rama: %s\n"

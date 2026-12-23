@@ -51,7 +51,7 @@ func toggleLinks(in []toggle.LinkChange) []LinkChange {
 func toggleView(pv toggle.Preview) *TogglePreview {
 	out := &TogglePreview{
 		Harness: pv.Harness, StillVisible: sightings(pv.StillVisible), Visible: sightings(pv.Visible),
-		SharesDirWith: slices.Clone(pv.SharesDirWith), Kept: slices.Clone(pv.Kept),
+		SharesDirWith: slices.Clone(pv.SharesDirWith), FolderShared: pv.FolderShared, Kept: slices.Clone(pv.Kept),
 	}
 	for _, s := range pv.Skills {
 		out.Skills = append(out.Skills, SkillChange{
@@ -104,7 +104,7 @@ func installView(pv install.Preview, rev Revision) *InstallPreview {
 	out := &InstallPreview{
 		Key: pv.Key, Name: pv.Name, Source: pv.Source, SourceURL: pv.SourceURL, Commit: pv.Commit,
 		SkillPath: pv.SkillPath, TreeSHA: pv.TreeSHA, StagedPath: pv.StagedPath, StorePath: pv.StorePath,
-		Targets: slices.Clone(pv.Targets), LockEntry: slices.Clone(pv.LockEntry), LockCreated: pv.LockCreated,
+		Targets: slices.Clone(pv.Targets), SharedWith: slices.Clone(pv.SharedWith), LockEntry: slices.Clone(pv.LockEntry), LockCreated: pv.LockCreated,
 		FollowsDefaultBranch: pv.FollowsDefaultBranch, Labels: slices.Clone(rev.Prepared.Labels),
 		ReplacedEntry: slices.Clone(pv.ReplacedEntry), Site: pv.Site,
 	}

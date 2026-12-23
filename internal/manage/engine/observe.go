@@ -360,12 +360,19 @@ func (e *Engine) StepProgress(s Step) (Progress, []Image, error) {
 func (p Plan) validate() error {
 	tracker := newPathTracker()
 	touches := false
+	lockAdds := 0
 	for i, s := range p.Steps {
 		if err := s.shape(); err != nil {
 			return fmt.Errorf("step %d: %w", i, err)
 		}
 		if err := s.semantics(); err != nil {
 			return fmt.Errorf("step %d: %w", i, err)
+		}
+		if s.Kind == StepLockAdd {
+			lockAdds++
+			if lockAdds > maxGlobalLockAdds {
+				return fmt.Errorf("%w: step %d: too many lockAdd steps (max %d)", ErrInvalidStep, i, maxGlobalLockAdds)
+			}
 		}
 		touches = touches || s.touchesLock()
 		if err := tracker.checkStep(i, s); err != nil {
@@ -404,6 +411,9 @@ func (p Plan) validate() error {
 }
 
 type pathTracker struct {
+	// links are the links a require step names: a clone may be inside the
+	// folder one leads to, since a require step changes nothing.
+	links      map[string]bool
 	gone       []string
 	used       map[string]int
 	usedOrder  []string
@@ -414,6 +424,7 @@ type pathTracker struct {
 
 func newPathTracker() *pathTracker {
 	return &pathTracker{
+		links:     map[string]bool{},
 		used:      map[string]int{},
 		cloneUsed: map[string]int{},
 		after:     map[string]Image{},
@@ -450,6 +461,9 @@ func (t *pathTracker) checkStep(i int, s Step) error {
 					ErrInvalidStep, i, img.Path, g)
 			}
 		}
+		if s.Kind == StepRequire && img.State == StateLink {
+			t.links[img.Path] = true
+		}
 		if err := t.checkCloneNesting(i, s.Kind, img.Path, isCloneStep); err != nil {
 			return err
 		}
@@ -475,7 +489,7 @@ func (t *pathTracker) checkStep(i int, s Step) error {
 func (t *pathTracker) checkCloneNesting(i int, kind StepKind, p string, isCloneStep bool) error {
 	if isCloneStep {
 		for _, u := range t.usedOrder {
-			if within(u, p) || within(p, u) {
+			if within(u, p) || within(p, u) && !t.links[u] {
 				return fmt.Errorf("%w: step %d (%s) on %s nests with step %d on %s",
 					ErrInvalidStep, i, kind, p, t.used[u], u)
 			}
@@ -483,7 +497,7 @@ func (t *pathTracker) checkCloneNesting(i int, kind StepKind, p string, isCloneS
 		return nil
 	}
 	for _, c := range t.cloneOrder {
-		if within(p, c) || within(c, p) {
+		if within(p, c) || within(c, p) && !t.links[p] {
 			return fmt.Errorf("%w: step %d touches %s, which nests with clone step %d on %s",
 				ErrInvalidStep, i, p, t.cloneUsed[c], c)
 		}
@@ -508,6 +522,15 @@ func (e *Engine) Check(p Plan) error {
 		return err
 	}
 	if err := e.requireProjectGate(p, "check"); err != nil {
+		return err
+	}
+	if err := e.refuseBadLinks(p); err != nil {
+		return err
+	}
+	var changed *ForeignStateError
+	if err := e.changedLink(p, true); errors.As(err, &changed) {
+		return fmt.Errorf("%w: %s", ErrPrecondition, changed.Detail)
+	} else if err != nil {
 		return err
 	}
 	if p.HasProjectScope() {

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -131,78 +132,78 @@ func (m *Model) currentVisibilityCounts() text.SkillVisibilityCounts {
 	return m.visibilityCounts()
 }
 
+// buildSkillsDisplay is the plain list as rows, by scope, and how many of them
+// are global.
 func (m *Model) buildSkillsDisplay() ([]listItem, int) {
-	var globalRows, projectRows []SkillRow
+	var global, project []listItem
 	for _, r := range m.skillRows {
-		if r.Project != nil {
-			projectRows = append(projectRows, r)
-		} else {
-			globalRows = append(globalRows, r)
-		}
-	}
-	items := make([]listItem, 0, len(m.skillRows)+2)
-	rowToItem := func(r SkillRow) listItem {
-		return listItem{
+		item := listItem{
 			icon:  r.Kind.Icon(),
 			style: m.styles.icons[r.Kind],
 			name:  m.rowName(r),
 			short: m.rowShort(r),
 		}
-	}
-	if len(globalRows) > 0 {
-		items = append(items, listItem{
-			name:   fmt.Sprintf(text.TUIGroupGlobal, len(globalRows)),
-			header: true,
-		})
-		for _, r := range globalRows {
-			items = append(items, rowToItem(r))
+		if r.Project != nil {
+			project = append(project, item)
+		} else {
+			global = append(global, item)
 		}
 	}
-	if len(projectRows) > 0 {
-		items = append(items, listItem{
-			name:   fmt.Sprintf(text.TUIGroupProject, len(projectRows)),
-			header: true,
-		})
-		for _, r := range projectRows {
-			items = append(items, rowToItem(r))
+	return m.scopedDisplay(global, project), len(global)
+}
+
+// scopedDisplay puts the rows of each scope under its header, which counts the
+// skills shown of that scope, each once whatever its themes. A scope without
+// rows has no header.
+func (m *Model) scopedDisplay(global, project []listItem) []listItem {
+	projectSkills := 0
+	for _, r := range m.skillRows {
+		if r.Project != nil {
+			projectSkills++
 		}
 	}
-	return items, len(globalRows)
+	items := make([]listItem, 0, len(global)+len(project)+2)
+	if len(global) > 0 {
+		items = append(items, listItem{name: fmt.Sprintf(text.TUIGroupGlobal, len(m.skillRows)-projectSkills), header: true})
+		items = append(items, global...)
+	}
+	if len(project) > 0 {
+		items = append(items, listItem{name: fmt.Sprintf(text.TUIGroupProject, projectSkills), header: true})
+		items = append(items, project...)
+	}
+	return items
+}
+
+// buildDisplay is the list of the current view as rows, and how many of its
+// stops are global.
+func (m *Model) buildDisplay() ([]listItem, int) {
+	if m.themed() {
+		return m.buildThemeDisplay()
+	}
+	return m.buildSkillsDisplay()
 }
 
 func (m *Model) refreshSkillsDisplay() {
-	if m.themed() {
-		m.displayItems, m.displayGlobalLen = m.buildThemeDisplay(), 0
-		return
-	}
-	m.displayItems, m.displayGlobalLen = m.buildSkillsDisplay()
+	m.displayItems, m.displayGlobalLen = m.buildDisplay()
 }
 
+// skillsDisplayItems are the rows of the list and the one under the cursor,
+// which walks every row but the headers of the scopes.
 func (m *Model) skillsDisplayItems() ([]listItem, int) {
-	if m.themed() {
-		items := m.displayItems
-		if len(m.themeEntries) > 0 && len(items) == 0 {
-			items = m.buildThemeDisplay()
-		}
-		return items, m.skillsList.Cursor()
+	items, globalLen := m.displayItems, m.displayGlobalLen
+	stops := m.skillsListLen()
+	if stops > 0 && len(items) == 0 {
+		items, globalLen = m.buildDisplay()
 	}
-	items := m.displayItems
-	globalLen := m.displayGlobalLen
-	if len(m.skillRows) > 0 && len(items) == 0 {
-		items, globalLen = m.buildSkillsDisplay()
+	cursor := m.skillsList.Cursor()
+	switch {
+	case cursor < 0 || cursor >= stops:
+		return items, cursor
+	case cursor < globalLen || globalLen == 0:
+		return items, cursor + 1
+	default:
+		return items, cursor + 2
 	}
-	tableCursor := m.skillsList.Cursor()
-	displayCursor := tableCursor
-	if tableCursor >= 0 && tableCursor < len(m.skillRows) {
-		if tableCursor < globalLen {
-			displayCursor = tableCursor + 1
-		} else if globalLen > 0 {
-			displayCursor = tableCursor + 2
-		} else {
-			displayCursor = tableCursor + 1
-		}
-	}
-	return items, displayCursor
 }
 
 func (m *Model) syncSkillsScroll() {
@@ -212,7 +213,25 @@ func (m *Model) syncSkillsScroll() {
 	}
 	items, displayCursor := m.skillsDisplayItems()
 	rows := m.splitListRows(m.skillsPrefix(), max(20, m.width) >= wideLayout, m.panelLines)
-	m.listTop = clampListTop(m.listTop, displayCursor, len(items), rows)
+	top := min(m.listTop, headingTop(items, displayCursor))
+	m.listTop = clampListTop(top, displayCursor, len(items), rows)
+}
+
+// headingTop is the first row to show with the one at cursor: the headers right
+// above it, its theme's and its scope's, so that the first rows of a section
+// never hide what they belong to.
+func headingTop(items []listItem, cursor int) int {
+	if cursor < 0 || cursor >= len(items) {
+		return max(0, cursor)
+	}
+	top := cursor
+	if top > 0 && !items[top].header && items[top-1].header {
+		top--
+	}
+	if top > 0 && items[top-1].header && !items[top-1].focusable {
+		top--
+	}
+	return top
 }
 
 // renderSkills lays out the list and the panel in the room the header and
@@ -961,4 +980,161 @@ func (m *Model) rowShort(r SkillRow) string {
 // offers reports whether the panel of row offers key.
 func (m *Model) offers(row SkillRow, key string) bool {
 	return slices.ContainsFunc(m.currentRowActions(row), func(a panelAction) bool { return a.key == key })
+}
+
+func (m *Model) handleFilterKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "enter":
+		m.filterInput.Blur()
+		m.mode = modeNormal
+		return m, nil
+	case "esc":
+		m.filterInput.SetValue("")
+		m.filterInput.Blur()
+		m.mode = modeNormal
+		m.refreshSkillsTable()
+		return m, nil
+	}
+	var cmd tea.Cmd
+	m.filterInput, cmd = m.filterInput.Update(msg)
+	m.refreshSkillsTable()
+	return m, cmd
+}
+
+func (m *Model) handleSkillsKey(k string, msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if cmd, ok := m.handleManageSkillsKey(k); ok {
+		return m, cmd
+	}
+	switch k {
+	case "/":
+		m.mode = modeFilter
+		m.filterInput.Focus()
+		return m, nil
+	case "f":
+		m.nextFilter()
+		return m, nil
+	case "g":
+		m.openAgentFilter()
+		return m, nil
+	case "enter":
+		if m.handleThemeKey(k) {
+			return m, nil
+		}
+		if row, ok := m.selectedRow(); ok && row.Missing != nil {
+			return m, nil
+		}
+		if row, ok := m.selectedRow(); ok && row.Project != nil {
+			cp := *row.Project
+			m.selectedProj = &cp
+			m.selectedSk = domain.Skill{}
+			m.openSkillDetail()
+			return m, nil
+		}
+		if sk, ok := m.selectedSkill(); ok {
+			m.selectedProj = nil
+			m.selectedSk = sk
+			m.openSkillDetail()
+		}
+		return m, nil
+	case keyToggleView:
+		m.toggleSkillsView()
+		return m, nil
+	case keyEditThemes:
+		return m.openThemeEdit()
+	case keyAISummary:
+		return m.startAISummary(false)
+	case keyAISummaryAll:
+		return m.startAISummary(true)
+	case keySkillDocument:
+		if row, ok := m.selectedRow(); ok && row.Project != nil {
+			return m, nil
+		}
+		if sk, ok := m.selectedSkill(); ok {
+			m.selectedSk = sk
+			return m.openSkillDocument(sk, modeNormal)
+		}
+		return m, nil
+	case "x":
+		if row, ok := m.selectedRow(); ok && row.Project != nil {
+			return m, nil
+		}
+		if row, ok := m.selectedRow(); ok && row.Ignored && !m.busy {
+			return m, m.unignoreSkill(row.ID)
+		}
+		if sk, ok := m.selectedSkill(); ok && !m.busy {
+			if strings.Contains(sk.Name, ",") {
+				m.status = text.TUIMsgIgnoreComma
+				return m, nil
+			}
+			m.busy = true
+			return m, ignoreSkillCmd(m.app, sk.Name)
+		}
+		return m, nil
+	}
+	if m.handleThemeKey(k) {
+		return m, nil
+	}
+	if m.skillsList.HandleKey(k) {
+		m.syncSkillsScroll()
+		m.refreshSelectionCache()
+	}
+	return m, nil
+}
+
+func (m *Model) refreshSkillsTable() {
+	q := strings.ToLower(strings.TrimSpace(m.filterInput.Value()))
+	source := m.allRows
+	if m.stateFilter == text.FilterIgnored {
+		source = m.ignoredRows
+	}
+	filtered := make([]SkillRow, 0, len(source))
+	for _, r := range source {
+		if !m.keeps(m.stateFilter, r) {
+			continue
+		}
+		if m.agentFilter != "" && !slices.Contains(m.seenBy(r), m.agentFilter) {
+			continue
+		}
+		if q != "" {
+			if r.ParkedKey != "" || r.Project != nil {
+				if !matchesSkillQuery(r, q) {
+					continue
+				}
+			} else {
+				matched, hidden := skillQueryMatches(r, q)
+				if !matched {
+					continue
+				}
+				r.MatchFields = hidden
+			}
+		}
+		filtered = append(filtered, r)
+	}
+	m.skillRows = filtered
+	selected, hadSelected := m.cursorEntry()
+	m.rebuildThemeEntries()
+	m.skillsList.SetLen(m.skillsListLen())
+	if hadSelected {
+		m.cursorOnEntry(selected)
+	}
+	if sig := m.skillsFilterSignature(q); m.themed() && len(m.themeEntries) > 0 && sig != m.filterSig {
+		// What the filters keep changed: the list starts on its first skill.
+		m.filterSig = sig
+		m.landOnFirstSkill()
+	}
+	m.refreshSkillsDisplay()
+	m.syncSkillsScroll()
+	m.refreshSelectionCache()
+}
+
+func (m *Model) selectedSkill() (domain.Skill, bool) {
+	idx, ok := m.cursorRow()
+	if !ok {
+		return domain.Skill{}, false
+	}
+	id := m.skillRows[idx].ID
+	if s, ok := m.skillByID(id); ok {
+		return s, true
+	}
+	return m.ignoredByID(id)
 }

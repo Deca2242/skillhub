@@ -116,7 +116,7 @@ func (r Resolver) ResolveLocked(ctx context.Context, l Locked) (Resolved, error)
 	if dir := path.Dir(l.SkillPath); dir != "." {
 		src.Subpath = dir
 	}
-	res, err := r.Resolve(ctx, src)
+	res, err := r.resolve(ctx, src)
 	if err != nil {
 		return Resolved{}, err
 	}

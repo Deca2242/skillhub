@@ -1032,12 +1032,14 @@ var (
 
 // The line under each setting of Ajustes, telling what it does.
 var (
-	TUISettingInterval      = "Cada cuánto se buscan versiones nuevas de tus skills (mínimo 15 minutos)."
-	TUISettingNotifications = "Avisa en el escritorio cuando hay versiones nuevas; nunca instala nada."
-	TUISettingIgnore        = "Ignorar una skill (x en Skills) oculta la skill de skillhub; tus agentes la siguen usando. Con enter eliges cuáles dejar de ignorar."
-	TUISettingBackground    = "Revisa aunque skillhub esté cerrado; nunca aplica nada. Se activa con el comando de abajo."
-	TUIKeySettingsMove      = "↑/↓ elegir"
-	TUIKeySettingsChange    = "enter cambiar"
+	TUISettingInterval                    = "Cada cuánto se buscan versiones nuevas de tus skills (mínimo 15 minutos)."
+	TUISettingNotifications               = "Avisa en el escritorio cuando hay versiones nuevas; nunca instala nada."
+	TUISettingIgnore                      = "Ignorar una skill (x en Skills) oculta la skill de skillhub; tus agentes la siguen usando. Con enter eliges cuáles dejar de ignorar."
+	TUISettingBackground                  = "Revisa aunque skillhub esté cerrado; nunca aplica nada. Se activa con el comando de abajo."
+	TUIKeySettingsMove                    = "↑/↓ elegir"
+	TUIKeySettingsChange                  = "enter cambiar"
+	TUIStatusCheckDoneWithUnread          = "Revisión completada; no se pudieron leer algunos lugares."
+	TUIStatusCheckDoneWithErrorsAndUnread = "Revisión completada con errores en algún destino; no se pudieron leer algunos lugares."
 )
 
 // The keys every screen ends with, and the footer of a confirmation.

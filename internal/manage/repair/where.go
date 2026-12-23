@@ -10,6 +10,7 @@ import (
 
 	"github.com/Deca2242/skillhub/internal/data"
 	"github.com/Deca2242/skillhub/internal/graph"
+	"github.com/Deca2242/skillhub/internal/manage/toggle"
 )
 
 // validKey accepts a single folder name.
@@ -35,26 +36,29 @@ func (p *Planner) abs(rel string) (string, error) {
 }
 
 // harnessesAt lists the harnesses whose link directory or a read root is the
-// directory holding path.
+// directory holding path, lexically or after resolving symlinks.
 func (p *Planner) harnessesAt(path string) []string {
-	dir := filepath.Dir(path)
-	var out []string
-	for _, h := range p.d.Harnesses {
-		dirs := []string{h.LinkDir}
-		for _, r := range h.ReadRoots {
-			dirs = append(dirs, r.Dir)
-		}
-		for _, rel := range dirs {
-			if rel == "" {
-				continue
-			}
-			if abs, err := p.abs(rel); err == nil && abs == dir {
-				out = append(out, h.ID)
-				break
-			}
-		}
+	all, _ := p.rootIndex().Exactly(filepath.Dir(path))
+	return all
+}
+
+func (p *Planner) rootIndex() *toggle.RootIndex {
+	return toggle.NewRootIndex(p.d.Paths, p.d.Harnesses, p.d.Dirs, p.d.Stat)
+}
+
+// withSharing adds to targets the harnesses that reach the directory of one of
+// links only through a symlink: the plan names them too.
+func (p *Planner) withSharing(targets []string, links ...LinkChange) []string {
+	ri := p.rootIndex()
+	var shared []string
+	for _, l := range links {
+		_, viaLink := ri.Exactly(filepath.Dir(l.Path))
+		shared = append(shared, viaLink...)
 	}
-	return sortedUnique(out)
+	if len(shared) == 0 {
+		return targets
+	}
+	return sortedUnique(append(slices.Clone(targets), shared...))
 }
 
 // linkHarnesses lists the harnesses whose link directory is dir.

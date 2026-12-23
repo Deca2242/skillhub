@@ -77,6 +77,9 @@ func (o *observation) removeGroup(skillID string) (Plan, error) {
 	if len(skill.SharedWith) > 0 {
 		return Plan{}, fmt.Errorf("%w: several skills claim %s", ErrAmbiguous, skillID)
 	}
+	if err := o.checkActiveEntry(skill); err != nil {
+		return Plan{}, err
+	}
 
 	folders, err := o.eligibleGroupFolders(skill)
 	if err != nil {

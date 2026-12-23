@@ -67,7 +67,7 @@ apruebas. Sin argumentos, en una terminal, abre la interfaz de terminal.`
 	CLIScanShort    = "Lista las skills instaladas"
 	CLIScanLong     = "Lista las skills instaladas. Si no puede leer una carpeta, muestra las demás y lo dice en la salida de error («No se pudo leer …»); la salida de --json no cambia."
 	CLICheckShort   = "Revisa si hay actualizaciones; nunca aplica nada"
-	CLICheckLong    = "Detecta los cambios upstream, prepara las actualizaciones y las etiqueta. Nunca aplica ni recupera nada. Una skill cuya carpeta ya no existe en el repositorio de origen queda al día, con ese problema, y no cuenta como fallo. Una skill instalada desde un sitio web (/.well-known/agent-skills/) todavía no se revisa: se indica como «origen web» y tampoco cuenta como fallo."
+	CLICheckLong    = "Detecta los cambios upstream, prepara las actualizaciones y las etiqueta. Nunca aplica ni recupera nada. Una skill cuya carpeta ya no existe en el repositorio de origen queda al día, con ese problema, y no cuenta como fallo. Una skill instalada desde un sitio web (/.well-known/agent-skills/) todavía no se revisa: se indica como «origen web» y tampoco cuenta como fallo. Si no puede leer una carpeta, revisa las demás y lo dice en la salida de error («No se pudo leer …»); con --json añade unread y lo omite si está vacío."
 	CLIUpdatesShort = "Lista, muestra, aplica u omite actualizaciones"
 	CLIListShort    = "Lista las actualizaciones pendientes y las bloqueadas"
 	CLIShowShort    = "Muestra una actualización: sus etiquetas, sus archivos y su diff"

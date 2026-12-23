@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -346,14 +347,14 @@ func TestHistoryUndoAndRecoverEscapeThirdPartyTextAndKeepJSON(t *testing.T) {
 		ID:                "op-hostile",
 		Kind:              domain.OperationApply,
 		Target:            "lock:" + evilName,
-		RestoreSnapshotID: "snap" + hostile,
+		RestoreSnapshotID: "snap-ok",
 		StartedAt:         t0,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	recDry := f.ok("recover", "--dry-run").stdout
 	assertNothingActs(t, "recover --dry-run", recDry)
-	if !strings.Contains(recDry, "lock:evil"+hostileShown+"name") || !strings.Contains(recDry, "snap"+hostileShown) {
+	if !strings.Contains(recDry, "lock:evil"+hostileShown+"name") || !strings.Contains(recDry, "snap-ok") {
 		t.Errorf("recover --dry-run lacks escaped op fields:\n%s", recDry)
 	}
 
@@ -361,6 +362,45 @@ func TestHistoryUndoAndRecoverEscapeThirdPartyTextAndKeepJSON(t *testing.T) {
 	assertNothingActs(t, "recover", recRun)
 	if !strings.Contains(recRun, "lock:evil"+hostileShown+"name") {
 		t.Errorf("recover lacks escaped target:\n%s", recRun)
+	}
+}
+
+// A damaged record with a hostile snapshot id is refused, and the refusal
+// escapes the id.
+func TestRecoverEscapesADamagedSnapshotID(t *testing.T) {
+	for lang, want := range map[string]string{
+		"es": "su id de snapshot «snap" + hostileShown + "» no es válido",
+		"en": "its snapshot id “snap" + hostileShown + "” is not valid",
+	} {
+		t.Run(lang, func(t *testing.T) {
+			if lang == "en" {
+				useEnglish(t)
+			}
+			f := newFixture(t)
+			if err := f.state().RecordOperation(domain.Operation{
+				ID: "op-hostile", Kind: domain.OperationApply, Target: "lock:x",
+				RestoreSnapshotID: "snap" + hostile, StartedAt: t0,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			before := f.homeTree()
+
+			r := f.run(nil, "recover")
+
+			assertNothingActs(t, "recover stdout", r.stdout)
+			assertNothingActs(t, "recover stderr", r.stderr)
+			if r.code != 2 || !strings.Contains(r.stderr, want) {
+				t.Errorf("exit %d, stderr %q; want 2 and %q", r.code, r.stderr, want)
+			}
+			if !maps.Equal(f.homeTree(), before) {
+				t.Error("a refusal wrote something")
+			}
+			// The home tree leaves the state out: the record stays as it was.
+			op, pending, err := f.state().Operation()
+			if err != nil || !pending || op.RestoreSnapshotID != "snap"+hostile {
+				t.Errorf("record after the refusal = %+v, %t, %v; want it untouched", op, pending, err)
+			}
+		})
 	}
 }
 

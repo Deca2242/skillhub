@@ -23,6 +23,11 @@ var (
 	// TUIPanelThemeFolded says a folded theme hides its skills.
 	TUIPanelThemeFolded = "Este tema está plegado: sus skills no se ven en la lista."
 
+	// TUIThemeScopeGlobal and TUIThemeScopeProject name, in the panel of a
+	// theme header, the scope of its skills.
+	TUIThemeScopeGlobal  = "Globales"
+	TUIThemeScopeProject = "Proyecto actual"
+
 	// TUIDetailDescriptionFormat is the description line of the full detail of
 	// a skill.
 	TUIDetailDescriptionFormat = "Descripción: %s\n"
@@ -38,9 +43,14 @@ func TUIThemeHeader(theme string, n int, folded bool) string {
 	return fmt.Sprintf("%s %s (%d)", mark, ThemeLabel(theme), n)
 }
 
-// TUIPanelThemeTitle is the title of the panel of a selected theme header.
-func TUIPanelThemeTitle(theme string, n int) string {
-	return fmt.Sprintf("%s · %s", ThemeLabel(theme), TUISkillCount(n))
+// TUIPanelThemeTitle is the title of the panel of a selected theme header: the
+// theme, its scope (the current project or the globals) and its skills there.
+func TUIPanelThemeTitle(theme string, project bool, n int) string {
+	scope := TUIThemeScopeGlobal
+	if project {
+		scope = TUIThemeScopeProject
+	}
+	return fmt.Sprintf("%s · %s · %s", ThemeLabel(theme), scope, TUISkillCount(n))
 }
 
 // TUISkillCount is «1 skill» or «n skills».

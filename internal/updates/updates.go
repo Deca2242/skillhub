@@ -107,6 +107,10 @@ var (
 	ErrNothingToUndo = errors.New("there is no applied update to undo")
 	// ErrSnapshotNotFound reports a snapshot that does not exist.
 	ErrSnapshotNotFound = errors.New("snapshot not found")
+	// ErrInvalidSnapshotID reports an operation record whose snapshot id is
+	// not the name of a directory below the snapshots one: the record is
+	// damaged, so nothing it says is acted on.
+	ErrInvalidSnapshotID = errors.New("the operation record is damaged: its snapshot id is not valid")
 	// ErrUndoNeedsConfirmation reports an undo whose folder changed after
 	// the apply. A copy of the current folder was saved first, with keep set;
 	// the undo runs only with Confirm.
@@ -138,6 +142,10 @@ type Deps struct {
 	// Clones lists the git clones to check, such as the inventory finds them;
 	// nil checks no clone.
 	Clones func(ctx context.Context) ([]Clone, error)
+	// ClonesPartial lists the git clones to check together with any places
+	// that could not be read while scanning for them. When set, Check uses it
+	// instead of Clones so those places are reported instead of omitted.
+	ClonesPartial func(ctx context.Context) ([]Clone, []ports.Unreadable, error)
 	// HashDir hashes a folder on disk; nil means treehash.Dir.
 	HashDir func(dir string) (treehash.Tree, error)
 }
@@ -157,7 +165,7 @@ func (d Deps) validate() error {
 	if d.Paths.Home() == "" {
 		missing = append(missing, "Paths")
 	}
-	if d.Clones != nil && d.Git == nil {
+	if (d.Clones != nil || d.ClonesPartial != nil) && d.Git == nil {
 		missing = append(missing, "Git")
 	}
 	for name, port := range map[string]any{

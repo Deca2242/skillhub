@@ -17,6 +17,7 @@ func init() {
 	bind("TUIFolderLabel", &TUIFolderLabel, "Folder: ")
 	bind("TUIGroupGlobal", &TUIGroupGlobal, "── Global (%d) ──")
 	bind("TUIGroupProject", &TUIGroupProject, "── Current project (%d) ──")
+	bind("TUILoadRetry", &TUILoadRetry, "Press r to try again.")
 	bind("TUIHealthFindingPrefix", &TUIHealthFindingPrefix, "Finding: ")
 	bind("TUIHistoryDetail", &TUIHistoryDetail, "Detail:")
 	bind("TUIHistoryOperation", &TUIHistoryOperation, "Operation: ")

@@ -3,6 +3,8 @@ package app
 import (
 	"errors"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/manage/install"
@@ -11,6 +13,7 @@ import (
 	"github.com/Deca2242/skillhub/internal/manage/repair"
 	"github.com/Deca2242/skillhub/internal/manage/toggle"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
+	"github.com/Deca2242/skillhub/internal/updates"
 )
 
 // The refusals of the version 2 operations, one kind for each thing the
@@ -23,6 +26,7 @@ var (
 	ErrInvalidRequest     = errors.New("invalid request")
 	ErrInvalidKey         = errors.New("invalid skill key")
 	ErrNotFound           = errors.New("no skill with that key")
+	ErrLinkedOutside      = errors.New("the skill folder is a link outside the known roots")
 	ErrForeignZone        = errors.New("the skill is in a zone skillhub never touches")
 	ErrAmbiguous          = errors.New("the key names more than one skill")
 	ErrAlias              = errors.New("the key is an alias of another skill folder")
@@ -81,7 +85,10 @@ var (
 	ErrProjectLinked      = errors.New("project root or skill directory is a symlink")
 	ErrWrongProject       = errors.New("project operation belongs to another project")
 	ErrCrossDevice        = errors.New("source and destination are on different file systems")
+	ErrSameFile           = errors.New("two paths refer to the same folder on disk")
 	ErrUnreadable         = errors.New("something the operation depends on could not be read")
+	ErrAgentsLink         = errors.New("the .agents link does not lead to a folder")
+	ErrDamagedRecord      = errors.New("the record of the interrupted operation is damaged")
 
 	// The refusals of bringing back a skill of the project lock
 	// (docs/design-v3.md 6.4).
@@ -110,6 +117,7 @@ var refusals = []struct {
 	{ErrPlanChanged, []error{engine.ErrPlanChanged}},
 	{ErrInvalidKey, []error{toggle.ErrInvalidKey, remove.ErrInvalidKey}},
 	{ErrNotFound, []error{toggle.ErrNotFound, remove.ErrNotFound}},
+	{ErrLinkedOutside, []error{toggle.ErrLinkedOutside}},
 	{ErrForeignZone, []error{toggle.ErrForeignZone, remove.ErrForeignZone, repair.ErrForeignZone}},
 	{ErrAlias, []error{remove.ErrAlias}},
 	{ErrAmbiguous, []error{toggle.ErrAmbiguous, remove.ErrAmbiguous}},
@@ -146,6 +154,8 @@ var refusals = []struct {
 	{ErrNoPlacement, []error{repair.ErrNoPlacement}},
 	{ErrOperationPending, []error{engine.ErrOperationPending, engine.ErrV1OperationPending}},
 	{ErrForeignState, []error{engine.ErrForeignState}},
+	{ErrAgentsLink, []error{engine.ErrAgentsLink}},
+	{ErrDamagedRecord, []error{updates.ErrInvalidSnapshotID}},
 	{ErrPrecondition, []error{engine.ErrPrecondition}},
 	{ErrChangedSince, []error{engine.ErrChangedSince}},
 	{ErrNothingToUndo, []error{engine.ErrNothingToUndo}},
@@ -165,6 +175,7 @@ var refusals = []struct {
 	{ErrProjectLinked, []error{remove.ErrProjectLinked}},
 	{ErrWrongProject, []error{engine.ErrWrongProject}},
 	{ErrCrossDevice, []error{ports.ErrCrossDevice}},
+	{ErrSameFile, []error{engine.ErrSameFile}},
 	{ErrAlreadyInProject, []error{projectcopy.ErrAlreadyThere, ErrAlreadyInProject}},
 	{ErrCopyNotOffered, []error{ErrCopyNotOffered}},
 	{ErrNothingToCopy, []error{ErrNothingToCopy}},
@@ -192,7 +203,8 @@ type InstallChoice struct {
 // Err* kinds above; Err is the planner's or the engine's error, kept whole.
 // Related names what the user may act on: the disabled neighbours to enable
 // first (ErrNeighbourParked) or the paths that hold the key
-// (ErrKeyReinstalled, ErrKeyExists). Choices lists the selectable skills
+// (ErrKeyReinstalled, ErrKeyExists), or the snapshot id of a damaged record
+// (ErrDamagedRecord). Choices lists the selectable skills
 // when Kind is ErrAmbiguousSkill.
 type RefusalError struct {
 	Kind    error
@@ -237,6 +249,14 @@ func isRefusal(err error) bool {
 }
 
 func related(err error) []string {
+	if errors.Is(err, updates.ErrInvalidSnapshotID) {
+		// The id only travels quoted at the end of the message.
+		_, quoted, _ := strings.Cut(err.Error(), updates.ErrInvalidSnapshotID.Error()+": ")
+		if id, uerr := strconv.Unquote(quoted); uerr == nil {
+			return []string{id}
+		}
+		return nil
+	}
 	if ie, ok := errors.AsType[*ports.IncompleteScanError](err); ok {
 		out := make([]string, 0, len(ie.Unreadable))
 		for _, u := range ie.Unreadable {

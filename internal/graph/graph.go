@@ -19,10 +19,16 @@ import (
 	"github.com/Deca2242/skillhub/internal/data"
 	"github.com/Deca2242/skillhub/internal/inventory"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
+	"github.com/Deca2242/skillhub/internal/shared/foldname"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 	"github.com/Deca2242/skillhub/internal/shared/treehash"
 )
+
+// sameFileChecker is implemented by fs.FileOps.
+type sameFileChecker interface {
+	SameFile(a, b string) (bool, error)
+}
 
 // DirLister lists the direct entries of a directory; ports.SkillDirScanner
 // satisfies it.
@@ -132,6 +138,9 @@ type Link struct {
 	Status LinkStatus
 	// Folder is the physical skill folder it reaches; empty when none.
 	Folder string
+	// Zone is the foreign zone of the skill folder it reaches; empty when that
+	// folder is in Folder or there is none.
+	Zone Zone
 }
 
 // Zone is why something is not a manageable skill.
@@ -152,6 +161,19 @@ const (
 	// ZoneProfile is a skill of a read-only diagnostic profile.
 	ZoneProfile Zone = "diagnostic_profile"
 )
+
+// The folder names the graph sets apart by name alone.
+const (
+	sharedDirName = "_shared"
+	gitDirName    = ".git"
+)
+
+// ReservedName reports whether the graph never lists a folder of that name as
+// a skill: gentle-ai's _shared notes, git's own directory, and the manual
+// OFF/ parking directory.
+func ReservedName(name string) bool {
+	return name == sharedDirName || name == gitDirName || name == inventory.OffDirName
+}
 
 // Boundary is something met while walking that is never a manageable skill.
 type Boundary struct {
@@ -240,6 +262,62 @@ type Graph struct {
 // Unverified reports whether path is, or is inside, something that could not
 // be read: whether its absence was never checked.
 func (g Graph) Unverified(path string) bool { return inventory.Unverified(g.Unread, path) }
+
+// LockFolderUnchecked reports whether nothing may be decided from the lock
+// entry of key having no folder: one of the two places it could be in, the
+// store entry of that name or the one in OFF/, was not read, or is or lies
+// behind a link that leaves the known roots. Such a link is not followed, so
+// what it leads to, if anything, was never looked at.
+func (g Graph) LockFolderUnchecked(key string) bool {
+	for _, p := range lockPlaces(g.Store, key) {
+		if g.Unverified(p) || slices.ContainsFunc(g.Links, func(l Link) bool {
+			return l.Status == LinkOutside && within(p, l.Path)
+		}) {
+			return true
+		}
+	}
+	return false
+}
+
+// LockFolderZone is the foreign zone holding the folder of the lock entry of
+// key: the folder is there, in one of the two places it could be in or at the
+// end of a link in one of them, but another tool manages it, so the graph
+// gives the skill no Canonical. ZoneNone means no such folder was found.
+func (g Graph) LockFolderZone(key string) Zone {
+	for _, p := range lockPlaces(g.Store, key) {
+		if z := g.boundaryZone(p); z != ZoneNone {
+			return z
+		}
+		i := slices.IndexFunc(g.Links, func(l Link) bool { return l.Path == p && l.Status == LinkOK })
+		if i < 0 {
+			continue
+		}
+		if z := g.Links[i].Zone; z != ZoneNone {
+			return z
+		}
+		if z := g.boundaryZone(g.Links[i].Final); z != ZoneNone {
+			return z
+		}
+	}
+	return ZoneNone
+}
+
+// boundaryZone is the foreign zone path is, or is inside; a loose file is no
+// zone.
+func (g Graph) boundaryZone(path string) Zone {
+	for _, b := range g.Boundary {
+		if b.Zone != ZoneFile && within(path, b.Path) {
+			return b.Zone
+		}
+	}
+	return ZoneNone
+}
+
+// lockPlaces are the paths the folder of a lock key can be at: the store
+// entry of that name, then the one parked in OFF/.
+func lockPlaces(store, key string) []string {
+	return []string{filepath.Join(store, key), filepath.Join(store, inventory.OffDirName, key)}
+}
 
 // Complete is nil when everything was read, and otherwise an error matching
 // ports.ErrScanIncomplete that names what was not. Every planner that decides
@@ -336,6 +414,7 @@ func Build(d Deps) (Graph, error) {
 			return Graph{}, err
 		}
 	}
+	b.dedupeLinks()
 	g := Graph{Home: d.Paths.Home(), Store: b.store, Unread: b.unreadSorted()}
 	if g.Harnesses, err = b.sight(); err != nil {
 		return Graph{}, err
@@ -408,6 +487,171 @@ func within(p, root string) bool {
 	return p == root || strings.HasPrefix(p, root+string(filepath.Separator))
 }
 
+func (b *builder) within(p, root string) bool {
+	if within(p, root) {
+		return true
+	}
+	if !foldname.VolumesFold {
+		return false
+	}
+	return within(foldname.Path(p), foldname.Path(root))
+}
+
+func (b *builder) sameFileFn() func(a, b string) (bool, error) {
+	if sf, ok := b.d.Files.(sameFileChecker); ok {
+		return sf.SameFile
+	}
+	return nil
+}
+
+func (b *builder) excluded(p string) bool {
+	return inventory.ExcludedOn(b.d.Paths, p, b.sameFileFn())
+}
+
+func (b *builder) isGitName(dir, name string) bool {
+	return inventory.IsGitName(b.d.Paths, dir, name, b.sameFileFn())
+}
+
+// linkKey identifies a symlink on disk by its resolved parent directory and
+// exact entry name. Names that match only after folding are merged by
+// dedupeLinks solely when SameFile confirms they are the same entry.
+func (b *builder) linkKey(p string) (string, error) {
+	realParent, err := b.realDir(filepath.Dir(p))
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(realParent, filepath.Base(p)), nil
+}
+
+func (b *builder) symlinkCount(dir string) int {
+	home := b.d.Paths.Home()
+	count := 0
+	for cur := filepath.Clean(dir); ; cur = filepath.Dir(cur) {
+		if cur == home || !b.within(cur, home) {
+			break
+		}
+		if b.d.Paths.Check(cur) == nil {
+			if mode, err := b.d.Files.Mode(cur); err == nil && mode&iofs.ModeSymlink != 0 {
+				count++
+			}
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+	}
+	return count
+}
+
+func (b *builder) chooseLinkPath(paths []string) string {
+	return slices.MinFunc(paths, func(a, c string) int {
+		return cmp.Or(cmp.Compare(b.symlinkCount(filepath.Dir(a)), b.symlinkCount(filepath.Dir(c))), cmp.Compare(a, c))
+	})
+}
+
+// dedupeLinks collapses symlink paths that reach the same physical link entry
+// (e.g. when .gemini/skills is a symlink to ../.claude/skills) into one stable
+// canonical path, rewriting walks and folder entries so every harness that
+// sees the link is still reported under that single entry.
+func (b *builder) dedupeLinks() {
+	if len(b.links) < 2 {
+		return
+	}
+	groups := make(map[string][]string, len(b.links))
+	for p := range b.links {
+		key, err := b.linkKey(p)
+		if err != nil {
+			// Its folder can no longer be resolved: it stands on its own, and
+			// the engine still refuses a plan that touches one entry twice.
+			key = p
+		}
+		groups[key] = append(groups[key], p)
+	}
+	// Two spellings of one folder merge only when SameFile confirms it, since
+	// macOS also has volumes that tell case apart. The names come from
+	// directory listings, so two different names are always two entries, even
+	// when they are hard links to one symlink.
+	if sameFile := b.sameFileFn(); sameFile != nil && len(groups) > 1 {
+		byFold := make(map[string][]string, len(groups))
+		for k := range groups {
+			fk := foldname.Path(k)
+			byFold[fk] = append(byFold[fk], k)
+		}
+		for _, keys := range byFold {
+			if len(keys) < 2 {
+				continue
+			}
+			slices.Sort(keys)
+			for i := 0; i < len(keys); i++ {
+				gi := groups[keys[i]]
+				if len(gi) == 0 {
+					continue
+				}
+				for j := i + 1; j < len(keys); j++ {
+					gj := groups[keys[j]]
+					if len(gj) == 0 {
+						continue
+					}
+					if filepath.Base(keys[i]) != filepath.Base(keys[j]) {
+						continue
+					}
+					if same, err := sameFile(filepath.Dir(keys[i]), filepath.Dir(keys[j])); err == nil && same {
+						gi = append(gi, gj...)
+						delete(groups, keys[j])
+					}
+				}
+				groups[keys[i]] = gi
+			}
+		}
+	}
+	var canonOf map[string]string
+	for _, ps := range groups {
+		if len(ps) < 2 {
+			continue
+		}
+		if canonOf == nil {
+			canonOf = map[string]string{}
+		}
+		keep := b.chooseLinkPath(ps)
+		for _, p := range ps {
+			if p != keep {
+				canonOf[p] = keep
+				delete(b.links, p)
+			}
+		}
+	}
+	if len(canonOf) == 0 {
+		return
+	}
+	for root, list := range b.walks {
+		for i := range list {
+			if list[i].kind != rawLink {
+				continue
+			}
+			if keep, ok := canonOf[list[i].entry.Path]; ok {
+				list[i].entry.Path = keep
+			}
+		}
+		b.walks[root] = list
+	}
+	for _, f := range b.folders {
+		if keep, ok := canonOf[f.Entry]; ok {
+			f.Entry = keep
+		}
+		changed := false
+		for i, ep := range f.Entries {
+			if keep, ok := canonOf[ep]; ok {
+				f.Entries[i] = keep
+				changed = true
+			}
+		}
+		if changed {
+			slices.Sort(f.Entries)
+			f.Entries = slices.Compact(f.Entries)
+		}
+	}
+}
+
 func (b *builder) known(p string) bool {
 	return slices.ContainsFunc(b.roots, func(r string) bool { return within(p, r) })
 }
@@ -444,7 +688,7 @@ func (b *builder) walk(root, dir string, level int) error {
 		return err
 	}
 	for _, e := range entries {
-		if inventory.Excluded(b.d.Paths, e.Path) {
+		if b.excluded(e.Path) {
 			b.boundary[e.Path] = ZoneProvider
 			continue
 		}
@@ -459,6 +703,9 @@ func (b *builder) walk(root, dir string, level int) error {
 			if l.Status != LinkOK || !e.HasSkillMD {
 				continue
 			}
+			if b.isGitName(filepath.Dir(l.Final), filepath.Base(l.Final)) {
+				continue
+			}
 			zone, err := b.zone(e.ResolvedPath, "", filepath.Base(l.Final))
 			if err != nil {
 				if b.unreadSkip(err, e.Path) {
@@ -466,7 +713,11 @@ func (b *builder) walk(root, dir string, level int) error {
 				}
 				return err
 			}
-			if zone != ZoneNone || inventory.Excluded(b.d.Paths, l.Final) {
+			if zone == ZoneNone && b.excluded(l.Final) {
+				zone = ZoneProvider
+			}
+			if zone != ZoneNone {
+				l.Zone = zone
 				continue
 			}
 			if err := b.observe(root, e, level, rawLink, l.Final); err != nil {
@@ -477,7 +728,7 @@ func (b *builder) walk(root, dir string, level int) error {
 			}
 			l.Folder = e.ResolvedPath
 		case ports.EntryDir:
-			if e.Name == ".git" {
+			if b.isGitName(dir, e.Name) {
 				continue
 			}
 			zone, err := b.zone(e.Path, e.ResolvedPath, e.Name)
@@ -491,7 +742,7 @@ func (b *builder) walk(root, dir string, level int) error {
 				b.boundary[e.Path] = zone
 				continue
 			}
-			if e.HasSkillMD {
+			if e.HasSkillMD && !(root == b.store && level == 1 && e.Name == inventory.OffDirName) {
 				if err := b.observe(root, e, level, rawReal, e.Path); err != nil {
 					if b.unreadSkip(err, e.Path) {
 						continue
@@ -515,7 +766,7 @@ func (b *builder) zone(dir, resolved, name string) (Zone, error) {
 	}
 	z := ZoneNone
 	switch {
-	case name == "_shared":
+	case name == sharedDirName:
 		z = ZoneShared
 	default:
 		plugin, err := b.d.Files.Exists(filepath.Join(dir, ".claude-plugin"))
@@ -984,8 +1235,7 @@ func (b *builder) homeRel(p string) string {
 // lockFolder is the physical folder of a lock key: the store entry of that
 // name, through any link, or else the folder parked in OFF/.
 func (b *builder) lockFolder(key string) string {
-	for _, rel := range []string{key, filepath.Join(inventory.OffDirName, key)} {
-		want := filepath.Join(b.store, rel)
+	for _, want := range lockPlaces(b.store, key) {
 		for _, o := range b.walks[b.store] {
 			if o.entry.Path == want {
 				return o.folder
@@ -1033,10 +1283,10 @@ func (b *builder) cloneFolder(path string) (string, Zone, error) {
 			Entries: []string{path},
 		}
 	}
-	if inventory.Excluded(b.d.Paths, path) {
+	if b.excluded(path) || b.excluded(resolved) {
 		return resolved, ZoneProvider, nil
 	}
-	for dir := filepath.Dir(path); within(dir, b.d.Paths.Home()) && dir != b.d.Paths.Home(); dir = filepath.Dir(dir) {
+	for dir := filepath.Dir(path); b.within(dir, b.d.Paths.Home()) && !b.sameHome(dir); dir = filepath.Dir(dir) {
 		zone, err := b.zone(dir, "", filepath.Base(dir))
 		if err != nil {
 			if b.unreadSkip(err, dir) {
@@ -1133,16 +1383,21 @@ func (b *builder) folderGit(f *Folder) GitEvidence {
 	return GitNone
 }
 
+func (b *builder) sameHome(dir string) bool {
+	home := b.d.Paths.Home()
+	return dir == home || (foldname.VolumesFold && foldname.Path(dir) == foldname.Path(home))
+}
+
 func (b *builder) ancestorsGit(p string) GitEvidence {
 	home := b.d.Paths.Home()
-	if !within(p, home) || p == home {
+	if !b.within(p, home) || b.sameHome(p) {
 		if b.dirHasGit(p) == GitPresent {
 			return GitPresent
 		}
 		return GitUnknown
 	}
 	incomplete := false
-	for cur := p; within(cur, home) && cur != home; cur = filepath.Dir(cur) {
+	for cur := p; b.within(cur, home) && !b.sameHome(cur); cur = filepath.Dir(cur) {
 		switch b.dirHasGit(cur) {
 		case GitPresent:
 			return GitPresent
@@ -1168,7 +1423,7 @@ func (b *builder) dirHasGit(dir string) GitEvidence {
 	if v, ok := b.gitDirs[dir]; ok {
 		return v
 	}
-	exists, err := b.d.Files.Exists(filepath.Join(dir, ".git"))
+	exists, err := b.d.Files.Exists(filepath.Join(dir, gitDirName))
 	if err != nil {
 		b.gitDirs[dir] = GitUnknown
 		return GitUnknown
@@ -1191,7 +1446,7 @@ func (b *builder) nestedGit(dir string, depth int) GitEvidence {
 	}
 	incomplete := false
 	for _, e := range entries {
-		if e.Name == ".git" || e.HasGit {
+		if b.isGitName(dir, e.Name) || e.HasGit {
 			return GitPresent
 		}
 		if e.Kind == ports.EntryDir {

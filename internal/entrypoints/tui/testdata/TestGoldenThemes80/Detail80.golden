@@ -4,9 +4,9 @@ Visibles: 19 · sin agente: 2 (4 desactivadas visibles, 2 activas sin agente)
 Búsqueda: go-testing
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Skills (1)
+│ ── Globales (1) ──
 │ ▾ Pruebas (1)
 │   ⚠ go-testing  Go tests, go test coverage, Bubbletea teatest, golden files.
-│
 │
 │
 │

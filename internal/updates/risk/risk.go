@@ -37,7 +37,7 @@ type AddedFileLines struct {
 // slash-separated and relative to the skill folder (including for skills
 // inside a git clone, so rules like scripts/ apply consistently). StagedFiles
 // lists all file paths in the staged skill tree (not only changed files) so
-// references to existing skill files are not flagged as bare domains. Input
+// plain mentions of skill files are not flagged as bare domains. Input
 // does not carry removed lines, so domain and URL checks in Classify flag any
 // domain-like reference present in AddedLines rather than diffing against
 // removed lines.
@@ -63,7 +63,8 @@ func IsAnalyzableText(data []byte) bool {
 // to the skill folder. Because Input omits removed lines, suspicious_text
 // flags any domain, URL, or IP address appearing in in.AddedLines, except
 // bare filenames that match a path or basename in in.FileChanges or
-// in.StagedFiles.
+// in.StagedFiles. The candidate chooses those names, so one that does not end
+// like an ordinary file, or that the line uses as a host, is still flagged.
 func Classify(in Input) []domain.Label {
 	labels := make([]domain.Label, 0, len(domain.Labels()))
 

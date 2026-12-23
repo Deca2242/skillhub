@@ -340,6 +340,20 @@ func (p *Planner) offer(g graph.Graph, st domain.PersistedState, f doctor.Findin
 		if _, ok := st.Parked[f.LockKey]; ok {
 			return Offer{Reason: ReasonAlreadyParked}, nil
 		}
+		// Doctor does not report an entry whose folder another tool manages or
+		// was not looked for; a finding that says so is refused all the same.
+		switch g.LockFolderZone(f.LockKey) {
+		case graph.ZoneNone:
+		case graph.ZoneGentle:
+			return Offer{Reason: ReasonManagedByGentleAI}, nil
+		default:
+			return Offer{Reason: ReasonForeignZone}, nil
+		}
+		// Everything was read here, so the only thing left unchecked is a link
+		// that leaves the known roots.
+		if g.LockFolderUnchecked(f.LockKey) {
+			return Offer{Reason: ReasonLinkOutsideRoots}, nil
+		}
 		return Offer{Repairs: []Kind{ParkEntry, Reinstall}}, nil
 	case doctor.ParkedButVisible:
 		// The skill sits in OFF/: adopting OFF/ parks it out of every root.

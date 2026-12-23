@@ -2,7 +2,10 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Deca2242/skillhub/internal/app"
 	"github.com/Deca2242/skillhub/internal/entrypoints/text"
@@ -17,13 +20,24 @@ import (
 // design's own rule applies: choose another key when one collides.
 const keyToggleView = "w"
 
+// themeSection is a theme inside its scope. The global skills and those of the
+// current project have their own sections, so a theme in both is two sections,
+// each folded on its own.
+type themeSection struct {
+	project bool
+	theme   string
+}
+
 // themeEntry is one stop of the themed list: a theme header or a skill under
-// it. A skill with two themes has an entry under each.
+// it. A skill with two themes has an entry under each. The headers of the
+// scopes are no stops: only the display has them (scopedDisplay).
 type themeEntry struct {
-	theme  string
+	themeSection
 	header bool
-	// row is the index in skillRows of a skill entry; -1 for a header.
+	// row is the index in skillRows of a skill entry, -1 for a header, and id
+	// the ID of that row, which outlives a reload.
 	row int
+	id  string
 	// count is how many skills the theme holds, for a header; folded tells
 	// whether they are hidden.
 	count  int
@@ -42,23 +56,29 @@ func (m *Model) insightOf(r SkillRow) app.SkillInsight {
 	return app.InsightOfName(r.RawName)
 }
 
-// rebuildThemeEntries lays out the rows shown (skillRows) under their themes,
-// in the order of the design, leaving the skills of a folded theme out.
+// rebuildThemeEntries lays out the rows shown (skillRows) by scope, the globals
+// first, and inside each scope under their themes, in the order of the design,
+// leaving the skills of a folded theme out.
 func (m *Model) rebuildThemeEntries() {
-	items := make([]app.ThemeItem, len(m.skillRows))
-	for i, r := range m.skillRows {
-		items[i] = app.ThemeItem{Key: strconv.Itoa(i), Name: r.RawName, Themes: m.insightOf(r).Themes}
-	}
 	m.themeEntries = m.themeEntries[:0]
-	for _, g := range app.GroupByTheme(items, text.ThemeLabel) {
-		folded := m.foldedThemes[g.Theme]
-		m.themeEntries = append(m.themeEntries, themeEntry{theme: g.Theme, header: true, row: -1, count: len(g.Keys), folded: folded})
-		if folded {
-			continue
+	for _, project := range []bool{false, true} {
+		items := make([]app.ThemeItem, 0, len(m.skillRows))
+		for i, r := range m.skillRows {
+			if (r.Project != nil) == project {
+				items = append(items, app.ThemeItem{Key: strconv.Itoa(i), Name: r.RawName, Themes: m.insightOf(r).Themes})
+			}
 		}
-		for _, k := range g.Keys {
-			i, _ := strconv.Atoi(k)
-			m.themeEntries = append(m.themeEntries, themeEntry{theme: g.Theme, row: i})
+		for _, g := range app.GroupByTheme(items, text.ThemeLabel) {
+			section := themeSection{project: project, theme: g.Theme}
+			folded := m.foldedThemes[section]
+			m.themeEntries = append(m.themeEntries, themeEntry{themeSection: section, header: true, row: -1, count: len(g.Keys), folded: folded})
+			if folded {
+				continue
+			}
+			for _, k := range g.Keys {
+				i, _ := strconv.Atoi(k)
+				m.themeEntries = append(m.themeEntries, themeEntry{themeSection: section, row: i, id: m.skillRows[i].ID})
+			}
 		}
 	}
 }
@@ -117,6 +137,21 @@ func (m *Model) cursorOnRow(i int) {
 	m.skillsList.SetCursor(0)
 }
 
+// cursorOnEntry moves the cursor to where e is now: the same header, or the
+// same skill under the same theme or, when it left that theme, its first stop.
+// It stays at its position when e is gone.
+func (m *Model) cursorOnEntry(e themeEntry) {
+	idx := slices.IndexFunc(m.themeEntries, func(x themeEntry) bool {
+		return x.themeSection == e.themeSection && x.header == e.header && x.id == e.id
+	})
+	if idx < 0 && !e.header {
+		idx = slices.IndexFunc(m.themeEntries, func(x themeEntry) bool { return !x.header && x.id == e.id })
+	}
+	if idx >= 0 {
+		m.skillsList.SetCursor(idx)
+	}
+}
+
 // landOnFirstSkill moves the cursor of the themed list to its first skill: a
 // new view of the list (a search, a filter) starts on a skill, not on a
 // header, so its keys act at once.
@@ -150,24 +185,20 @@ func (m *Model) toggleSkillsView() {
 	m.refreshAfterLayout()
 }
 
-// setThemeFolded folds or unfolds a theme and leaves the cursor on its header.
-func (m *Model) setThemeFolded(theme string, folded bool) {
+// setThemeFolded folds or unfolds a theme in its scope and leaves the cursor on
+// its header.
+func (m *Model) setThemeFolded(section themeSection, folded bool) {
 	if m.foldedThemes == nil {
-		m.foldedThemes = map[string]bool{}
+		m.foldedThemes = map[themeSection]bool{}
 	}
 	if folded {
-		m.foldedThemes[theme] = true
+		m.foldedThemes[section] = true
 	} else {
-		delete(m.foldedThemes, theme)
+		delete(m.foldedThemes, section)
 	}
 	m.rebuildThemeEntries()
 	m.skillsList.SetLen(m.skillsListLen())
-	for idx, e := range m.themeEntries {
-		if e.header && e.theme == theme {
-			m.skillsList.SetCursor(idx)
-			break
-		}
-	}
+	m.cursorOnEntry(themeEntry{themeSection: section, header: true})
 	m.refreshAfterLayout()
 }
 
@@ -182,60 +213,71 @@ func (m *Model) handleThemeKey(k string) bool {
 	switch k {
 	case "space", " ":
 		if e.header {
-			m.setThemeFolded(e.theme, !e.folded)
+			m.setThemeFolded(e.themeSection, !e.folded)
 		}
 		return e.header
 	case "enter":
 		if e.header {
-			m.setThemeFolded(e.theme, !e.folded)
+			m.setThemeFolded(e.themeSection, !e.folded)
 		}
 		return e.header
 	case "left":
-		m.setThemeFolded(e.theme, true)
+		m.setThemeFolded(e.themeSection, true)
 		return true
 	case "right":
-		m.setThemeFolded(e.theme, false)
+		m.setThemeFolded(e.themeSection, false)
 		return true
 	}
 	return false
 }
 
-// buildThemeDisplay is the themed list as rows: a header per theme and, under
-// it unless folded, its skills with their icon, their name and what they are
-// for.
-func (m *Model) buildThemeDisplay() []listItem {
-	items := make([]listItem, 0, len(m.themeEntries))
+// buildThemeDisplay is the themed list as rows: the header of each scope and,
+// inside it, a header per theme and, under it unless folded, its skills with
+// their icon, their name and what they are for. It also returns how many stops
+// are global.
+func (m *Model) buildThemeDisplay() ([]listItem, int) {
+	var global, project []listItem
 	for _, e := range m.themeEntries {
-		if e.header {
-			items = append(items, listItem{
-				name:      text.TUIThemeHeader(e.theme, e.count, e.folded),
-				header:    true,
-				focusable: true,
-			})
-			continue
+		item := m.themeItem(e)
+		if e.project {
+			project = append(project, item)
+		} else {
+			global = append(global, item)
 		}
-		r := m.skillRows[e.row]
-		in := m.insightOf(r)
-		short := text.SummaryShown(in.Summary, in.SummaryStale)
-		if short == "" {
-			short = m.rowShort(r)
-		}
-		items = append(items, listItem{
-			icon:   r.Kind.Icon(),
-			style:  m.styles.icons[r.Kind],
-			name:   m.rowName(r),
-			short:  short,
-			indent: 2,
-			column: true,
-		})
 	}
-	return items
+	return m.scopedDisplay(global, project), len(global)
 }
 
-// themePanelLines is the panel of a selected theme header.
+// themeItem is the row of a stop of the themed list.
+func (m *Model) themeItem(e themeEntry) listItem {
+	if e.header {
+		return listItem{
+			name:      text.TUIThemeHeader(e.theme, e.count, e.folded),
+			header:    true,
+			focusable: true,
+		}
+	}
+	r := m.skillRows[e.row]
+	in := m.insightOf(r)
+	short := text.SummaryShown(in.Summary, in.SummaryStale)
+	if short == "" {
+		short = m.rowShort(r)
+	}
+	return listItem{
+		icon:   r.Kind.Icon(),
+		style:  m.styles.icons[r.Kind],
+		name:   m.rowName(r),
+		short:  short,
+		indent: 2,
+		column: true,
+	}
+}
+
+// themePanelLines is the panel of a selected theme header, which names its
+// scope: the same theme may be in both.
 func (m *Model) themePanelLines(e themeEntry, width int) []string {
 	wrap := m.styles.wrapLines(width)
-	lines := []string{m.styles.title.Render(text.TUIPanelThemeTitle(e.theme, e.count))}
+	lines := []string{m.styles.title.Render(ansi.Truncate(text.TUIPanelThemeTitle(e.theme, e.project, e.count), width, "…"))}
 	if e.folded {
 		lines = append(lines, wrap(text.TUIPanelThemeFolded)...)
 	}

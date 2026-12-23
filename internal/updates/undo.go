@@ -363,7 +363,9 @@ type RecoverResult struct {
 // it puts back the folder and the lock entry from the operation's snapshot,
 // removes the leftovers, journals recovered and clears the record. After an
 // apply, the candidate is pending again (docs/design.md section 7,
-// "Interrupciones y recuperación").
+// "Interrupciones y recuperación"). A record whose snapshot id is not valid
+// is refused with ErrInvalidSnapshotID, and stays with everything else as it
+// is.
 func (s *Service) Recover(ctx context.Context) (RecoverResult, error) {
 	release, err := s.d.State.Lock(ctx)
 	if err != nil {
@@ -391,6 +393,9 @@ func (s *Service) Recover(ctx context.Context) (RecoverResult, error) {
 		return RecoverResult{IncompleteSnapshots: removed, Detail: fmt.Sprintf("removed %d incomplete snapshots", removed)}, nil
 	}
 	res := RecoverResult{Operation: op}
+	if !validSnapshotID(op.RestoreSnapshotID) {
+		return res, fmt.Errorf("operation %s: %w: %q", op.ID, ErrInvalidSnapshotID, op.RestoreSnapshotID)
+	}
 	var toSHA string
 	snap, err := s.readSnapshot(op.RestoreSnapshotID)
 	switch {

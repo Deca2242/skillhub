@@ -98,10 +98,47 @@ func (f *FileOps) syncDir(dir string) error {
 	return errors.Join(err, d.Close())
 }
 
+// ErrSameFile reports that two distinct paths refer to the same directory
+// entry on disk.
+var ErrSameFile = errors.New("paths refer to the same file on disk")
+
+// SameFile reports whether a and b refer to the same directory entry on disk
+// without following a final symlink. It returns false, nil when either path
+// does not exist. Both paths pass the guard.
+func (f *FileOps) SameFile(a, b string) (bool, error) {
+	if err := f.check("same file", a, b); err != nil {
+		return false, err
+	}
+	infoA, err := os.Lstat(a)
+	if errors.Is(err, iofs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	infoB, err := os.Lstat(b)
+	if errors.Is(err, iofs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return os.SameFile(infoA, infoB), nil
+}
+
 // Rename implements ports.FileOps.
 func (f *FileOps) Rename(oldPath, newPath string) error {
 	if err := f.check("rename", oldPath, newPath); err != nil {
 		return err
+	}
+	if filepath.Clean(oldPath) != filepath.Clean(newPath) {
+		same, err := f.SameFile(oldPath, newPath)
+		if err != nil {
+			return err
+		}
+		if same {
+			return &os.LinkError{Op: "rename", Old: oldPath, New: newPath, Err: ErrSameFile}
+		}
 	}
 	return os.Rename(oldPath, newPath)
 }
@@ -275,6 +312,24 @@ func (f *FileOps) Mode(path string) (iofs.FileMode, error) {
 		return 0, err
 	}
 	return info.Mode(), nil
+}
+
+// ResolveLink returns the path of what path leads to, with every symlink in
+// it followed, so a caller can rewrite the real file and keep the link. Both
+// paths pass the guard. A dangling link fails with fs.ErrNotExist and a cycle
+// with another error. It is not part of ports.FileOps.
+func (f *FileOps) ResolveLink(path string) (string, error) {
+	if err := f.check("resolve", path); err != nil {
+		return "", err
+	}
+	target, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	if err := f.check("resolve", target); err != nil {
+		return "", err
+	}
+	return target, nil
 }
 
 // Chmod implements ports.FileOps; it rejects a final symlink.

@@ -4,9 +4,9 @@ Visible: 19 · no agent: 2 (4 disabled visible, 2 enabled with no agent)
 Search: go-testing
 ╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
 │ Skills (1)                                ││ go-testing
-│ ▾ Testing (1)                             ││ What it is for: Go tests, go test coverage,
-│   ⚠ go-testing  Go tests, go test covera… ││ Bubbletea teatest, golden files.
-│                                           ││ Theme: Testing · Technologies: go
+│ ── Global (1) ──                          ││ What it is for: Go tests, go test coverage,
+│ ▾ Testing (1)                             ││ Bubbletea teatest, golden files.
+│   ⚠ go-testing  Go tests, go test covera… ││ Theme: Testing · Technologies: go
 │                                           ││
 │                                           ││ Manual install: skillhub does not manage or update
 │                                           ││ it.

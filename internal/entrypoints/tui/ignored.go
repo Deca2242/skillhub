@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -128,8 +129,11 @@ func (m *Model) unignoreSkill(id string) tea.Cmd {
 // refused: the setting is saved as a comma-separated list and would split
 // it.
 func (m *Model) stopIgnoring(drop []string) tea.Cmd {
-	var keep, skills, entries []string
+	var keep, gone, skills, entries []string
 	for _, it := range m.ignoreItems() {
+		if slices.Contains(drop, it.key) {
+			gone = append(gone, it.entries...)
+		}
 		switch {
 		case !slices.Contains(drop, it.key):
 			keep = append(keep, it.entries...)
@@ -149,16 +153,30 @@ func (m *Model) stopIgnoring(drop []string) tea.Cmd {
 	if len(skills) > 0 {
 		m.unignoreFocus = skills[0]
 	}
-	return unignoreCmd(m.app, keep, text.TUIUnignored(skills, entries))
-}
-
-func unignoreCmd(a *app.App, keep []string, done string) tea.Cmd {
-	return func() tea.Msg {
-		_, err := a.SetSetting(app.KeyIgnore, strings.Join(keep, ","), false)
-		return settingsSavedMsg{status: done, err: err}
+	remove := func(items []string) []string {
+		return slices.DeleteFunc(items, func(e string) bool { return slices.Contains(gone, e) })
 	}
+	return changeIgnore(m.app, remove, text.TUIUnignored(skills, entries))
 }
 
 func (m *Model) renderUnignore(boxW int) string {
 	return m.renderCheckBox(boxW, text.TUIIgnoredQuestion, text.TUIIgnoredHint, m.unignore)
+}
+
+// changeIgnore saves what change makes of the ignore setting. It reads the
+// setting when it runs, not when the key was pressed: the screen may still
+// show the list from before an earlier save.
+func changeIgnore(a *app.App, change func([]string) []string, done string) tea.Cmd {
+	return func() tea.Msg {
+		s, err := a.Settings()
+		if err == nil {
+			_, err = a.SetSetting(app.KeyIgnore, strings.Join(change(s.Ignore), ","), false)
+		}
+		return settingsSavedMsg{status: done, err: err}
+	}
+}
+
+func ignoreSkillCmd(a *app.App, name string) tea.Cmd {
+	add := func(items []string) []string { return append(items, name) }
+	return changeIgnore(a, add, fmt.Sprintf(text.TUIMsgIgnoredAdded, name))
 }

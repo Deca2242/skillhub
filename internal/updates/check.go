@@ -69,6 +69,10 @@ type CheckReport struct {
 	Targets []TargetCheck
 	// NewCandidates are the ids of the candidates this check created.
 	NewCandidates []string
+	// Unread are the directories or entries that could not be read while
+	// looking for git clones. They do not fail the check; the rest is checked
+	// as usual (docs/design-v3.md, rule R6).
+	Unread []ports.Unreadable
 }
 
 // Failed reports whether any target failed.
@@ -170,7 +174,7 @@ func (s *Service) Check(ctx context.Context) (CheckReport, error) {
 	if err != nil {
 		return CheckReport{}, err
 	}
-	clones, err := s.listClones(ctx)
+	clones, unread, err := s.listClonesPartial(ctx)
 	if err != nil {
 		return CheckReport{}, err
 	}
@@ -291,7 +295,27 @@ func (s *Service) Check(ctx context.Context) (CheckReport, error) {
 		wg.Wait()
 	}
 
-	return s.finishCheck(ctx, run.now, lock.Entries, clones, preResults, preCloneResults, cloneTaskIdx, groupResults, cloneResults)
+	return s.finishCheck(ctx, run.now, lock.Entries, clones, unread, preResults, preCloneResults, cloneTaskIdx, groupResults, cloneResults)
+}
+
+// listClonesPartial uses Deps.ClonesPartial when set, falling back to
+// listClones so callers without partial scanning keep working unchanged.
+func (s *Service) listClonesPartial(ctx context.Context) ([]Clone, []ports.Unreadable, error) {
+	if s.d.ClonesPartial == nil {
+		clones, err := s.listClones(ctx)
+		return clones, nil, err
+	}
+	clones, unread, err := s.d.ClonesPartial(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("list the git clones: %w", err)
+	}
+	out := []Clone{}
+	for _, cl := range clones {
+		if !slices.ContainsFunc(out, func(o Clone) bool { return o.Root == cl.Root }) {
+			out = append(out, cl)
+		}
+	}
+	return out, slices.Clone(unread), nil
 }
 
 func (s *Service) beginCheck(ctx context.Context) (domain.PersistedState, domain.Operation, bool, domain.SkillsLock, headsCache, error) {
@@ -324,6 +348,7 @@ func (s *Service) finishCheck(
 	now time.Time,
 	lockEntries []domain.LockEntry,
 	clones []Clone,
+	unread []ports.Unreadable,
 	preResults map[string]TargetCheck,
 	preCloneResults []*TargetCheck,
 	cloneTaskIdx []int,
@@ -376,7 +401,7 @@ func (s *Service) finishCheck(
 		return CheckReport{}, fmt.Errorf("read the operation in progress: %w", err)
 	}
 
-	report := CheckReport{Targets: []TargetCheck{}}
+	report := CheckReport{Targets: []TargetCheck{}, Unread: unread}
 	applyAction := func(act *checkAction) {
 		tgt := act.check.Target
 		if hasOp && op.Target == tgt {

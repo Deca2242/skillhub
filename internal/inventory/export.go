@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"github.com/Deca2242/skillhub/internal/shared/foldname"
 	"github.com/Deca2242/skillhub/internal/shared/paths"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 )
@@ -45,6 +46,18 @@ func GentleManagesSkills(files ports.FileOps, stateFile string) (bool, error) {
 // Excluded reports whether path is at or below a provider zone that S1 leaves
 // out of the inventory (docs/design.md section 2).
 func Excluded(p paths.Paths, path string) bool {
-	s := &scan{deps: Deps{Paths: p}}
-	return s.excluded(path)
+	return excludedCheck(p, path, foldname.VolumesFold, nil)
+}
+
+// ExcludedOn is Excluded using sameFile to detect when a differently spelled
+// path refers to the same excluded directory on disk (failing closed on error).
+func ExcludedOn(p paths.Paths, path string, sameFile func(a, b string) (bool, error)) bool {
+	return excludedCheck(p, path, foldname.VolumesFold, sameFile)
+}
+
+// IsGitName reports whether entry name in dir is git's metadata directory,
+// folding case only on case-insensitive volumes or when sameFile proves it is
+// the same directory entry as ".git" (failing closed on error).
+func IsGitName(p paths.Paths, dir, name string, sameFile func(a, b string) (bool, error)) bool {
+	return isGitEntry(p, dir, name, foldname.VolumesFold, sameFile)
 }

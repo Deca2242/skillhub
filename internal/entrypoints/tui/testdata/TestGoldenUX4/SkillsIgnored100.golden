@@ -3,11 +3,11 @@ skillhub   1 Skills (15)  2 Actualizar  3 Instalar  4 Salud (26)   h historial �
 Visibles: 13 · sin agente: 2 (3 desactivadas visibles, 2 activas sin agente)
 ╭───────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
 │ Skills · ignoradas (2)                    ││ grill-with-docs
-│ ▾ Documentación y escritura (1)           ││ Para qué sirve: grill-with-docs
-│   - grill-with-docs       grill-with-docs ││ Tema: Documentación y escritura
-│ ▾ Otra (1)                                ││
-│   - domain-driven-design  domain-driven-… ││ Ignorada: skillhub no la muestra ni la revisa.
-│                                           ││
+│ ── Globales (2) ──                        ││ Para qué sirve: grill-with-docs
+│ ▾ Documentación y escritura (1)           ││ Tema: Documentación y escritura
+│   - grill-with-docs       grill-with-docs ││
+│ ▾ Otra (1)                                ││ Ignorada: skillhub no la muestra ni la revisa.
+│   - domain-driven-design  domain-driven-… ││
 │                                           ││ En skillhub: ignorada
 │                                           ││ Disponible en: Claude Code, Codex, Cursor, Droid,
 │                                           ││ Gemini CLI, GitHub Copilot, Kilo Code, OpenCode y
