@@ -9,7 +9,6 @@ import (
 	"unicode"
 
 	"github.com/Deca2242/skillhub/internal/graph"
-	"github.com/Deca2242/skillhub/internal/inventory"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/orderedjson"
 )
@@ -375,7 +374,7 @@ func isOccupiedInGraph(g graph.Graph, key string) bool {
 		return false
 	}
 	storeEntry := filepath.Join(g.Store, key)
-	offEntry := filepath.Join(g.Store, inventory.OffDirName, key)
+	offEntry := filepath.Join(g.Parking(), key)
 	for _, s := range g.Skills {
 		if s.Canonical == storeEntry || s.Canonical == offEntry {
 			return true

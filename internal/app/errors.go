@@ -117,6 +117,7 @@ var refusals = []struct {
 }{
 	{ErrUnreadable, []error{ports.ErrScanIncomplete}},
 	{ErrPlanChanged, []error{engine.ErrPlanChanged}},
+	{ErrCloneACLs, []error{ports.ErrACLsUnreadable}},
 	{ErrCloneUnsupported, []error{ErrCloneUnsupported}},
 	{ErrInvalidKey, []error{toggle.ErrInvalidKey, remove.ErrInvalidKey}},
 	{ErrNotFound, []error{toggle.ErrNotFound, remove.ErrNotFound}},

@@ -107,7 +107,7 @@ func Detect(g graph.Graph) []Finding {
 		}
 		f := Finding{ID: string(kind) + ":" + rel(l.Path), Kind: kind, Paths: []string{l.Path}, Target: l.Final}
 		if kind == BrokenLink && filepath.Dir(l.Final) == g.Store {
-			parked := filepath.Join(g.Store, "OFF", filepath.Base(l.Final))
+			parked := filepath.Join(g.Parking(), filepath.Base(l.Final))
 			if entries[parked] {
 				f.Related = []string{parked}
 			}
@@ -141,7 +141,7 @@ func Detect(g graph.Graph) []Finding {
 		if s.LockKey != "" && s.Name != "" && s.Name != s.LockKey {
 			out = append(out, about(LockNameMismatch, []string{s.Canonical}))
 		}
-		if s.Canonical != "" && strings.HasPrefix(entryOf[s.Canonical], filepath.Join(g.Store, "OFF")+string(filepath.Separator)) {
+		if s.Canonical != "" && strings.HasPrefix(entryOf[s.Canonical], g.Parking()+string(filepath.Separator)) {
 			var hs []string
 			for _, v := range s.Visibility {
 				if (v.Kind == graph.Direct || v.Kind == graph.ViaLink) && !slices.Contains(hs, v.Harness) {

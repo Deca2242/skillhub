@@ -163,7 +163,7 @@ func findGraphSkillByID(skills []graph.Skill, id string) (graph.Skill, bool) {
 }
 
 func visibleGraphSightings(g graph.Graph, gs graph.Skill, folderEntries map[string]string) []graph.Sighting {
-	off := filepath.Join(g.Store, inventory.OffDirName)
+	off := g.Parking()
 	inOff := gs.Canonical != "" && strings.HasPrefix(folderEntries[gs.Canonical], off+string(filepath.Separator))
 	out := make([]graph.Sighting, 0, len(gs.Visibility))
 	for _, v := range gs.Visibility {

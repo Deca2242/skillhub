@@ -5,6 +5,12 @@ Notable changes to skillhub are recorded in this file, following
 
 ## [Unreleased]
 
+### Fixed
+
+- On a volume that ignores case, a folder of parked skills stored as `off` or `Off` is treated as `OFF/`: its skills are listed as
+  disabled and can be adopted. A folder `off` with its own `SKILL.md` is an ordinary skill, and nothing in it is read as parked.
+- On macOS, refusing to remove a plugin or provider skill that is a git clone says why, and that the clone can be deleted by hand.
+
 ## [0.2.0] - 2026-12-22
 
 Version 4. Linux binaries for `amd64` and `arm64`; they also run inside Windows with WSL2. macOS and native Windows are not

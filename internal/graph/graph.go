@@ -248,6 +248,9 @@ type Graph struct {
 	// Home and Store are the home and the store, as lexical paths.
 	Home  string
 	Store string
+	// Off is the parking folder of the store as the disk spells it; read it
+	// through Parking.
+	Off string
 	// Harnesses are the detected harnesses, in table order.
 	Harnesses []string
 	Skills    []Skill
@@ -260,6 +263,12 @@ type Graph struct {
 	Unread []ports.Unreadable
 }
 
+// Parking is the parking folder of the store, OFF/ unless the volume keeps it
+// under another case.
+func (g Graph) Parking() string {
+	return cmp.Or(g.Off, filepath.Join(g.Store, inventory.OffDirName))
+}
+
 // Unverified reports whether path is, or is inside, something that could not
 // be read: whether its absence was never checked.
 func (g Graph) Unverified(path string) bool { return inventory.Unverified(g.Unread, path) }
@@ -270,7 +279,7 @@ func (g Graph) Unverified(path string) bool { return inventory.Unverified(g.Unre
 // behind a link that leaves the known roots. Such a link is not followed, so
 // what it leads to, if anything, was never looked at.
 func (g Graph) LockFolderUnchecked(key string) bool {
-	for _, p := range lockPlaces(g.Store, key) {
+	for _, p := range lockPlaces(g.Store, g.Parking(), key) {
 		if g.Unverified(p) || slices.ContainsFunc(g.Links, func(l Link) bool {
 			return l.Status == LinkOutside && within(p, l.Path)
 		}) {
@@ -285,7 +294,7 @@ func (g Graph) LockFolderUnchecked(key string) bool {
 // end of a link in one of them, but another tool manages it, so the graph
 // gives the skill no Canonical. ZoneNone means no such folder was found.
 func (g Graph) LockFolderZone(key string) Zone {
-	for _, p := range lockPlaces(g.Store, key) {
+	for _, p := range lockPlaces(g.Store, g.Parking(), key) {
 		if z := g.boundaryZone(p); z != ZoneNone {
 			return z
 		}
@@ -316,8 +325,8 @@ func (g Graph) boundaryZone(path string) Zone {
 
 // lockPlaces are the paths the folder of a lock key can be at: the store
 // entry of that name, then the one parked in OFF/.
-func lockPlaces(store, key string) []string {
-	return []string{filepath.Join(store, key), filepath.Join(store, inventory.OffDirName, key)}
+func lockPlaces(store, parking, key string) []string {
+	return []string{filepath.Join(store, key), filepath.Join(parking, key)}
 }
 
 // Complete is nil when everything was read, and otherwise an error matching
@@ -356,6 +365,7 @@ type builder struct {
 	d          Deps
 	ro         ports.FileOps
 	store      string
+	parking    string
 	roots      []string
 	gentle     bool
 	walks      map[string][]observed
@@ -416,7 +426,7 @@ func Build(d Deps) (Graph, error) {
 		}
 	}
 	b.dedupeLinks()
-	g := Graph{Home: d.Paths.Home(), Store: b.store, Unread: b.unreadSorted()}
+	g := Graph{Home: d.Paths.Home(), Store: b.store, Off: b.parking, Unread: b.unreadSorted()}
 	if g.Harnesses, err = b.sight(); err != nil {
 		return Graph{}, err
 	}
@@ -742,6 +752,9 @@ func (b *builder) walk(root, dir string, level int) error {
 			if zone != ZoneNone {
 				b.boundary[e.Path] = zone
 				continue
+			}
+			if root == b.store && level == 1 && inventory.IsParkingFolder(b.d.Files, b.store, e) {
+				b.parking = e.Path
 			}
 			if e.HasSkillMD && !(root == b.store && level == 1 && e.Name == inventory.OffDirName) {
 				if err := b.observe(root, e, level, rawReal, e.Path); err != nil {
@@ -1236,7 +1249,7 @@ func (b *builder) homeRel(p string) string {
 // lockFolder is the physical folder of a lock key: the store entry of that
 // name, through any link, or else the folder parked in OFF/.
 func (b *builder) lockFolder(key string) string {
-	for _, want := range lockPlaces(b.store, key) {
+	for _, want := range lockPlaces(b.store, Graph{Store: b.store, Off: b.parking}.Parking(), key) {
 		for _, o := range b.walks[b.store] {
 			if o.entry.Path == want {
 				return o.folder

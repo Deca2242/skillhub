@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Deca2242/skillhub/internal/inventory"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 	"github.com/Deca2242/skillhub/internal/shared/ports"
 	"github.com/Deca2242/skillhub/internal/shared/treehash"
@@ -785,14 +786,14 @@ func (s *Service) storeFolder(name string) (string, error) {
 		j := slices.IndexFunc(entries, func(e ports.DirEntry) bool {
 			return e.Kind == ports.EntryDir && e.ResolvedPath != "" && e.ResolvedPath == entry.ResolvedPath
 		})
-		if j < 0 || entries[j].Name == offDirName {
+		if j < 0 || inventory.IsParkingFolder(s.d.Files, s.d.Paths.StoreDir(), entries[j]) {
 			return "", fmt.Errorf("%s: %w: the link resolves outside the store", name, ErrNotUpdatable)
 		}
 		entry = entries[j]
 	default:
 		return "", fmt.Errorf("%s: %w: not a folder", name, ErrNotUpdatable)
 	}
-	if entry.Name == offDirName {
+	if inventory.IsParkingFolder(s.d.Files, s.d.Paths.StoreDir(), entry) {
 		return "", fmt.Errorf("%s: %w: not a skill folder", name, ErrNotUpdatable)
 	}
 	hasGit, err := s.d.Files.Exists(filepath.Join(entry.Path, ".git"))

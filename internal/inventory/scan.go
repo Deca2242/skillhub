@@ -137,7 +137,10 @@ type scan struct {
 	// storeEntries are the kept entries of the store, by path.
 	storeEntries map[string]folder
 	off          map[string]folder
-	skills       []*building
+	// parking is the name of the parking folder of the store on disk, "" when
+	// the volume reads OFF as a skill of that name.
+	parking string
+	skills  []*building
 
 	hashes map[string]string
 
@@ -401,12 +404,21 @@ func (s *scan) collect() error {
 	if err != nil {
 		return err
 	}
+	s.parking = offDirName
 	for order, dir := range dirs {
 		entries, err := s.list(dir.path)
 		if err != nil {
 			return err
 		}
 		for _, e := range entries {
+			if dir.agentID == domain.StoreAgentID && e.Name != offDirName {
+				switch {
+				case IsParkingFolder(s.deps.Files, dir.path, e):
+					s.parking = e.Name
+				case e.HasSkillMD && isOffSpelling(s.deps.Files, dir.path, e.Name):
+					s.parking = ""
+				}
+			}
 			keep := e.Kind == ports.EntryBrokenLink || (isFolderKind(e.Kind) && (e.HasSkillMD || e.HasGit))
 			if !keep || s.excluded(e.Path) {
 				continue
@@ -419,9 +431,11 @@ func (s *scan) collect() error {
 		}
 	}
 
-	offEntries, err := s.list(filepath.Join(s.deps.Paths.StoreDir(), offDirName))
-	if err != nil {
-		return err
+	var offEntries []ports.DirEntry
+	if s.parking != "" {
+		if offEntries, err = s.list(filepath.Join(s.deps.Paths.StoreDir(), s.parking)); err != nil {
+			return err
+		}
 	}
 	for _, e := range offEntries {
 		if isFolderKind(e.Kind) && e.HasSkillMD {
@@ -686,7 +700,7 @@ func (s *scan) buildLockSkills(entries []domain.LockEntry) {
 			}
 		}
 		if len(b.units) == 0 && (Unverified(s.unread, filepath.Join(store, e.Name)) ||
-			Unverified(s.unread, filepath.Join(store, offDirName, e.Name))) {
+			Unverified(s.unread, filepath.Join(store, cmp.Or(s.parking, offDirName), e.Name))) {
 			// The folder could be in a place that was not read: neither
 			// present nor missing.
 			b.state = domain.StateUnchecked

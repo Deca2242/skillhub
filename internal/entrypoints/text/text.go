@@ -15,6 +15,10 @@ var V2OperationPending = "hay una operación de gestión de skills sin terminar;
 // returns. The CLI prints it as is and the TUI as a sentence.
 var CloneUnsupported = "en macOS todavía no se hacen cambios en clones de git (aplicar, desactivar, eliminar, activar ni deshacer); no se cambió nada. Revisarlos y verlos sí funciona"
 
+// CloneRemoveUnsupported explains the refusal to remove a git clone, which
+// only macOS gives.
+var CloneRemoveUnsupported = "en macOS skillhub no puede eliminar una skill que es un clon de git, porque no puede comprobar sus permisos especiales (ACL); no se cambió nada. Puedes borrar a mano la carpeta del clon"
+
 // lookup returns the name of v, or its code escaped with SafeLine when v is
 // unknown, so a value added later is still shown without acting on the terminal.
 func lookup[T ~string](table map[T]string, v T) string {

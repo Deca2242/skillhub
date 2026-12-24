@@ -71,3 +71,15 @@ jobs:
           mkdir -m 700 /private/tmp/skillhub-ci
           chgrp "$(id -gn)" /private/tmp/skillhub-ci
           TMPDIR=/private/tmp/skillhub-ci go test -p 2 -count=1 ./...
+
+      # The launchd and osascript adapters against the real tools. These tests
+      # load an agent and send notifications, so they run only here, on a
+      # disposable runner. It runs even when the step above failed.
+      - name: real launchctl and osascript
+        if: ${{ !cancelled() }}
+        env:
+          SKILLHUB_REALMAC: "1"
+        run: |
+          mkdir -p -m 700 /private/tmp/skillhub-ci
+          chgrp "$(id -gn)" /private/tmp/skillhub-ci
+          TMPDIR=/private/tmp/skillhub-ci go test -v -p 1 -count=1 -tags realmac -run RealMac ./internal/adapters/launchd/ ./internal/adapters/notify/

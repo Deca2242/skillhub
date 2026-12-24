@@ -31,6 +31,21 @@ func TestUseLaunchdNamesLaunchdInBothLanguages(t *testing.T) {
 	}
 }
 
+// Removing a clone has its own words: why, and what the user can do.
+func TestRemovingACloneSaysWhyMacOSRefuses(t *testing.T) {
+	t.Cleanup(func() { text.UseLanguage(text.LangES) })
+	err := &app.RefusalError{Kind: app.ErrCloneACLs, Err: app.ErrCloneACLs}
+	req := app.Request{Action: app.ActionRemove, Key: "git:x"}
+	for lang, want := range map[string]string{text.LangES: "(ACL)", text.LangEN: "(ACLs)"} {
+		text.UseLanguage(lang)
+		for _, f := range []func(error, app.Request) (string, bool){text.Refusal, text.TUIRefusal} {
+			if msg, ok := f(err, req); !ok || msg != text.CloneRemoveUnsupported || !strings.Contains(msg, want) {
+				t.Errorf("%s: refusal = %q, %v", lang, msg, ok)
+			}
+		}
+	}
+}
+
 func TestCloneRefusalSaysMacOSDoesNotDoItYet(t *testing.T) {
 	t.Cleanup(func() { text.UseLanguage(text.LangES) })
 	err := &app.RefusalError{Kind: app.ErrCloneUnsupported, Err: app.ErrCloneUnsupported}

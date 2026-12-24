@@ -1110,6 +1110,12 @@ var refusalTexts = []refusalText{
 	{app.ErrOperationPending, trFixed("hay una operación sin terminar; ejecuta «skillhub recover» antes de continuar", "there is an unfinished operation; run “skillhub recover” before continuing")},
 	{app.ErrChangedSince, trFixed("algo cambió después de la operación; deshacer se niega para no pisar ese cambio", "something changed after the operation; undo refuses so as not to overwrite that change")},
 	{app.ErrNothingToUndo, trFixed("no hay nada que deshacer", "there is nothing to undo")},
+	{app.ErrCloneACLs, func(req app.Request, _ []string) string {
+		if req.Action == app.ActionRemove {
+			return CloneRemoveUnsupported
+		}
+		return CloneUnsupported
+	}},
 	{app.ErrCloneUnsupported, func(app.Request, []string) string { return CloneUnsupported }},
 	{app.ErrUnsupportedTree, trFixed("la carpeta no se puede guardar en un snapshot (por ejemplo, es un clon de git o pertenece a uno, o tiene archivos especiales o bits setuid)", "the folder cannot be saved in a snapshot (for example, it is a git clone or belongs to one, or it has special files or setuid bits)")},
 	{app.ErrNoEntryToReinstall, func(req app.Request, _ []string) string {

@@ -513,7 +513,7 @@ func within(p, root string) bool {
 }
 
 func (o *observation) offDir() string {
-	return filepath.Join(o.r.d.Paths.StoreDir(), inventory.OffDirName)
+	return o.g.Parking()
 }
 
 func isAllowedProviderZone(z graph.Zone) bool {

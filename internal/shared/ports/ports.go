@@ -91,6 +91,10 @@ type FileOps interface {
 	Rename(oldPath, newPath string) error
 }
 
+// ErrACLsUnreadable reports that the system cannot read the ACLs of a file, so
+// nothing that must keep them, such as a git clone, can be changed.
+var ErrACLsUnreadable = errors.New("this system cannot read ACLs, so operations on git clones are not supported")
+
 // Refusals of FileContent.ReadRegularFile.
 var (
 	ErrNotRegular   = errors.New("not a regular file")

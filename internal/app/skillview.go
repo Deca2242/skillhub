@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -214,7 +215,7 @@ func sightingsFromGraph(g graph.Graph) map[string][]Sighting {
 	for _, f := range g.Folders {
 		entries[f.Path] = f.Entry
 	}
-	off := filepath.Join(g.Store, inventory.OffDirName)
+	off := g.Parking()
 	out := make(map[string][]Sighting, len(g.Skills))
 	for _, s := range g.Skills {
 		inOff := s.Canonical != "" && strings.HasPrefix(entries[s.Canonical], off+string(filepath.Separator))
@@ -273,8 +274,11 @@ type SkillActions struct {
 	// RemoveGroupID is the scanner-observed graph Skill ID passed to
 	// ActionRemove with Group=true when RemoveGroup is true.
 	RemoveGroupID string
-	Disable       bool
-	Remove        bool
+	// RemoveNeedsACLs is true when removal is not offered because the skill is
+	// a git clone and the system cannot read ACLs (macOS).
+	RemoveNeedsACLs bool `json:",omitempty"`
+	Disable         bool
+	Remove          bool
 	// Manual is true when the skill is a confirmed independent manual
 	// installation: no recorded origin, no foreign zone, unambiguous claim,
 	// and every observed folder confirmed free of .git.
@@ -439,7 +443,7 @@ func (m *manager) skillActions(g graph.Graph, found []doctor.Finding) (map[strin
 	for _, f := range g.Folders {
 		folders[f.Path] = f
 	}
-	off := filepath.Join(g.Store, inventory.OffDirName)
+	off := g.Parking()
 
 	out := make(map[string]SkillActions, len(g.Skills))
 	for _, s := range g.Skills {
@@ -492,15 +496,19 @@ func (r skillRemovalActions) single(acts *SkillActions, target string, allowProv
 	if target == "" {
 		return
 	}
-	if _, err := r.remover.RemoveWithOptions(target, remove.Options{AllowProvider: allowProvider}); err == nil {
+	_, err := r.remover.RemoveWithOptions(target, remove.Options{AllowProvider: allowProvider})
+	if err == nil {
 		acts.Remove, acts.RemoveKey = true, target
 	}
+	acts.RemoveNeedsACLs = acts.RemoveNeedsACLs || errors.Is(err, ports.ErrACLsUnreadable)
 }
 
 func (r skillRemovalActions) group(acts *SkillActions, id string, allowProvider bool) {
-	if _, err := r.remover.RemoveGroupWithOptions(id, remove.Options{AllowProvider: allowProvider}); err == nil {
+	_, err := r.remover.RemoveGroupWithOptions(id, remove.Options{AllowProvider: allowProvider})
+	if err == nil {
 		acts.RemoveGroup, acts.RemoveGroupID = true, id
 	}
+	acts.RemoveNeedsACLs = acts.RemoveNeedsACLs || errors.Is(err, ports.ErrACLsUnreadable)
 }
 
 func (a *App) directoryRemovalID(entry string) string {

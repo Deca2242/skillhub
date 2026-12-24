@@ -55,6 +55,8 @@ type machine struct {
 	links func(ports.LinkOps) ports.LinkOps
 	// web, when set, is the App's Web port: websites read through it.
 	web ports.HTTPSFetcher
+	// deps, when set, changes the dependencies the App gets.
+	deps func(*app.Deps)
 	// workDir is where the command runs, for relative paths.
 	workDir string
 }
@@ -104,14 +106,18 @@ func (m *machine) newApp() (*app.App, error) {
 	if m.links != nil {
 		links = m.links(links)
 	}
-	return app.New(app.Deps{
+	d := app.Deps{
 		Paths: m.p, Agents: agents, Files: files, Dirs: dirs,
 		Lock: lock, ManagedLock: lock, Links: links,
 		State: state, Settings: settings.New(m.p), GitHub: m.gh, Git: m.git,
 		Notifier: fakes.NewNotifier(), Background: fakes.NewBackgroundService(), Clock: m.clock,
 		ProcDir: m.proc, Web: m.web, ProjectDir: m.workDir,
 		ReadForeignLock: func(path string) (domain.SkillsLock, error) { return skillslock.ReadForeign(files, path) },
-	})
+	}
+	if m.deps != nil {
+		m.deps(&d)
+	}
+	return app.New(d)
 }
 
 // run runs the command line with stdin as the user's answers.

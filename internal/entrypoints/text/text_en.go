@@ -4,6 +4,7 @@ import "github.com/Deca2242/skillhub/internal/shared/domain"
 
 func init() {
 	bind("CloneUnsupported", &CloneUnsupported, "changes to git clones (apply, disable, remove, enable or undo) are not done on macOS yet; nothing was changed. Reviewing and viewing them does work")
+	bind("CloneRemoveUnsupported", &CloneRemoveUnsupported, "on macOS skillhub cannot remove a skill that is a git clone, because it cannot check its special permissions (ACLs); nothing was changed. You can delete the clone's folder by hand")
 	bind("V2OperationPending", &V2OperationPending, "a skill management operation is unfinished; run “skillhub recover”")
 
 	bindMap("states", states, map[domain.State]string{

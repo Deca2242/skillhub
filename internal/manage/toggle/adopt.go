@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/Deca2242/skillhub/internal/graph"
-	"github.com/Deca2242/skillhub/internal/inventory"
 	"github.com/Deca2242/skillhub/internal/manage/engine"
 	"github.com/Deca2242/skillhub/internal/shared/domain"
 )
@@ -38,7 +37,7 @@ func (p *Planner) AdoptOff(g graph.Graph) (Proposal, error) {
 	if err != nil {
 		return Proposal{}, err
 	}
-	off := filepath.Join(p.d.Paths.StoreDir(), inventory.OffDirName)
+	off := g.Parking()
 	var folders []graph.Folder
 	for _, f := range g.Folders {
 		if filepath.Dir(f.Entry) == off {

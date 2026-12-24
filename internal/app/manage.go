@@ -448,6 +448,13 @@ func (m *manager) plan(req Request) (Proposal, error) {
 // (A1 of L51).
 func (m *manager) planOnly(req Request) (Proposal, *graph.Graph, error) {
 	if err := m.a.refuseCloneRequest(req); err != nil {
+		// Planning a removal only reads, and tells whether the ACLs are all
+		// that stands in its way.
+		if req.Action == ActionRemove {
+			if _, _, perr := m.planRaw(req); errors.Is(perr, ports.ErrACLsUnreadable) {
+				err = fmt.Errorf("%w: %w", err, perr)
+			}
+		}
 		return Proposal{}, nil, refusal(err)
 	}
 	p, g, err := m.planRaw(req)

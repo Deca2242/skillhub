@@ -669,6 +669,8 @@ func notOffered(k string, acts app.SkillActions, known bool) string {
 	}
 	action := keyActions[k]
 	switch {
+	case k == "e" && acts.RemoveNeedsACLs:
+		return sentence(text.CloneRemoveUnsupported)
 	case k == "e":
 		return text.TUICannotNow(action)
 	case acts.Off:

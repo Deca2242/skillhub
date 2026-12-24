@@ -19,6 +19,10 @@ import (
 // reviewed and shown.
 var ErrCloneUnsupported = errors.New("git clones cannot be changed on this system yet")
 
+// ErrCloneACLs reports a git clone that could be removed but for ACLs that
+// cannot be read (macOS).
+var ErrCloneACLs = errors.New("this system cannot read the ACLs of a git clone")
+
 // cloneRefusal is what the version 1 flow refuses clones with; nil allows.
 func (d Deps) cloneRefusal() error {
 	if d.RefuseCloneWrites {
